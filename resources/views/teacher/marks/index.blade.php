@@ -114,11 +114,103 @@ body { background: var(--surface-2); padding: 2.5rem 0 4rem; }
   .hero-banner { padding: 1.75rem 1.5rem; }
   .hero-title { font-size: 1.35rem; }
   .card-body { padding: 1.25rem; }
+
+  /* Make table responsive on mobile */
+  .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Adjust modal for mobile */
+  .modal-dialog {
+    margin: 0.5rem;
+    max-width: calc(100% - 1rem);
+  }
+
+  .modal-xl {
+    max-width: 100%;
+  }
+
+  /* Stack buttons on mobile */
+  .d-flex.gap-2 {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .d-flex.gap-2 .btn {
+    width: 100%;
+  }
+
+  /* Adjust table columns for mobile */
+  .table thead th,
+  .table td {
+    padding: 0.75rem 0.5rem;
+    font-size: 0.85rem;
+  }
+
+  .mark-input {
+    max-width: 80px;
+    font-size: 0.9rem;
+  }
+
+  .percentage-badge {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.4rem;
+  }
+
+  /* Hide less important columns on very small screens */
+  @media (max-width: 576px) {
+    .table thead th:nth-child(1),
+    .table td:nth-child(1) {
+      display: none; /* Hide # column */
+    }
+  }
 }
 @media (max-width: 480px) {
   .hero-title { font-size: 1.2rem; }
   .container-fluid { padding: 0 1rem; }
   .btn-lg { width: 100%; margin-bottom: 0.5rem; }
+
+  /* Stack form fields on mobile */
+  .row.g-4 > div {
+    margin-bottom: 1rem;
+  }
+
+  /* Make search and sort stack */
+  .row.mb-3 {
+    flex-direction: column;
+  }
+
+  .row.mb-3 > div {
+    width: 100% !important;
+    margin-bottom: 0.5rem;
+  }
+
+  /* Adjust modal body padding */
+  .modal-body {
+    padding: 1rem;
+  }
+
+  /* Adjust table for very small screens */
+  .table {
+    font-size: 0.8rem;
+  }
+
+  .table thead th,
+  .table td {
+    padding: 0.5rem 0.3rem;
+  }
+
+  /* Simplify student name display on mobile */
+  .table td:nth-child(2) div {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .table td:nth-child(2) div div.me-3 {
+    margin-right: 0;
+    margin-bottom: 0.5rem;
+  }
 }
 </style>
 @endpush
