@@ -2,12 +2,126 @@
 
 @section('title', 'Edit Exam')
 
+@section('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+<style>
+    .dos-exam-page {
+        --exam-ink: #172b4d;
+        --exam-accent: #087e8b;
+        max-width: 1440px;
+        margin: 0 auto;
+    }
+
+    .exam-page-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .exam-page-heading h1 {
+        color: var(--exam-ink);
+        font-size: clamp(1.5rem, 3vw, 2rem);
+        font-weight: 750;
+        letter-spacing: -0.035em;
+        margin: 0;
+    }
+
+    .exam-page-heading p {
+        color: #64748b;
+        margin: .35rem 0 0;
+    }
+
+    .exam-eyebrow {
+        color: var(--exam-accent);
+        font-size: .72rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+
+    .exam-form-card {
+        border: 1px solid #e6edf2;
+        border-radius: 1rem;
+        box-shadow: 0 14px 36px rgba(23, 43, 77, .07);
+    }
+
+    .exam-form-card:hover {
+        transform: none;
+    }
+
+    .exam-form-card > .card-body {
+        padding: clamp(1rem, 2.4vw, 2rem);
+    }
+
+    .dos-exam-page .form-label {
+        color: var(--exam-ink);
+        font-weight: 650;
+    }
+
+    .dos-exam-page .form-control,
+    .dos-exam-page .form-select {
+        min-height: 46px;
+        border-color: #d7e0e7;
+        border-radius: .7rem;
+    }
+
+    .dos-exam-page textarea.form-control {
+        min-height: 90px;
+    }
+
+    .select2-container {
+        width: 100% !important;
+    }
+
+    .select2-container--default .select2-selection--multiple {
+        min-height: 46px;
+        border: 1px solid #d7e0e7;
+        border-radius: .7rem;
+        padding: .25rem .4rem;
+    }
+
+    .select2-container--default.select2-container--focus .select2-selection--multiple {
+        border-color: #73b7c0;
+        box-shadow: 0 0 0 .2rem rgba(8, 126, 139, .12);
+    }
+
+    .select2-container--default .select2-selection--multiple .select2-selection__choice,
+    .select2-container--default .select2-results__option {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 575.98px) {
+        .exam-page-heading {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .exam-page-heading .btn,
+        .exam-form-actions .btn {
+            width: 100%;
+        }
+
+        .exam-form-actions {
+            flex-direction: column-reverse;
+            gap: .65rem;
+        }
+    }
+</style>
+@endsection
+
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid dos-exam-page">
     <div class="row">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2><i class="bi bi-pencil-square"></i> Edit Exam</h2>
+            <div class="exam-page-heading">
+                <div>
+                    <span class="exam-eyebrow">DOS / Exams</span>
+                    <h1><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Edit exam</h1>
+                    <p>Update the exam details and its assigned courses and lessons.</p>
+                </div>
                 <a href="{{ route('dos.exams.index') }}" class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left"></i> Back to Exams
                 </a>
@@ -27,9 +141,9 @@
                 </div>
             @endif
 
-            <div class="card">
+            <div class="card exam-form-card">
                 <div class="card-body">
-                    <form action="{{ route('dos.exams.update', $exam->id) }}" method="POST">
+                    <form id="dos-exam-form" action="{{ route('dos.exams.update', $exam->id) }}" method="POST">
                         @csrf
                         @method('PUT')
                         
@@ -192,15 +306,17 @@
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="course_ids" class="form-label">Courses *</label>
-                                    <select class="form-select @error('course_ids') is-invalid @enderror" 
-                                            id="course_ids" name="course_ids[]" multiple required>
-                                        @foreach($courses as $course)
-                                            <option value="{{ $course->id }}" 
-                                                {{ in_array($course->id, old('course_ids', $exam->courses->pluck('id')->toArray())) ? 'selected' : '' }}>
+                                    <select class="form-select @error('course_ids') is-invalid @enderror"
+                                            id="course_ids" name="course_ids[]" multiple required
+                                            data-ajax-url="{{ route('dos.exams.search.courses') }}"
+                                            data-placeholder="Type to search courses">
+                                        @foreach($courses->whereIn('id', (array) old('course_ids', $exam->courses->pluck('id')->toArray())) as $course)
+                                            <option value="{{ $course->id }}" selected>
                                                 {{ $course->course_name }}
                                             </option>
                                         @endforeach
                                     </select>
+                                    <small class="form-text text-muted">Type to search courses in the selected branch. Multiple choices are supported.</small>
                                     @error('course_ids')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
@@ -209,15 +325,17 @@
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="lesson_ids" class="form-label">Lessons *</label>
-                                    <select class="form-select @error('lesson_ids') is-invalid @enderror" 
-                                            id="lesson_ids" name="lesson_ids[]" multiple required>
-                                        @foreach($lessons as $lesson)
-                                            <option value="{{ $lesson->id }}" 
-                                                {{ in_array($lesson->id, old('lesson_ids', $exam->lessons->pluck('id')->toArray())) ? 'selected' : '' }}>
+                                    <select class="form-select @error('lesson_ids') is-invalid @enderror"
+                                            id="lesson_ids" name="lesson_ids[]" multiple required
+                                            data-ajax-url="{{ route('dos.exams.search.lessons') }}"
+                                            data-placeholder="Type to search lessons">
+                                        @foreach($lessons->whereIn('id', (array) old('lesson_ids', $exam->lessons->pluck('id')->toArray())) as $lesson)
+                                            <option value="{{ $lesson->id }}" selected>
                                                 {{ $lesson->title }}
                                             </option>
                                         @endforeach
                                     </select>
+                                    <small class="form-text text-muted">Choose courses first, then type to search their lessons.</small>
                                     @error('lesson_ids')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
@@ -253,7 +371,7 @@
                             @enderror
                         </div>
 
-                        <div class="d-flex justify-content-between">
+                        <div class="d-flex justify-content-between exam-form-actions">
                             <button type="submit" class="btn btn-primary">
                                 <i class="bi bi-save"></i> Update Exam
                             </button>
@@ -274,135 +392,63 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
-    // Initialize Select2
-    $('#course_ids, #lesson_ids').select2({
-        theme: 'bootstrap-5',
-        width: '100%',
-        placeholder: 'Select options...'
-    });
+    const branchSelect = $('#branch_id');
+    const courseSelect = $('#course_ids');
+    const lessonSelect = $('#lesson_ids');
+    let resettingSelections = false;
 
-    // Store API data for filtering
-    let lessonsByBranchCourse = {}; // courseId => [lessons]
-    let lessonTeacherMap = {};
-    let coursesList = [];
-
-    // Function to load lessons for selected courses
-    function loadLessonsForSelectedCourses() {
-        const courseSelect = $('select[name="course_ids[]"]');
-        const lessonSelect = $('select[name="lesson_ids[]"]');
-        const courseIds = courseSelect.val() || [];
-
-        console.log('Loading lessons for courses:', courseIds);
-        console.log('Available lessonsByBranchCourse:', lessonsByBranchCourse);
-
-        // Reset lessons
-        lessonSelect.empty().append('<option value="">-- Select Lesson --</option>');
-
-        if (courseIds && courseIds.length > 0 && Object.keys(lessonsByBranchCourse).length > 0) {
-            // Combine lessons from all selected courses
-            const allLessons = [];
-            const lessonIdSet = new Set(); // To track unique lesson IDs
-
-            courseIds.forEach(function(courseId) {
-                const lessonsForCourse = lessonsByBranchCourse[courseId] || [];
-                console.log(`Lessons for course ${courseId}:`, lessonsForCourse);
-                lessonsForCourse.forEach(function(lesson) {
-                    // Only add if not already added (avoid duplicates)
-                    if (!lessonIdSet.has(lesson.id)) {
-                        lessonIdSet.add(lesson.id);
-                        allLessons.push(lesson);
-                    }
-                });
-            });
-
-            console.log('Total lessons to display:', allLessons.length);
-
-            if (allLessons.length > 0) {
-                allLessons.forEach(function(lesson) {
-                    lessonSelect.append(`<option value="${lesson.id}">${lesson.title}</option>`);
-                });
-            } else {
-                lessonSelect.append('<option value="">No lessons available for selected courses</option>');
+    function remoteOptions(select, extraData) {
+        select.select2({
+            width: '100%',
+            placeholder: select.data('placeholder'),
+            minimumInputLength: 1,
+            ajax: {
+                url: select.data('ajax-url'),
+                dataType: 'json',
+                delay: 250,
+                data: function (params) {
+                    return Object.assign({
+                        term: params.term || '',
+                        page: params.page || 1,
+                        branch_id: branchSelect.val()
+                    }, extraData ? extraData() : {});
+                },
+                processResults: function (data) {
+                    return data;
+                }
             }
-        }
-
-        lessonSelect.trigger('change.select2');
+        });
     }
 
-    // Branch selection changes courses using lesson_branch_course table
-    $('#branch_id').on('change', function() {
-        const branchId = $(this).val();
-        const courseSelect = $('#course_ids');
-        const lessonSelect = $('#lesson_ids');
+    remoteOptions(courseSelect);
+    remoteOptions(lessonSelect, function () {
+        return { course_ids: courseSelect.val() || [] };
+    });
 
-        // Only clear if this is a manual change (not page load initialization)
-        // Check if courses are already populated
-        const coursesAlreadyPopulated = courseSelect.find('option').length > 1;
+    function syncSelectAvailability() {
+        courseSelect.prop('disabled', !branchSelect.val());
+        lessonSelect.prop('disabled', !branchSelect.val() || !(courseSelect.val() || []).length);
+    }
 
-        if (branchId) {
-            // Fetch lessons and courses for the selected branch from lesson_branch_course table
-            $.ajax({
-                url: `/admin/exams/api/lessons-courses/${branchId}`,
-                method: 'GET',
-                dataType: 'json',
-                success: function(data) {
-                    if (data.success) {
-                        // Store the API data
-                        lessonsByBranchCourse = data.lessonsByCourse || {};
-                        lessonTeacherMap = data.lessonTeachers || {};
-                        coursesList = data.courses || [];
+    branchSelect.on('change', function () {
+        resettingSelections = true;
+        courseSelect.val(null).trigger('change');
+        lessonSelect.val(null).trigger('change');
+        resettingSelections = false;
+        syncSelectAvailability();
+    });
 
-                        // Only populate courses if they're not already populated (page load scenario)
-                        if (!coursesAlreadyPopulated) {
-                            courseSelect.empty().append('<option value="">-- Select Course --</option>');
-                            if (coursesList.length > 0) {
-                                coursesList.forEach(function(course) {
-                                    courseSelect.append(`<option value="${course.id}">${course.name}</option>`);
-                                });
-                            } else {
-                                courseSelect.append('<option value="">No courses available for this branch</option>');
-                            }
-                            courseSelect.trigger('change.select2');
-                        }
-
-                        // Trigger course change event to load lessons for already-selected courses
-                        setTimeout(function() {
-                            loadLessonsForSelectedCourses();
-                        }, 200);
-                    } else {
-                        console.error('Error from API:', data.message);
-                    }
-                },
-                error: function(xhr, status, error) {
-                    console.error('AJAX Error:', error);
-                }
-            });
-        } else {
-            // If no branch selected, clear both dropdowns
-            courseSelect.empty().append('<option value="">Select a branch first</option>');
-            lessonSelect.empty().append('<option value="">Select a branch first</option>');
+    courseSelect.on('change', function () {
+        if (!resettingSelections) {
+            lessonSelect.val(null).trigger('change');
         }
+        syncSelectAvailability();
     });
 
-    // Course selection dynamically loads lessons
-    $('select[name="course_ids[]"]').on('change', function() {
-        loadLessonsForSelectedCourses();
-    });
-
-    // Lesson selection auto-populates teacher
-    $('select[name="lesson_ids[]"]').on('change', function() {
-        const selectedLessonIds = $(this).val();
-        const teacherSelect = $('select[name="teacher_id"]');
-
-        if (selectedLessonIds && selectedLessonIds.length > 0) {
-            const firstLessonId = selectedLessonIds[0];
-            if (lessonTeacherMap[firstLessonId]) {
-                const teacher = lessonTeacherMap[firstLessonId];
-                teacherSelect.val(teacher.teacher_id).trigger('change.select2');
-                console.log('Teacher auto-selected:', teacher.teacher_name);
-            }
-        } else {
-            teacherSelect.val('').trigger('change.select2');
+    lessonSelect.on('select2:select', function (event) {
+        const teacherId = event.params.data.teacher_id;
+        if (teacherId) {
+            $('#teacher_id').val(String(teacherId)).trigger('change');
         }
     });
 
@@ -424,11 +470,7 @@ $(document).ready(function() {
         }
     });
 
-    // Trigger branch change on page load to load initial data
-    const initialBranchId = $('#branch_id').val();
-    if (initialBranchId) {
-        $('#branch_id').trigger('change');
-    }
+    syncSelectAvailability();
 });
 </script>
 @endsection

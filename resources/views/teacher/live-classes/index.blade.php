@@ -37,7 +37,9 @@
 .lc-head-sub   { font-size: 0.78rem; color: #6b7280; margin: 2px 0 0; }
 
 /* ── Table ── */
-.lc-table { width: 100%; border-collapse: collapse; }
+.lc-table { width: 100%; min-width: 700px; border-collapse: collapse; }
+.lc-table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.lc-table-container { padding: 0 24px 24px; }
 .lc-table th {
     background: #f8fafc;
     padding: 12px 16px;
@@ -152,6 +154,9 @@
 
 /* Responsive */
 @media (max-width: 768px) {
+    .lc-wrap { padding: 12px; }
+    .lc-head { padding: 16px; }
+    .lc-table-container { padding: 0 12px 12px; }
     .lc-table { font-size: 0.875rem; }
     .lc-btn { padding: 0.375rem 0.5rem; font-size: 0.75rem; }
     .badge { font-size: 0.75rem !important; padding: 0.375rem 0.5rem !important; }
@@ -171,8 +176,9 @@
         </div>
 
         @if($liveClasses->count() > 0)
-            <div style="padding: 0 24px 24px;">
-                <table class="lc-table">
+            <div class="lc-table-container">
+                <div class="lc-table-scroll">
+                    <table class="lc-table">
                     <thead>
                         <tr>
                             <th>Title</th>
@@ -252,7 +258,8 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
+                    </table>
+                </div>
             </div>
         @else
             <div class="lc-empty">

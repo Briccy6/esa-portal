@@ -26,14 +26,7 @@
   --mono: 'JetBrains Mono', monospace;
 }
 * { font-family: var(--font); }
-body { background: var(--surface-2); padding: 2.5rem 0 4rem; }
-
-/* Override the layout's overflow-x hidden for this page to allow table scrolling */
-@media (max-width: 768px) {
-  html, body {
-    overflow-x: auto !important;
-  }
-}
+body { background: var(--surface-2); }
 
 .hero-banner {
   background: var(--ink);
@@ -165,13 +158,6 @@ body { background: var(--surface-2); padding: 2.5rem 0 4rem; }
     padding: 0.2rem 0.4rem;
   }
 
-  /* Hide less important columns on very small screens */
-  @media (max-width: 576px) {
-    .table thead th:nth-child(1),
-    .table td:nth-child(1) {
-      display: none; /* Hide # column */
-    }
-  }
 }
 @media (max-width: 480px) {
   .hero-title { font-size: 1.2rem; }

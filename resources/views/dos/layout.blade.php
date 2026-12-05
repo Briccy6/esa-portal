@@ -277,6 +277,7 @@
     margin-left: var(--sidebar-width);
     transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     min-height: 100vh;
+    min-width: 0;
     background: #f4f7fb;
     display: flex;
     flex-direction: column;
@@ -525,6 +526,7 @@
     flex: 1;
     width: 100%;
     min-width: 0;
+    max-width: 100%;
   }
 
   .card {

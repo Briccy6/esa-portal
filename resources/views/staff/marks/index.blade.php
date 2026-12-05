@@ -1,19 +1,137 @@
 @extends('dos.layout')
 
+@section('title', 'Marks Management')
+
+@section('styles')
+<style>
+    .dos-marks-page {
+        max-width: 1440px;
+        margin: 0 auto;
+        min-width: 0;
+    }
+
+    .dos-marks-heading {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .dos-marks-heading h1 {
+        color: #172b4d;
+        font-size: clamp(1.45rem, 3vw, 2rem);
+        font-weight: 750;
+        letter-spacing: -.035em;
+    }
+
+    .dos-marks-page .card:hover {
+        transform: none;
+    }
+
+    .dos-marks-stat {
+        min-height: 126px;
+        border-radius: .9rem;
+    }
+
+    .dos-marks-stat .card-body {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .marks-table-scroll {
+        max-width: 100%;
+        overscroll-behavior-inline: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .marks-table {
+        min-width: 680px;
+        margin-bottom: 0;
+    }
+
+    .marks-table th,
+    .marks-table td {
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .marks-table .mark-student-col {
+        position: sticky;
+        left: 0;
+        width: 150px;
+        min-width: 150px;
+        max-width: 150px;
+        z-index: 2;
+        background: #fff;
+    }
+
+    .marks-table .mark-branch-col {
+        min-width: 125px;
+    }
+
+    .marks-table thead .mark-student-col,
+    .marks-table thead .mark-branch-col {
+        z-index: 4;
+        background: #212529;
+    }
+
+    .marks-scroll-note {
+        color: #53677d;
+        font-size: .82rem;
+        padding: .65rem .85rem;
+        margin: 0;
+        background: #eff7f8;
+        border-bottom: 1px solid #dcebed;
+    }
+
+    @media (max-width: 575.98px) {
+        .dos-marks-page.container-fluid {
+            padding-left: .5rem;
+            padding-right: .5rem;
+        }
+
+        .dos-marks-heading {
+            flex-direction: column;
+        }
+
+        .dos-marks-heading .badge {
+            white-space: normal;
+        }
+
+        .dos-marks-stat {
+            min-height: 112px;
+        }
+
+        .dos-marks-page .card-body {
+            padding: .9rem;
+        }
+
+        .dos-marks-page .modal-dialog {
+            margin: .5rem;
+        }
+
+        .dos-marks-page .modal-footer {
+            flex-wrap: wrap;
+        }
+    }
+</style>
+@endsection
+
 @section('content')
-<div class="container-fluid mt-4">
+<div class="container-fluid mt-4 dos-marks-page">
     <div class="row">
         <div class="col-12">
             <!-- Header Section -->
-            <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="dos-marks-heading mb-4">
                 <div>
-                    <h2 class="text-dark fw-bold mb-1">
+                    <h1 class="fw-bold mb-1">
                         <i class="fas fa-chart-line me-2 text-primary"></i>
                         Marks Management & Reports
-                    </h2>
+                    </h1>
                     <p class="text-muted mb-0">View student marks, generate reports, and monitor academic performance</p>
                 </div>
-                <div class="d-flex gap-3">
+                <div>
                     <div class="badge bg-light text-dark fs-6">
                         <i class="fas fa-clipboard-check me-1 text-success"></i>
                         {{ $stats['total_marks'] }} Total Records
@@ -40,7 +158,7 @@
 
             <!-- Quick Stats Cards -->
             <div class="row mb-4">
-                <div class="col-md-2">
+                <div class="col-6 col-md-4 col-xl-2">
                     <div class="card border-0 bg-gradient-primary text-white">
                         <div class="card-body text-center">
                             <i class="fas fa-list-alt fs-2 mb-2"></i>
@@ -49,7 +167,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md-4 col-xl-2">
                     <div class="card border-0 bg-gradient-info text-white">
                         <div class="card-body text-center">
                             <i class="fas fa-file-alt fs-2 mb-2"></i>
@@ -58,7 +176,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md-4 col-xl-2">
                     <div class="card border-0 bg-gradient-warning text-white">
                         <div class="card-body text-center">
                             <i class="fas fa-pencil-alt fs-2 mb-2"></i>
@@ -67,7 +185,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md-4 col-xl-2">
                     <div class="card border-0 bg-gradient-success text-white">
                         <div class="card-body text-center">
                             <i class="fas fa-chart-bar fs-2 mb-2"></i>
@@ -76,7 +194,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md-4 col-xl-2">
                     <div class="card border-0 bg-gradient-success text-white">
                         <div class="card-body text-center">
                             <i class="fas fa-arrow-up fs-2 mb-2"></i>
@@ -85,7 +203,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md-4 col-xl-2">
                     <div class="card border-0 bg-gradient-danger text-white">
                         <div class="card-body text-center">
                             <i class="fas fa-arrow-down fs-2 mb-2"></i>
@@ -100,8 +218,8 @@
             <div class="card shadow-sm mb-4">
                 <div class="card-body py-3">
                     <form method="GET" action="{{ route('dos.marks.index') }}">
-                        <div class="row align-items-center">
-                            <div class="col-md-2">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-12 col-sm-6 col-xl-2">
                                 <select name="course_id" class="form-select" id="courseFilter">
                                     <option value="">All Courses</option>
                                     @foreach($courses as $course)
@@ -111,7 +229,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-12 col-sm-6 col-xl-2">
                                 <select name="term_id" class="form-select" id="termFilter">
                                     <option value="">All Terms</option>
                                     @foreach($terms as $term)
@@ -121,7 +239,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-12 col-sm-6 col-xl-2">
                                 <select name="lesson_id" class="form-select" id="lessonFilter">
                                     <option value="">All Lessons</option>
                                     @foreach($lessons as $lesson)
@@ -131,7 +249,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-12 col-sm-6 col-xl-2">
                                 <select name="branch_id" class="form-select" id="branchFilter">
                                     <option value="">All Branches</option>
                                     @foreach($branches as $branch)
@@ -141,27 +259,27 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-12 col-sm-6 col-xl-2">
                                 <select name="assessment_type" class="form-select" id="assessmentFilter">
                                     <option value="">All Types</option>
                                     <option value="exam" {{ request('assessment_type') == 'exam' ? 'selected' : '' }}>Exams</option>
                                     <option value="test" {{ request('assessment_type') == 'test' ? 'selected' : '' }}>Tests</option>
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-12 col-sm-6 col-xl-2">
                                 <select name="exam_id" class="form-select" id="examFilter">
                                     <option value="">All Exams</option>
                                     @foreach($exams as $exam)
                                         <option value="{{ $exam->id }}" {{ request('exam_id') == $exam->id ? 'selected' : '' }}>
-                                            {{ $exam->exam_name }}
+                                            {{ $exam->title }}
                                         </option>
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-12 col-sm-6 col-xl-2">
                                 <input type="text" 
                                        name="student_search" 
-                                       class="form-control" 
+                                       class="form-control"
                                        placeholder="Search student..."
                                        value="{{ request('student_search') }}">
                             </div>
@@ -231,11 +349,16 @@
                                 </div>
 
                                 <div class="table-responsive">
-                                    <table class="table table-bordered table-hover mb-0">
+                                    <p class="marks-scroll-note d-xxl-none">
+                                        <i class="fas fa-arrows-left-right me-1" aria-hidden="true"></i>
+                                        Swipe sideways to see every lesson and mark.
+                                    </p>
+                                    <div class="table-responsive marks-table-scroll" tabindex="0" role="region" aria-label="Marks table for {{ $termData['name'] }}">
+                                    <table class="table table-bordered table-hover marks-table">
                                         <thead class="table-dark">
                                             <tr>
-                                                <th rowspan="2" class="align-middle">Student Reg No</th>
-                                                <th rowspan="2" class="align-middle">Branch</th>
+                                                <th rowspan="2" class="align-middle mark-student-col">Student Reg No</th>
+                                                <th rowspan="2" class="align-middle mark-branch-col">Branch</th>
                                                 @foreach($termData['lessons'] as $lessonId => $lessonData)
                                                     <th colspan="{{ count($lessonData['dates']) }}" class="text-center">
                                                         {{ $lessonData['title'] }}
@@ -262,10 +385,10 @@
                                                     @continue
                                                 @endif
                                                 <tr>
-                                                    <td class="align-middle">
+                                                    <td class="align-middle mark-student-col">
                                                         <strong>{{ $studentInfo['reg_number'] ?? $studentId }}</strong>
                                                     </td>
-                                                    <td class="align-middle">{{ $studentInfo['branch'] }}</td>
+                                                    <td class="align-middle mark-branch-col">{{ $studentInfo['branch'] }}</td>
 
                                                     @foreach($termData['lessons'] as $lessonId => $lessonData)
                                                         @foreach($lessonData['dates'] as $date => $dateMarks)
@@ -306,6 +429,7 @@
                                             @endforeach
                                         </tbody>
                                     </table>
+                                    </div>
                                 </div>
                             @endforeach
                         @endforeach
@@ -478,7 +602,7 @@
                             <select name="exam_id" class="form-select">
                                 <option value="">All Exams</option>
                                 @foreach($exams as $exam)
-                                    <option value="{{ $exam->id }}">{{ $exam->exam_name }}</option>
+                                    <option value="{{ $exam->id }}">{{ $exam->title }}</option>
                                 @endforeach
                             </select>
                         </div>

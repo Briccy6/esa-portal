@@ -125,6 +125,240 @@
         /* HAND RAISE notification */
         .hand-notif{position:fixed;top:76px;right:24px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.35);color:var(--amber);border-radius:10px;padding:10px 16px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px;z-index:50;opacity:0;transform:translateX(20px);transition:all .3s}
         .hand-notif.show{opacity:1;transform:translateX(0)}
+
+        @media (max-width: 760px) {
+            html,
+            body {
+                height: auto;
+                min-height: 100%;
+                overflow-x: hidden;
+                overflow-y: auto;
+            }
+
+            .app {
+                height: auto;
+                min-height: 100vh;
+                min-height: 100dvh;
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: auto minmax(320px, 56vh) minmax(320px, 45vh);
+            }
+
+            .topbar {
+                grid-column: 1;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 8px;
+                padding: 10px 12px;
+            }
+
+            .topbar > div {
+                min-width: 0;
+                flex-wrap: wrap;
+                gap: 7px !important;
+            }
+
+            .topbar > div:first-child,
+            .topbar > div:nth-child(2),
+            .topbar > div:nth-child(3) {
+                grid-column: 1;
+            }
+
+            .topbar > div:first-child {
+                justify-content: flex-start !important;
+            }
+
+            .topbar > div:nth-child(2) {
+                justify-content: space-between;
+            }
+
+            .topbar > div:nth-child(3) {
+                justify-content: space-between;
+            }
+
+            .class-name {
+                max-width: calc(100vw - 175px);
+                font-size: 12px;
+            }
+
+            .teacher-pill {
+                min-width: 0;
+                padding-right: 9px;
+            }
+
+            .tname {
+                max-width: 120px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .btn-end {
+                padding: 8px 12px;
+                font-size: 12px;
+            }
+
+            .vcol {
+                grid-column: 1;
+                grid-row: 2;
+                min-height: 320px;
+                padding: 10px 12px 0;
+                gap: 8px;
+                overflow: visible;
+            }
+
+            .stage {
+                min-height: 180px;
+            }
+
+            .self-view {
+                right: 10px;
+                bottom: 10px;
+                width: 112px;
+                height: 70px;
+            }
+
+            .controls {
+                flex-wrap: wrap;
+                gap: 6px;
+                padding-bottom: 10px;
+            }
+
+            .ctrl {
+                flex: 1 1 54px;
+                min-width: 54px;
+                padding: 8px 10px;
+            }
+
+            .sidebar {
+                grid-column: 1;
+                grid-row: 3;
+                min-width: 0;
+                min-height: 320px;
+                height: 45vh;
+                margin: 0 12px 12px;
+                border: 1px solid var(--border);
+                border-radius: var(--r);
+            }
+
+            .hand-notif {
+                top: 10px;
+                right: 12px;
+                max-width: calc(100vw - 24px);
+            }
+
+            .toast {
+                width: max-content;
+                max-width: calc(100vw - 24px);
+            }
+        }
+
+        @media (max-width: 380px) {
+            .topbar {
+                padding: 9px;
+            }
+
+            .class-name {
+                max-width: calc(100vw - 160px);
+            }
+
+            .teacher-pill .trole {
+                display: none;
+            }
+
+            .chip {
+                padding-right: 9px;
+                padding-left: 9px;
+                font-size: 11px;
+            }
+
+            .ctrl {
+                min-width: 50px;
+                padding-right: 6px;
+                padding-left: 6px;
+            }
+        }
+
+        @media (max-width: 760px) and (orientation: landscape) {
+            html,
+            body {
+                height: 100%;
+                overflow: hidden;
+            }
+
+            .app {
+                height: 100vh;
+                height: 100dvh;
+                min-height: 0;
+                grid-template-columns: minmax(0, 1fr) minmax(220px, 36vw);
+                grid-template-rows: 52px minmax(0, 1fr);
+            }
+
+            .topbar {
+                grid-column: 1 / -1;
+                display: flex;
+                flex-wrap: nowrap;
+                gap: 8px;
+                padding: 0 10px;
+            }
+
+            .topbar > div {
+                flex-wrap: nowrap;
+            }
+
+            .topbar > div:first-child {
+                flex: 1 1 auto;
+                justify-content: flex-start !important;
+            }
+
+            .topbar > div:nth-child(2) {
+                display: none !important;
+            }
+
+            .topbar > div:nth-child(3) {
+                flex: 0 0 auto;
+            }
+
+            .class-name {
+                max-width: 140px;
+            }
+
+            .teacher-pill .trole {
+                display: none;
+            }
+
+            .vcol {
+                grid-column: 1;
+                grid-row: 2;
+                min-height: 0;
+                padding: 8px;
+                gap: 6px;
+            }
+
+            .stage {
+                min-height: 0;
+            }
+
+            .controls {
+                flex-wrap: nowrap;
+                gap: 4px;
+                padding-bottom: 8px;
+            }
+
+            .ctrl {
+                flex: 1 1 44px;
+                min-width: 44px;
+                padding: 6px;
+            }
+
+            .sidebar {
+                grid-column: 2;
+                grid-row: 2;
+                min-height: 0;
+                height: auto;
+                margin: 0;
+                border-radius: 0;
+            }
+        }
     </style>
 </head>
 <body>

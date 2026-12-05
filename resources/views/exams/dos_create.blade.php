@@ -2,12 +2,132 @@
 
 @section('title', 'Create Exam')
 
+@section('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+<style>
+    .dos-exam-page {
+        --exam-ink: #172b4d;
+        --exam-accent: #087e8b;
+        max-width: 1440px;
+        margin: 0 auto;
+    }
+
+    .exam-page-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .exam-page-heading h1 {
+        color: var(--exam-ink);
+        font-size: clamp(1.5rem, 3vw, 2rem);
+        font-weight: 750;
+        letter-spacing: -0.035em;
+        margin: 0;
+    }
+
+    .exam-page-heading p {
+        color: #64748b;
+        margin: .35rem 0 0;
+    }
+
+    .exam-eyebrow {
+        color: var(--exam-accent);
+        font-size: .72rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+
+    .exam-form-card {
+        border: 1px solid #e6edf2;
+        border-radius: 1rem;
+        box-shadow: 0 14px 36px rgba(23, 43, 77, .07);
+    }
+
+    .exam-form-card:hover {
+        transform: none;
+    }
+
+    .exam-form-card > .card-body {
+        padding: clamp(1rem, 2.4vw, 2rem);
+    }
+
+    .dos-exam-page .form-label {
+        color: var(--exam-ink);
+        font-weight: 650;
+    }
+
+    .dos-exam-page .form-control,
+    .dos-exam-page .form-select {
+        min-height: 46px;
+        border-color: #d7e0e7;
+        border-radius: .7rem;
+    }
+
+    .dos-exam-page textarea.form-control {
+        min-height: 90px;
+    }
+
+    .select2-container {
+        width: 100% !important;
+    }
+
+    .select2-container--default .select2-selection--multiple {
+        min-height: 46px;
+        border: 1px solid #d7e0e7;
+        border-radius: .7rem;
+        padding: .25rem .4rem;
+    }
+
+    .select2-container--default.select2-container--focus .select2-selection--multiple {
+        border-color: #73b7c0;
+        box-shadow: 0 0 0 .2rem rgba(8, 126, 139, .12);
+    }
+
+    .select2-container--default .select2-selection--multiple .select2-selection__choice {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    .select2-container--default .select2-results__option {
+        overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 575.98px) {
+        .exam-page-heading {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .exam-page-heading .btn {
+            width: 100%;
+        }
+
+        .exam-form-actions {
+            flex-direction: column-reverse;
+            gap: .65rem;
+        }
+
+        .exam-form-actions .btn {
+            width: 100%;
+        }
+    }
+</style>
+@endsection
+
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid dos-exam-page">
     <div class="row">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2><i class="bi bi-plus-circle"></i> Create New Exam</h2>
+            <div class="exam-page-heading">
+                <div>
+                    <span class="exam-eyebrow">DOS / Exams</span>
+                    <h1><i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Create an exam</h1>
+                    <p>Set the exam details, choose its classes, and prepare the question source.</p>
+                </div>
                 <a href="{{ route('dos.exams.index') }}" class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left"></i> Back to Exams
                 </a>
@@ -22,9 +142,9 @@
                 </div>
             @endif
 
-            <div class="card">
+            <div class="card exam-form-card">
                 <div class="card-body">
-                    <form action="{{ route('dos.exams.store') }}" method="POST">
+                    <form id="dos-exam-form" action="{{ route('dos.exams.store') }}" method="POST">
                         @csrf
                         
                         <div class="row">
@@ -158,16 +278,17 @@
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="course_ids" class="form-label">Courses *</label>
-                                    <select class="form-select @error('course_ids') is-invalid @enderror" 
-                                            id="course_ids" name="course_ids[]" multiple required>
-                                        @foreach($courses as $course)
-                                            <option value="{{ $course->id }}" 
-                                                    {{ in_array($course->id, old('course_ids', [])) ? 'selected' : '' }}>
+                                    <select class="form-select @error('course_ids') is-invalid @enderror"
+                                            id="course_ids" name="course_ids[]" multiple required
+                                            data-ajax-url="{{ route('dos.exams.search.courses') }}"
+                                            data-placeholder="Type to search courses">
+                                        @foreach($courses->whereIn('id', (array) old('course_ids', [])) as $course)
+                                            <option value="{{ $course->id }}" selected>
                                                 {{ $course->course_name }}
                                             </option>
                                         @endforeach
                                     </select>
-                                    <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple courses. Only courses from your assigned branches are shown.</small>
+                                    <small class="form-text text-muted">Choose a branch, then type to search. You can select multiple courses.</small>
                                     @error('course_ids')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
@@ -176,16 +297,17 @@
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="lesson_ids" class="form-label">Lessons *</label>
-                                    <select class="form-select @error('lesson_ids') is-invalid @enderror" 
-                                            id="lesson_ids" name="lesson_ids[]" multiple required>
-                                        @foreach($lessons as $lesson)
-                                            <option value="{{ $lesson->id }}" 
-                                                    {{ in_array($lesson->id, old('lesson_ids', [])) ? 'selected' : '' }}>
+                                    <select class="form-select @error('lesson_ids') is-invalid @enderror"
+                                            id="lesson_ids" name="lesson_ids[]" multiple required
+                                            data-ajax-url="{{ route('dos.exams.search.lessons') }}"
+                                            data-placeholder="Type to search lessons">
+                                        @foreach($lessons->whereIn('id', (array) old('lesson_ids', [])) as $lesson)
+                                            <option value="{{ $lesson->id }}" selected>
                                                 {{ $lesson->title }}
                                             </option>
                                         @endforeach
                                     </select>
-                                    <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple lessons. Only lessons from your assigned branches are shown.</small>
+                                    <small class="form-text text-muted">Select one or more courses first, then type to find lessons.</small>
                                     @error('lesson_ids')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
@@ -249,14 +371,16 @@
                                     <div class="row">
                                         <div class="col-md-8">
                                             <label for="question_bank_ids" class="form-label">Select Question Banks</label>
-                                            <select name="question_bank_ids[]" id="question_bank_ids" class="form-select" multiple>
-                                                @foreach($questionBanks as $questionBank)
-                                                    <option value="{{ $questionBank->id }}">
-                                                        {{ $questionBank->name }} ({{ $questionBank->questions->count() }} questions)
+                                            <select name="question_bank_ids[]" id="question_bank_ids" class="form-select" multiple
+                                                    data-ajax-url="{{ route('dos.exams.search.question-banks') }}"
+                                                    data-placeholder="Type to search question banks">
+                                                @foreach($questionBanks->whereIn('id', (array) old('question_bank_ids', [])) as $questionBank)
+                                                    <option value="{{ $questionBank->id }}" selected>
+                                                        {{ $questionBank->name }}
                                                     </option>
                                                 @endforeach
                                             </select>
-                                            <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple banks</small>
+                                            <small class="form-text text-muted">Choose a branch, then type to search question banks.</small>
                                         </div>
                                         <div class="col-md-4">
                                             <label for="questions_per_bank" class="form-label">Questions per Bank</label>
@@ -284,7 +408,7 @@
                             </div>
                         </div>
 
-                        <div class="d-flex justify-content-between">
+                        <div class="d-flex justify-content-between exam-form-actions">
                             <a href="{{ route('dos.exams.index') }}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">
                                 <i class="bi bi-save"></i> Create Exam
@@ -366,5 +490,82 @@ function previewQuestions() {
         alert('An error occurred while previewing questions');
     });
 }
+</script>
+@endsection
+
+@section('scripts')
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script>
+$(function () {
+    const branchSelect = $('#branch_id');
+    const courseSelect = $('#course_ids');
+    const lessonSelect = $('#lesson_ids');
+    const questionBanks = $('#question_bank_ids');
+    let resettingSelections = false;
+
+    function remoteOptions(select, extraData) {
+        select.select2({
+            width: '100%',
+            placeholder: select.data('placeholder'),
+            minimumInputLength: 1,
+            ajax: {
+                url: select.data('ajax-url'),
+                dataType: 'json',
+                delay: 250,
+                data: function (params) {
+                    return Object.assign({
+                        term: params.term || '',
+                        page: params.page || 1,
+                        branch_id: branchSelect.val()
+                    }, extraData ? extraData() : {});
+                },
+                processResults: function (data) {
+                    return data;
+                }
+            }
+        });
+    }
+
+    remoteOptions(courseSelect);
+    remoteOptions(lessonSelect, function () {
+        return { course_ids: courseSelect.val() || [] };
+    });
+    if (questionBanks.length) {
+        remoteOptions(questionBanks);
+        questionBanks.prop('disabled', !branchSelect.val());
+    }
+
+    function syncSelectAvailability() {
+        courseSelect.prop('disabled', !branchSelect.val());
+        lessonSelect.prop('disabled', !branchSelect.val() || !(courseSelect.val() || []).length);
+    }
+
+    branchSelect.on('change', function () {
+        resettingSelections = true;
+        courseSelect.val(null).trigger('change');
+        lessonSelect.val(null).trigger('change');
+        questionBanks.val(null).trigger('change');
+        resettingSelections = false;
+        syncSelectAvailability();
+        questionBanks.prop('disabled', !branchSelect.val());
+    });
+
+    courseSelect.on('change', function () {
+        if (!resettingSelections) {
+            lessonSelect.val(null).trigger('change');
+        }
+        syncSelectAvailability();
+    });
+
+    lessonSelect.on('select2:select', function (event) {
+        const teacherId = event.params.data.teacher_id;
+        if (teacherId) {
+            $('#teacher_id').val(String(teacherId)).trigger('change');
+        }
+    });
+
+    syncSelectAvailability();
+});
 </script>
 @endsection

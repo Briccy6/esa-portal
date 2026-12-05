@@ -2,26 +2,114 @@
 
 @section('title', 'Exams Management')
 
+@section('styles')
+<style>
+    .dos-exams-index {
+        max-width: 1440px;
+        margin: 0 auto;
+    }
+
+    .dos-exams-index .exam-list-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .dos-exams-index h1 {
+        color: #172b4d;
+        font-size: clamp(1.45rem, 3vw, 2rem);
+        font-weight: 750;
+        letter-spacing: -.035em;
+    }
+
+    .dos-exams-index .exam-table {
+        min-width: 900px;
+        margin-bottom: 0;
+    }
+
+    .dos-exams-index .exam-table-scroll {
+        max-width: 100%;
+        overscroll-behavior-inline: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .dos-exams-index .exam-table-scroll > .marks-scroll-note {
+        color: #53677d;
+        font-size: .82rem;
+        padding: .65rem .85rem;
+        margin: 0;
+        background: #eff7f8;
+        border-bottom: 1px solid #dcebed;
+    }
+
+    .dos-exams-index .exam-table th,
+    .dos-exams-index .exam-table td {
+        vertical-align: middle;
+    }
+
+    .dos-exams-index .btn-group {
+        flex-wrap: nowrap;
+    }
+
+    .dos-exams-index .card:hover {
+        transform: none;
+    }
+
+    @media (max-width: 575.98px) {
+        .dos-exams-index.container-fluid {
+            padding: .5rem !important;
+        }
+
+        .dos-exams-index .exam-list-heading {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .dos-exams-index .exam-list-heading .d-flex {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .dos-exams-index .exam-list-heading .btn {
+            white-space: nowrap;
+        }
+
+        .dos-exams-index .card-body > .d-flex {
+            gap: .45rem;
+        }
+
+        .dos-exams-index .card-body .fs-1 {
+            font-size: 1.8rem !important;
+        }
+
+        .dos-exams-index .exam-table-scroll {
+            font-size: .84rem;
+        }
+    }
+</style>
+@endsection
+
 @section('content')
-<div class="container-fluid p-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="mb-0">
+<div class="container-fluid p-4 dos-exams-index">
+    <div class="exam-list-heading mb-4">
+        <h1 class="mb-0">
             <i class="bi bi-clipboard-data-fill me-2"></i>
             Exams Management
-        </h2>
+        </h1>
         <div class="d-flex gap-2">
             <button class="btn btn-outline-primary" onclick="try { exportExams(); } catch(e) { console.error('Export exams error:', e); alert('Unable to export exams. Please try again.'); }">
                 <i class="bi bi-download me-1"></i> Export
             </button>
-            <button class="btn btn-primary" href="{{ route('dos.exams.create') }}">
+            <a class="btn btn-primary" href="{{ route('dos.exams.create') }}">
                 <i class="bi bi-plus-circle me-1"></i> Create Exam
-            </button>
+            </a>
         </div>
     </div>
 
     <!-- Statistics Cards -->
     <div class="row mb-4">
-        <div class="col-md-3">
+        <div class="col-6 col-lg-3">
             <div class="card bg-primary text-white">
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
@@ -36,7 +124,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-6 col-lg-3">
             <div class="card bg-success text-white">
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
@@ -51,7 +139,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-6 col-lg-3">
             <div class="card bg-warning text-white">
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
@@ -66,7 +154,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-6 col-lg-3">
             <div class="card bg-info text-white">
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
@@ -133,8 +221,12 @@
     <!-- Exams Table -->
     <div class="card">
         <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-striped table-hover">
+            <div class="table-responsive exam-table-scroll" tabindex="0" role="region" aria-label="Exams list">
+                <p class="marks-scroll-note d-xxl-none">
+                    <i class="bi bi-arrows me-1" aria-hidden="true"></i>
+                    Swipe sideways to view the remaining exam details.
+                </p>
+                <table class="table table-striped table-hover exam-table">
                     <thead class="table-dark">
                         <tr>
                             <th>Exam Title</th>

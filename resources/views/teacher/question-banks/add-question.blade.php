@@ -224,40 +224,42 @@
                         <div class="csv-format">
                             <h5>Required Columns:</h5>
                             <div class="csv-table">
-                                <table class="table table-sm mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th>Column</th>
-                                            <th>Description</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>question_type</td>
-                                            <td>multiple_choice, true_false, etc.</td>
-                                        </tr>
-                                        <tr>
-                                            <td>text</td>
-                                            <td>Question text</td>
-                                        </tr>
-                                        <tr>
-                                            <td>option_a</td>
-                                            <td>First option (if applicable)</td>
-                                        </tr>
-                                        <tr>
-                                            <td>option_b</td>
-                                            <td>Second option (if applicable)</td>
-                                        </tr>
-                                        <tr>
-                                            <td>correct_answer</td>
-                                            <td>Correct answer (A, B, True, False)</td>
-                                        </tr>
-                                        <tr>
-                                            <td>marks</td>
-                                            <td>Question marks</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Column</th>
+                                                <th>Description</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>question_type</td>
+                                                <td>multiple_choice, true_false, etc.</td>
+                                            </tr>
+                                            <tr>
+                                                <td>text</td>
+                                                <td>Question text</td>
+                                            </tr>
+                                            <tr>
+                                                <td>option_a</td>
+                                                <td>First option (if applicable)</td>
+                                            </tr>
+                                            <tr>
+                                                <td>option_b</td>
+                                                <td>Second option (if applicable)</td>
+                                            </tr>
+                                            <tr>
+                                                <td>correct_answer</td>
+                                                <td>Correct answer (A, B, True, False)</td>
+                                            </tr>
+                                            <tr>
+                                                <td>marks</td>
+                                                <td>Question marks</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
 

@@ -42,24 +42,24 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css">
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --primary-color: #1e40af;
-            --primary-light: #3b82f6;
-            --primary-dark: #1e3a8a;
-            --secondary-color: #64748b;
+        body {
+            --primary-color: #123b45;
+            --primary-light: #087e75;
+            --primary-dark: #0c2d35;
+            --secondary-color: #647b82;
             --success-color: #059669;
             --warning-color: #d97706;
             --danger-color: #dc2626;
             --info-color: #0891b2;
-            --light-bg: #f8fafc;
-            --sidebar-bg: #ffffff;
-            --sidebar-border: #e2e8f0;
-            --text-primary: #1e293b;
-            --text-secondary: #64748b;
-            --hover-bg: #f1f5f9;
-            --active-bg: #dbeafe;
+            --light-bg: #f3f7f6;
+            --sidebar-bg: #fbfdfc;
+            --sidebar-border: #dfe9e6;
+            --text-primary: #17333b;
+            --text-secondary: #61777d;
+            --hover-bg: #edf6f4;
+            --active-bg: #e0f2ee;
             --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
             --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
             --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
@@ -70,7 +70,7 @@
         }
 
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             background: var(--light-bg);
             color: var(--text-primary);
             line-height: 1.6;
@@ -80,8 +80,8 @@
 
         /* Professional Navbar */
         .navbar {
-            background: var(--primary-color);
-            box-shadow: var(--shadow-md);
+            background: linear-gradient(112deg, #123b45 0%, #174e54 100%);
+            box-shadow: 0 5px 18px rgb(15 48 55 / 0.18);
             border-bottom: none;
             padding: 0.75rem 0;
             min-height: 64px;
@@ -101,14 +101,15 @@
         .sidebar {
             background: var(--sidebar-bg);
             border-right: 1px solid var(--sidebar-border);
-            min-height: 100vh;
-            padding: 1.5rem 0;
+            height: calc(100vh - 64px);
+            min-height: 0;
+            padding: 1rem 0 1.25rem;
             position: fixed;
-            top: 0;
+            top: 64px;
             left: 0;
             width: 280px;
             z-index: 1000;
-            box-shadow: var(--shadow-lg);
+            box-shadow: 5px 0 22px rgb(23 51 59 / 0.05);
             overflow-y: auto;
             scrollbar-width: thin;
             scrollbar-color: var(--secondary-color) transparent;
@@ -132,81 +133,106 @@
         }
 
         .sidebar-header {
-            padding: 1rem 1.5rem 2rem;
+            padding: 0.85rem 1.25rem 1.15rem;
             border-bottom: 1px solid var(--sidebar-border);
-            margin-bottom: 1rem;
+            margin-bottom: 0.5rem;
         }
 
         .sidebar-header h4 {
+            display: flex;
+            align-items: center;
             font-weight: 600;
             color: var(--text-primary);
             margin: 0;
+            font-size: 0.98rem;
+            letter-spacing: -0.02em;
+        }
+
+        .sidebar-header h4 i {
+            display: inline-flex;
+            width: 36px;
+            height: 36px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 11px;
+            background: #e2f4ef;
+            color: var(--primary-light);
             font-size: 1.1rem;
         }
 
         .sidebar-header .sidebar-caption {
             display: block;
-            margin-top: 0.35rem;
+            margin: 0.65rem 0 0 2.85rem;
             color: var(--text-secondary);
-            font-size: 0.82rem;
+            font-size: 0.76rem;
+            overflow-wrap: anywhere;
+        }
+
+        .sidebar-header .sidebar-caption::before {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            margin-right: 0.4rem;
+            border-radius: 50%;
+            background: var(--primary-light);
+            content: '';
         }
 
         .sidebar-section-label {
-            padding: 1rem 1.5rem 0.35rem;
-            color: #8491a2;
-            font-size: 0.68rem;
-            font-weight: 800;
-            letter-spacing: 0.12em;
+            padding: 1rem 1.4rem 0.35rem;
+            color: #647b80;
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.13em;
             text-transform: uppercase;
         }
 
-        .sidebar .nav-link {
+        .sidebar .nav-link,
+        .offcanvas .nav-link {
             color: var(--text-secondary);
             font-weight: 500;
-            font-size: 0.95rem;
-            border-radius: 0.75rem;
-            margin: 0.25rem 1rem;
-            padding: 0.875rem 1.25rem;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 0.88rem;
+            border-radius: 0.7rem;
+            margin: 0.2rem 0.75rem;
+            padding: 0.72rem 0.9rem;
+            transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
             display: flex;
             align-items: center;
             text-decoration: none;
             position: relative;
         }
 
-        .sidebar .nav-link:hover {
+        .sidebar .nav-link:hover,
+        .offcanvas .nav-link:hover {
             background: var(--hover-bg);
-            color: var(--text-primary);
-            transform: translateX(4px);
+            color: var(--primary-dark);
+            transform: translateX(3px);
         }
 
-        .sidebar .nav-link.active {
-            background: var(--primary-color);
-            color: #fff;
+        .sidebar .nav-link.active,
+        .offcanvas .nav-link.active {
+            background: var(--active-bg);
+            color: #075d59;
             font-weight: 600;
-            box-shadow: var(--shadow-sm);
+            box-shadow: inset 3px 0 var(--primary-light);
         }
 
-        .sidebar .nav-link.active::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 4px;
-            height: 24px;
-            background: #fff;
-            border-radius: 0 2px 2px 0;
-        }
-
-        .sidebar .nav-link i {
-            margin-right: 0.875rem;
-            font-size: 1.1rem;
+        .sidebar .nav-link i,
+        .offcanvas .nav-link i {
+            margin-right: 0.8rem;
+            color: var(--primary-light);
+            font-size: 1.05rem;
             width: 20px;
             text-align: center;
         }
 
-        .sidebar .nav-link .badge {
+        .sidebar .nav-link.active i,
+        .offcanvas .nav-link.active i {
+            color: #075d59;
+        }
+
+        .sidebar .nav-link .badge,
+        .offcanvas .nav-link .badge {
             margin-left: auto;
             font-size: 0.75rem;
             padding: 0.25rem 0.5rem;
@@ -214,18 +240,8 @@
 
         .sidebar .nav-link.assignment-nav-link,
         .offcanvas .nav-link.assignment-nav-link {
-            color: #38564a;
-        }
-
-        .sidebar .nav-link.assignment-nav-link:hover,
-        .sidebar .nav-link.assignment-nav-link.active {
-            background: #eaf3ed;
-            color: #1d5b3b;
-        }
-
-        .sidebar .nav-link.assignment-nav-link.active,
-        .offcanvas .nav-link.assignment-nav-link.active {
-            box-shadow: inset 3px 0 #34724b;
+            display: flex;
+            align-items: center;
         }
 
         .sidebar .nav-link.assignment-create-link,
@@ -233,15 +249,15 @@
             display: flex;
             align-items: center;
             margin: 0.35rem 1rem 0.75rem;
-            padding: 0.8rem 1.1rem;
+            padding: 0.75rem 0.9rem;
             border-radius: 0.75rem;
-            font-weight: 650;
+            font-weight: 600;
             text-decoration: none;
             transition: background 0.2s ease, transform 0.2s ease;
             margin-top: 0.15rem;
             color: #fff;
-            background: #245c40;
-            box-shadow: 0 5px 12px rgb(36 92 64 / 0.18);
+            background: var(--primary-color);
+            box-shadow: 0 5px 12px rgb(18 59 69 / 0.16);
         }
 
         .sidebar .nav-link.assignment-create-link:hover,
@@ -249,21 +265,7 @@
         .offcanvas .nav-link.assignment-create-link:hover,
         .offcanvas .nav-link.assignment-create-link.active {
             color: #fff;
-            background: #194b33;
-        }
-
-        .sidebar .nav-link.assignment-create-link.active::before {
-            background: #e6bd69;
-        }
-
-        .offcanvas .nav-link.assignment-nav-link {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            margin: 0.25rem 1rem;
-            padding: 0.8rem 1.1rem;
-            border-radius: 0.75rem;
-            text-decoration: none;
+            background: #0c2d35;
         }
 
         .offcanvas .nav-link.assignment-nav-link i,
@@ -272,12 +274,34 @@
             text-align: center;
         }
 
-        /* Color-coded nav links */
-        .nav-link.text-warning:hover { background: #fef3c7; color: var(--warning-color) !important; }
-        .nav-link.text-info:hover { background: #cffafe; color: var(--info-color) !important; }
-        .nav-link.text-success:hover { background: #d1fae5; color: var(--success-color) !important; }
-        .nav-link.text-primary:hover { background: var(--active-bg); color: var(--primary-color) !important; }
-        .nav-link.text-secondary:hover { background: #f1f5f9; color: var(--secondary-color) !important; }
+        .sidebar .nav-link.assignment-create-link i,
+        .offcanvas .nav-link.assignment-create-link i {
+            color: #bde8df;
+        }
+
+        .offcanvas {
+            width: min(86vw, 340px) !important;
+            border: 0;
+            background: var(--sidebar-bg);
+            box-shadow: 12px 0 36px rgb(15 48 55 / 0.2);
+        }
+
+        .offcanvas-header {
+            min-height: 68px;
+            background: linear-gradient(112deg, #123b45 0%, #174e54 100%);
+        }
+
+        .offcanvas-title {
+            display: flex;
+            align-items: center;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            font-size: 1rem;
+        }
+
+        .offcanvas .sidebar-section-label {
+            padding-top: 0.75rem;
+        }
 
         /* Announcement link styling */
         .announcement-link {
@@ -300,10 +324,36 @@
         /* Main content area */
         .main-content {
             margin-left: 280px;
+            width: calc(100% - 280px);
             padding: 1.5rem 2rem;
             min-width: 0;
             min-height: 100vh;
             transition: margin-left 0.3s ease;
+        }
+
+        .main-content > *,
+        .main-content .row > * {
+            min-width: 0;
+        }
+
+        .main-content img,
+        .main-content video,
+        .main-content iframe {
+            max-width: 100%;
+        }
+
+        .main-content pre {
+            max-width: 100%;
+            overflow-x: auto;
+        }
+
+        .main-content .pagination {
+            flex-wrap: wrap;
+        }
+
+        .table-responsive:focus-visible {
+            outline: 3px solid rgb(8 126 117 / 0.35);
+            outline-offset: 2px;
         }
 
         /* User dropdown styling */
@@ -433,6 +483,12 @@
             background: var(--primary-dark);
         }
 
+        @media (max-width: 1199.98px) {
+            .main-content {
+                padding: 1.25rem;
+            }
+        }
+
         /* Responsive design */
         @media (max-width: 991.98px) {
             .sidebar {
@@ -446,7 +502,7 @@
             }
 
             .offcanvas {
-                width: 280px !important;
+                width: min(86vw, 340px) !important;
             }
 
             /* Mobile tables */
@@ -623,7 +679,7 @@
             /* Form controls */
             .form-control,
             .form-select {
-                font-size: 16px; /* Prevent iOS zoom */
+                font-size: 16px !important;
             }
         }
 
@@ -688,6 +744,7 @@
             }
     </style>
     @yield('styles')
+    @stack('styles')
     
     <!-- MathJax for Mathematical Expressions -->
     <script>
@@ -727,7 +784,7 @@
 <!-- Enhanced Navbar -->
 <nav class="navbar navbar-expand-lg navbar-dark">
     <div class="container-fluid px-4">
-        <button class="mobile-menu-toggle d-lg-none me-3" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas" aria-controls="sidebarOffcanvas">
+        <button class="mobile-menu-toggle d-lg-none me-3" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas" aria-controls="sidebarOffcanvas" aria-label="Open teacher navigation">
             <i class="bi bi-list fs-5"></i>
         </button>
         
@@ -827,37 +884,43 @@
 
             <li class="sidebar-section-label">Teaching</li>
             <li class="nav-item">
-                <a href="#" class="nav-link text-warning" data-bs-toggle="modal" data-bs-target="#classDailyModal">
+                <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#classDailyModal">
                     <i class="bi bi-journal-text"></i>
                     <span>Class Daily</span>
                 </a>
             </li>
             
             <li class="nav-item">
-                <a href="{{ route('teacher.courses.details') }}" class="nav-link text-info">
+                <a href="{{ route('teacher.courses.details') }}" class="nav-link {{ request()->routeIs('teacher.courses.*') ? 'active' : '' }}">
                     <i class="bi bi-info-circle"></i>
                     <span>Course Details</span>
                 </a>
             </li>
             
             <li class="nav-item">
-                <a href="{{ route('teacher.exams.index') }}" class="nav-link text-primary">
+                <a href="{{ route('teacher.exams.index') }}" class="nav-link {{ request()->routeIs('teacher.exams.*') ? 'active' : '' }}">
                     <i class="bi bi-clipboard-data"></i>
                     <span>Exams</span>
                 </a>
             </li>
             
             <li class="nav-item">
-                <a href="{{ route('teacher.question-banks.index') }}" class="nav-link text-success">
+                <a href="{{ route('teacher.question-banks.index') }}" class="nav-link {{ request()->routeIs('teacher.question-banks.*') ? 'active' : '' }}">
                     <i class="bi bi-database"></i>
                     <span>Question Banks</span>
                 </a>
             </li>
             
             <li class="nav-item">
-                <a href="{{ route('teacher.marks.index') }}" class="nav-link text-success">
+                <a href="{{ route('teacher.marks.index') }}" class="nav-link {{ request()->routeIs('teacher.marks.*') ? 'active' : '' }}">
                     <i class="bi bi-clipboard-check"></i>
                     <span>Marks</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ route('teacher.live-classes.index') }}" class="nav-link {{ request()->routeIs('teacher.live-classes.*') ? 'active' : '' }}">
+                    <i class="bi bi-camera-video"></i>
+                    <span>Live Classes</span>
                 </a>
             </li>
 
@@ -877,19 +940,31 @@
 
             <li class="sidebar-section-label">Resources &amp; schedule</li>
             <li class="nav-item">
-                <a href="{{ route('teacher.resources.create') }}" class="nav-link text-secondary">
+                <a href="{{ route('teacher.resources.index') }}" class="nav-link {{ request()->routeIs('teacher.resources.index', 'teacher.resources.edit', 'teacher.resources.update', 'teacher.resources.viewDocument') ? 'active' : '' }}">
+                    <i class="bi bi-folder2-open"></i>
+                    <span>Resources</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ route('teacher.resources.create') }}" class="nav-link {{ request()->routeIs('teacher.resources.create') ? 'active' : '' }}">
                     <i class="bi bi-upload"></i>
                     <span>Upload Resources</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="{{ route('teacher.timetables.index') }}" class="nav-link text-info {{ request()->routeIs('teacher.timetables.*') ? 'active' : '' }}">
+                <a href="{{ route('teacher.lesson-units.index') }}" class="nav-link {{ request()->routeIs('teacher.lesson-units.*') ? 'active' : '' }}">
+                    <i class="bi bi-book-half"></i>
+                    <span>Lesson Units</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ route('teacher.timetables.index') }}" class="nav-link {{ request()->routeIs('teacher.timetables.*') ? 'active' : '' }}">
                     <i class="bi bi-calendar2-week"></i>
                     <span>My Timetables</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="{{ route('teacher.dailies.index') }}" class="nav-link text-primary">
+                <a href="{{ route('teacher.dailies.index') }}" class="nav-link {{ request()->routeIs('teacher.dailies.*') ? 'active' : '' }}">
                     <i class="bi bi-calendar-check"></i>
                     <span>My Dailies</span>
                 </a>
@@ -899,7 +974,7 @@
 
     <!-- Enhanced Offcanvas Sidebar (Mobile) -->
     <div class="offcanvas offcanvas-start" tabindex="-1" id="sidebarOffcanvas" aria-labelledby="sidebarOffcanvasLabel">
-        <div class="offcanvas-header bg-primary text-white">
+        <div class="offcanvas-header text-white">
             <h5 class="offcanvas-title fw-bold" id="sidebarOffcanvasLabel">
                 <i class="bi bi-mortarboard me-2"></i>
                 {{ $systemName ?? config('app.name', 'ESA Portal') }}
@@ -918,37 +993,43 @@
 
                 <li class="sidebar-section-label">Teaching</li>
                 <li class="nav-item">
-                    <a href="#" class="nav-link text-warning" data-bs-toggle="modal" data-bs-target="#classDailyModal">
+                    <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#classDailyModal">
                         <i class="bi bi-journal-text"></i>
                         <span>Class Daily</span>
                     </a>
                 </li>
                 
                 <li class="nav-item">
-                    <a href="{{ route('teacher.courses.details') }}" class="nav-link text-info">
+                    <a href="{{ route('teacher.courses.details') }}" class="nav-link {{ request()->routeIs('teacher.courses.*') ? 'active' : '' }}">
                         <i class="bi bi-info-circle"></i>
                         <span>Course Details</span>
                     </a>
                 </li>
                 
                 <li class="nav-item">
-                    <a href="{{ route('teacher.exams.index') }}" class="nav-link text-primary">
+                    <a href="{{ route('teacher.exams.index') }}" class="nav-link {{ request()->routeIs('teacher.exams.*') ? 'active' : '' }}">
                         <i class="bi bi-clipboard-data"></i>
                         <span>Exams</span>
                     </a>
                 </li>
                 
                 <li class="nav-item">
-                    <a href="{{ route('teacher.question-banks.index') }}" class="nav-link text-success">
+                    <a href="{{ route('teacher.question-banks.index') }}" class="nav-link {{ request()->routeIs('teacher.question-banks.*') ? 'active' : '' }}">
                         <i class="bi bi-database"></i>
                         <span>Question Banks</span>
                     </a>
                 </li>
                 
                 <li class="nav-item">
-                    <a href="{{ route('teacher.marks.index') }}" class="nav-link text-success">
+                    <a href="{{ route('teacher.marks.index') }}" class="nav-link {{ request()->routeIs('teacher.marks.*') ? 'active' : '' }}">
                         <i class="bi bi-clipboard-check"></i>
                         <span>Marks</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ route('teacher.live-classes.index') }}" class="nav-link {{ request()->routeIs('teacher.live-classes.*') ? 'active' : '' }}">
+                        <i class="bi bi-camera-video"></i>
+                        <span>Live Classes</span>
                     </a>
                 </li>
 
@@ -968,19 +1049,31 @@
 
                 <li class="sidebar-section-label">Resources &amp; schedule</li>
                 <li class="nav-item">
-                    <a href="{{ route('teacher.resources.create') }}" class="nav-link text-secondary">
+                    <a href="{{ route('teacher.resources.index') }}" class="nav-link {{ request()->routeIs('teacher.resources.index', 'teacher.resources.edit', 'teacher.resources.update', 'teacher.resources.viewDocument') ? 'active' : '' }}">
+                        <i class="bi bi-folder2-open"></i>
+                        <span>Resources</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ route('teacher.resources.create') }}" class="nav-link {{ request()->routeIs('teacher.resources.create') ? 'active' : '' }}">
                         <i class="bi bi-upload"></i>
                         <span>Upload Resources</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a href="{{ route('teacher.timetables.index') }}" class="nav-link text-info {{ request()->routeIs('teacher.timetables.*') ? 'active' : '' }}">
+                    <a href="{{ route('teacher.lesson-units.index') }}" class="nav-link {{ request()->routeIs('teacher.lesson-units.*') ? 'active' : '' }}">
+                        <i class="bi bi-book-half"></i>
+                        <span>Lesson Units</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ route('teacher.timetables.index') }}" class="nav-link {{ request()->routeIs('teacher.timetables.*') ? 'active' : '' }}">
                         <i class="bi bi-calendar2-week"></i>
                         <span>My Timetables</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a href="{{ route('teacher.dailies.index') }}" class="nav-link text-primary">
+                    <a href="{{ route('teacher.dailies.index') }}" class="nav-link {{ request()->routeIs('teacher.dailies.*') ? 'active' : '' }}">
                         <i class="bi bi-calendar-check"></i>
                         <span>My Dailies</span>
                     </a>

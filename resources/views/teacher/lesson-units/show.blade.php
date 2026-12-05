@@ -234,45 +234,47 @@
         </div>
     @else
         <div class="units-table">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Unit Name</th>
-                        <th>Hours</th>
-                        <th>File</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($lesson->units as $unit)
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
                         <tr>
-                            <td>{{ $unit->unit_name }}</td>
-                            <td>{{ $unit->hours }} hour{{ $unit->hours !== 1 ? 's' : '' }}</td>
-                            <td>
-                                @if($unit->file_path)
-                                    <a href="{{ route('teacher.lesson-units.download', $unit->id) }}" class="file-link" target="_blank">
-                                        <i class="bi bi-file-earmark"></i> Download
-                                    </a>
-                                @else
-                                    <span class="text-muted">No file</span>
-                                @endif
-                            </td>
-                            <td>
-                                <button type="button" class="btn btn-outline btn-sm" onclick="editUnit({{ $unit->id }}, '{{ $unit->unit_name }}', {{ $unit->hours }})">
-                                    <i class="bi bi-pencil"></i> Edit
-                                </button>
-                                <form method="POST" action="{{ route('teacher.lesson-units.destroy', $unit->id) }}" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this unit?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-sm">
-                                        <i class="bi bi-trash"></i> Delete
-                                    </button>
-                                </form>
-                            </td>
+                            <th>Unit Name</th>
+                            <th>Hours</th>
+                            <th>File</th>
+                            <th>Actions</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach($lesson->units as $unit)
+                            <tr>
+                                <td>{{ $unit->unit_name }}</td>
+                                <td>{{ $unit->hours }} hour{{ $unit->hours !== 1 ? 's' : '' }}</td>
+                                <td>
+                                    @if($unit->file_path)
+                                        <a href="{{ route('teacher.lesson-units.download', $unit->id) }}" class="file-link" target="_blank">
+                                            <i class="bi bi-file-earmark"></i> Download
+                                        </a>
+                                    @else
+                                        <span class="text-muted">No file</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="editUnit({{ $unit->id }}, '{{ $unit->unit_name }}', {{ $unit->hours }})">
+                                        <i class="bi bi-pencil"></i> Edit
+                                    </button>
+                                    <form method="POST" action="{{ route('teacher.lesson-units.destroy', $unit->id) }}" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this unit?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-danger btn-sm">
+                                            <i class="bi bi-trash"></i> Delete
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         </div>
     @endif
 

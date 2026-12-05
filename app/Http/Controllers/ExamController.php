@@ -6,6 +6,7 @@ use App\Models\Exam;
 use App\Models\Course;
 use App\Models\Lesson;
 use App\Models\Mark;
+use App\Models\LessonBranchCourse;
 use Illuminate\Http\Request;
 use App\Mail\ExamCreatedMail;
 use Illuminate\Support\Facades\Mail;
@@ -155,7 +156,8 @@ class ExamController extends Controller
             if ($user->role === 'DOS') {
                 \Log::info('DOS user detected, returning dos_create view');
                 // DOS can only access courses in their assigned branches
-                $userBranches = $user->branches;
+                $branchIds = $this->dosAssignedBranchIds($user);
+                $userBranches = \App\Models\Branch::whereIn('id', $branchIds)->get();
                 \Log::info('DOS user branches: ' . $userBranches->pluck('id')->implode(', '));
                 
                 // Filter courses to only those in DOS's assigned branches
@@ -164,10 +166,8 @@ class ExamController extends Controller
                 })->get();
                 
                 // Filter lessons to only those in DOS's assigned branches
-                $lessons = Lesson::whereHas('course', function($query) use ($userBranches) {
-                    $query->whereHas('branches', function($branchQuery) use ($userBranches) {
-                        $branchQuery->whereIn('branches.id', $userBranches->pluck('id'));
-                    });
+                $lessons = Lesson::whereHas('branchCourses', function($query) use ($branchIds) {
+                    $query->whereIn('branch_id', $branchIds);
                 })->get();
                 
                 // Only show branches assigned to DOS
@@ -183,7 +183,7 @@ class ExamController extends Controller
                         $query->whereHas('branches', function($branchQuery) use ($userBranches) {
                             $branchQuery->whereIn('branches.id', $userBranches->pluck('id'));
                         });
-                    })->with(['questions', 'teacher', 'course'])->get();
+                    })->get(['id', 'name']);
                 } catch (\Exception $e) {
                     $questionBanks = collect();
                     \Log::error('Question banks table not available: ' . $e->getMessage());
@@ -255,6 +255,8 @@ class ExamController extends Controller
             'question_bank_ids.*' => 'exists:question_banks,id',
             'questions_per_bank' => 'nullable|integer|min:1|max:50',
         ]);
+
+        $this->validateDosExamAssignments($request);
         
         try {
             // Debug: Log the request data first
@@ -363,18 +365,9 @@ class ExamController extends Controller
         // Check if DOS is authorized to view this exam
         if (auth('staff')->check() && auth('staff')->user()->role === 'DOS') {
             $staff = auth('staff')->user();
+            $branchIds = $this->dosAssignedBranchIds($staff);
 
-            // Get DOS's assigned branches
-            $branchIds = [];
-
-            if ($staff->branches && $staff->branches->count() > 0) {
-                $branchIds = $staff->branches->pluck('id')->toArray();
-            } elseif ($staff->branch_id) {
-                $branchIds = [$staff->branch_id];
-            }
-
-            // Check if exam belongs to DOS's assigned branch
-            if (!empty($branchIds) && !in_array($exam->branch_id, $branchIds)) {
+            if (!in_array((int) $exam->branch_id, $branchIds, true)) {
                 abort(403, 'You are not authorized to view this exam from another branch.');
             }
         }
@@ -441,26 +434,23 @@ class ExamController extends Controller
         // Check if DOS is authorized to edit this exam
         if (auth('staff')->check() && auth('staff')->user()->role === 'DOS') {
             $staff = auth('staff')->user();
+            $branchIds = $this->dosAssignedBranchIds($staff);
 
-            // Get DOS's assigned branches
-            $branchIds = [];
-
-            if ($staff->branches && $staff->branches->count() > 0) {
-                $branchIds = $staff->branches->pluck('id')->toArray();
-            } elseif ($staff->branch_id) {
-                $branchIds = [$staff->branch_id];
-            }
-
-            // Check if exam belongs to DOS's assigned branch
-            if (!empty($branchIds) && !in_array($exam->branch_id, $branchIds)) {
+            if (!in_array((int) $exam->branch_id, $branchIds, true)) {
                 abort(403, 'You are not authorized to edit this exam from another branch.');
             }
         }
         
         if (auth('staff')->check() && auth('staff')->user()->role === 'DOS') {
-            $courses = Course::all();
-            $lessons = Lesson::all();
-            $branches = \App\Models\Branch::all();
+            $staff = auth('staff')->user();
+            $branchIds = $this->dosAssignedBranchIds($staff);
+            $courses = Course::whereHas('branches', function ($query) use ($branchIds) {
+                $query->whereIn('branches.id', $branchIds);
+            })->get();
+            $lessons = Lesson::whereHas('branchCourses', function ($query) use ($branchIds) {
+                $query->whereIn('branch_id', $branchIds);
+            })->get();
+            $branches = \App\Models\Branch::whereIn('id', $branchIds)->get();
             $teachers = \App\Models\Teacher::all();
             $academicYears = \App\Models\AcademicYear::orderBy('year', 'desc')->get();
             $terms = \App\Models\Term::all();
@@ -503,18 +493,9 @@ class ExamController extends Controller
         // Check if DOS is authorized to update this exam
         if (auth('staff')->check() && auth('staff')->user()->role === 'DOS') {
             $staff = auth('staff')->user();
+            $branchIds = $this->dosAssignedBranchIds($staff);
 
-            // Get DOS's assigned branches
-            $branchIds = [];
-
-            if ($staff->branches && $staff->branches->count() > 0) {
-                $branchIds = $staff->branches->pluck('id')->toArray();
-            } elseif ($staff->branch_id) {
-                $branchIds = [$staff->branch_id];
-            }
-
-            // Check if exam belongs to DOS's assigned branch
-            if (!empty($branchIds) && !in_array($exam->branch_id, $branchIds)) {
+            if (!in_array((int) $exam->branch_id, $branchIds, true)) {
                 abort(403, 'You are not authorized to update this exam from another branch.');
             }
         }
@@ -561,6 +542,7 @@ class ExamController extends Controller
         }
 
         $request->validate($rules);
+        $this->validateDosExamAssignments($request);
 
         $examData = [
             'title' => $request->title,
@@ -1529,6 +1511,207 @@ class ExamController extends Controller
         }
 
         fclose($handle);
+    }
+
+    private function dosAssignedBranchIds($staff): array
+    {
+        if (!$staff || $staff->role !== 'DOS') {
+            return [];
+        }
+
+        $branchIds = $staff->branches->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if ($staff->branch_id && !in_array((int) $staff->branch_id, $branchIds, true)) {
+            $branchIds[] = (int) $staff->branch_id;
+        }
+
+        return $branchIds;
+    }
+
+    private function validateDosExamAssignments(Request $request): void
+    {
+        $staff = auth('staff')->user();
+        if (!$staff || $staff->role !== 'DOS') {
+            return;
+        }
+
+        $branchId = (int) $request->input('branch_id');
+        if (!in_array($branchId, $this->dosAssignedBranchIds($staff), true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'branch_id' => 'Select a branch assigned to your DOS account.',
+            ]);
+        }
+
+        $courseIds = collect($request->input('course_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+        $allowedCourseIds = Course::query()
+            ->whereIn('id', $courseIds)
+            ->whereHas('branches', fn ($query) => $query->where('branches.id', $branchId))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id);
+
+        if ($courseIds->diff($allowedCourseIds)->isNotEmpty()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'course_ids' => 'One or more selected courses are not available in this branch.',
+            ]);
+        }
+
+        $lessonIds = collect($request->input('lesson_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+        $allowedLessonIds = LessonBranchCourse::query()
+            ->where('branch_id', $branchId)
+            ->whereIn('course_id', $courseIds)
+            ->whereIn('lesson_id', $lessonIds)
+            ->pluck('lesson_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique();
+
+        if ($lessonIds->diff($allowedLessonIds)->isNotEmpty()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'lesson_ids' => 'One or more selected lessons are not available for the selected courses and branch.',
+            ]);
+        }
+
+        $questionBankIds = collect($request->input('question_bank_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+        if ($questionBankIds->isNotEmpty()) {
+            $allowedQuestionBankIds = \App\Models\QuestionBank::query()
+                ->whereIn('id', $questionBankIds)
+                ->whereHas('course.branches', fn ($query) => $query->where('branches.id', $branchId))
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id);
+
+            if ($questionBankIds->diff($allowedQuestionBankIds)->isNotEmpty()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'question_bank_ids' => 'One or more selected question banks are not available in this branch.',
+                ]);
+            }
+        }
+    }
+
+    public function searchDosCourses(Request $request)
+    {
+        $validated = $request->validate([
+            'branch_id' => 'required|integer|exists:branches,id',
+            'term' => 'nullable|string|max:100',
+            'page' => 'nullable|integer|min:1',
+        ]);
+        $staff = auth('staff')->user();
+        $branchId = (int) $validated['branch_id'];
+        abort_unless(in_array($branchId, $this->dosAssignedBranchIds($staff), true), 403);
+
+        $page = (int) ($validated['page'] ?? 1);
+        $courses = Course::query()
+            ->whereHas('branches', fn ($query) => $query->where('branches.id', $branchId))
+            ->when(trim($validated['term'] ?? '') !== '', function ($query) use ($validated) {
+                $query->where('course_name', 'like', '%' . trim($validated['term']) . '%');
+            })
+            ->orderBy('course_name')
+            ->offset(($page - 1) * 20)
+            ->limit(21)
+            ->get(['id', 'course_name']);
+
+        return response()->json([
+            'results' => $courses->take(20)->map(fn ($course) => [
+                'id' => $course->id,
+                'text' => $course->course_name,
+            ])->values(),
+            'pagination' => ['more' => $courses->count() > 20],
+        ]);
+    }
+
+    public function searchDosLessons(Request $request)
+    {
+        $validated = $request->validate([
+            'branch_id' => 'required|integer|exists:branches,id',
+            'course_ids' => 'required|array|min:1',
+            'course_ids.*' => 'integer',
+            'term' => 'nullable|string|max:100',
+            'page' => 'nullable|integer|min:1',
+        ]);
+        $staff = auth('staff')->user();
+        $branchId = (int) $validated['branch_id'];
+        abort_unless(in_array($branchId, $this->dosAssignedBranchIds($staff), true), 403);
+
+        $courseIds = collect($validated['course_ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        $allowedCourseIds = Course::query()
+            ->whereIn('id', $courseIds)
+            ->whereHas('branches', fn ($query) => $query->where('branches.id', $branchId))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id);
+        abort_unless($courseIds->diff($allowedCourseIds)->isEmpty(), 403);
+
+        $page = (int) ($validated['page'] ?? 1);
+        $lessonIdsQuery = LessonBranchCourse::query()
+            ->select('lesson_id')
+            ->where('branch_id', $branchId)
+            ->whereIn('course_id', $courseIds);
+        $lessons = Lesson::query()
+            ->whereIn('id', $lessonIdsQuery)
+            ->when(trim($validated['term'] ?? '') !== '', function ($query) use ($validated) {
+                $query->where('title', 'like', '%' . trim($validated['term']) . '%');
+            })
+            ->orderBy('title')
+            ->offset(($page - 1) * 20)
+            ->limit(21)
+            ->get(['id', 'title']);
+        $teacherIds = LessonBranchCourse::query()
+            ->where('branch_id', $branchId)
+            ->whereIn('course_id', $courseIds)
+            ->whereIn('lesson_id', $lessons->pluck('id'))
+            ->whereNotNull('teacher_id')
+            ->orderBy('id')
+            ->get(['lesson_id', 'teacher_id'])
+            ->unique('lesson_id')
+            ->keyBy('lesson_id');
+
+        return response()->json([
+            'results' => $lessons->take(20)->map(function ($lesson) use ($teacherIds) {
+                return [
+                    'id' => $lesson->id,
+                    'text' => $lesson->title,
+                    'teacher_id' => $teacherIds->get($lesson->id)?->teacher_id,
+                ];
+            })->values(),
+            'pagination' => ['more' => $lessons->count() > 20],
+        ]);
+    }
+
+    public function searchDosQuestionBanks(Request $request)
+    {
+        $validated = $request->validate([
+            'branch_id' => 'required|integer|exists:branches,id',
+            'term' => 'nullable|string|max:100',
+            'page' => 'nullable|integer|min:1',
+        ]);
+        $staff = auth('staff')->user();
+        $branchId = (int) $validated['branch_id'];
+        abort_unless(in_array($branchId, $this->dosAssignedBranchIds($staff), true), 403);
+
+        $page = (int) ($validated['page'] ?? 1);
+        $questionBanks = \App\Models\QuestionBank::query()
+            ->whereHas('course.branches', fn ($query) => $query->where('branches.id', $branchId))
+            ->when(trim($validated['term'] ?? '') !== '', function ($query) use ($validated) {
+                $query->where('name', 'like', '%' . trim($validated['term']) . '%');
+            })
+            ->withCount('questions')
+            ->orderBy('name')
+            ->offset(($page - 1) * 20)
+            ->limit(21)
+            ->get(['id', 'name']);
+
+        return response()->json([
+            'results' => $questionBanks->take(20)->map(fn ($bank) => [
+                'id' => $bank->id,
+                'text' => $bank->name . ' (' . $bank->questions_count . ' questions)',
+            ])->values(),
+            'pagination' => ['more' => $questionBanks->count() > 20],
+        ]);
     }
 
     /**

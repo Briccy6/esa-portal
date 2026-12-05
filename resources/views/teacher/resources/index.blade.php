@@ -108,7 +108,9 @@
     
     .table-responsive {
         border-radius: 15px;
-        overflow: hidden;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
         box-shadow: 0 10px 30px rgba(0,0,0,0.1);
     }
     

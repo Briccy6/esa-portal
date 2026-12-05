@@ -2026,6 +2026,9 @@ Route::middleware(['auth:staff'])->prefix('dos/exams')->name('dos.exams.')->grou
     Route::get('/', [ExamController::class, 'index'])->name('index');
     Route::get('/create', [ExamController::class, 'create'])->name('create');
     Route::post('/', [ExamController::class, 'store'])->name('store');
+    Route::get('/search/courses', [ExamController::class, 'searchDosCourses'])->name('search.courses');
+    Route::get('/search/lessons', [ExamController::class, 'searchDosLessons'])->name('search.lessons');
+    Route::get('/search/question-banks', [ExamController::class, 'searchDosQuestionBanks'])->name('search.question-banks');
     Route::get('/{exam}', [ExamController::class, 'show'])->name('show');
     Route::get('/{exam}/edit', [ExamController::class, 'edit'])->name('edit');
     Route::put('/{exam}', [ExamController::class, 'update'])->name('update');
