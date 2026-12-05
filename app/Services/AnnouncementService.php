@@ -14,7 +14,14 @@ class AnnouncementService
 {
     public function activeAcademicYear(): ?AcademicYear
     {
-        return AcademicYear::active()->orderByDesc('starting_date')->first();
+        // Use the same logic as AcademicYearContext::current()
+        $today = now()->toDateString();
+
+        return AcademicYear::orderByDesc('starting_date')
+            ->where('starting_date', '<=', $today)
+            ->where('expiry_date', '>=', $today)
+            ->first()
+            ?? AcademicYear::orderByDesc('starting_date')->first();
     }
 
     public function announcementsForAudience(string $audience, ?int $limit = null): Builder
