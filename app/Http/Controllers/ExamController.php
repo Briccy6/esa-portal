@@ -45,8 +45,31 @@ class ExamController extends Controller
         } elseif (auth('staff')->check()) {
             $staff = auth('staff')->user();
             if ($staff->role === 'DOS') {
-                // DOS can see all exams
-                $exams = Exam::with(['courses', 'lessons'])->latest()->paginate(10);
+                // DOS can only see exams from their assigned branch
+                $branchIds = [];
+
+                // Check if DOS has multiple branches assigned
+                if ($staff->branches && $staff->branches->count() > 0) {
+                    $branchIds = $staff->branches->pluck('id')->toArray();
+                }
+                // Fallback to single branch relationship
+                elseif ($staff->branch_id) {
+                    $branchIds = [$staff->branch_id];
+                }
+
+                \Log::info('DOS exam filtering', [
+                    'staff_id' => $staff->id,
+                    'branch_ids' => $branchIds,
+                ]);
+
+                $examQuery = Exam::with(['courses', 'lessons', 'branch']);
+
+                // Filter by branch if DOS has assigned branches
+                if (!empty($branchIds)) {
+                    $examQuery->whereIn('branch_id', $branchIds);
+                }
+
+                $exams = $examQuery->latest()->paginate(10);
                 $courses = Course::all();
                 return view('exams.dos_index', compact('exams', 'courses'));
             } else {
@@ -330,10 +353,29 @@ class ExamController extends Controller
         // Check if teacher is authorized to view this exam
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
-            
+
             // Teacher can only view exams where they are the assigned teacher
             if ($exam->teacher_id != $teacher->id) {
                 abort(403, 'You are not authorized to view this exam.');
+            }
+        }
+
+        // Check if DOS is authorized to view this exam
+        if (auth('staff')->check() && auth('staff')->user()->role === 'DOS') {
+            $staff = auth('staff')->user();
+
+            // Get DOS's assigned branches
+            $branchIds = [];
+
+            if ($staff->branches && $staff->branches->count() > 0) {
+                $branchIds = $staff->branches->pluck('id')->toArray();
+            } elseif ($staff->branch_id) {
+                $branchIds = [$staff->branch_id];
+            }
+
+            // Check if exam belongs to DOS's assigned branch
+            if (!empty($branchIds) && !in_array($exam->branch_id, $branchIds)) {
+                abort(403, 'You are not authorized to view this exam from another branch.');
             }
         }
         
@@ -389,10 +431,29 @@ class ExamController extends Controller
         // Check if teacher is authorized to view this exam
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
-            
+
             // Teacher can only view exams where they are the assigned teacher
             if ($exam->teacher_id != $teacher->id) {
                 abort(403, 'You are not authorized to edit this exam.');
+            }
+        }
+
+        // Check if DOS is authorized to edit this exam
+        if (auth('staff')->check() && auth('staff')->user()->role === 'DOS') {
+            $staff = auth('staff')->user();
+
+            // Get DOS's assigned branches
+            $branchIds = [];
+
+            if ($staff->branches && $staff->branches->count() > 0) {
+                $branchIds = $staff->branches->pluck('id')->toArray();
+            } elseif ($staff->branch_id) {
+                $branchIds = [$staff->branch_id];
+            }
+
+            // Check if exam belongs to DOS's assigned branch
+            if (!empty($branchIds) && !in_array($exam->branch_id, $branchIds)) {
+                abort(403, 'You are not authorized to edit this exam from another branch.');
             }
         }
         
@@ -432,10 +493,29 @@ class ExamController extends Controller
         // Check if teacher is authorized to update this exam
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
-            
+
             // Teacher can only update exams where they are the assigned teacher
             if ($exam->teacher_id != $teacher->id) {
                 abort(403, 'You are not authorized to update this exam.');
+            }
+        }
+
+        // Check if DOS is authorized to update this exam
+        if (auth('staff')->check() && auth('staff')->user()->role === 'DOS') {
+            $staff = auth('staff')->user();
+
+            // Get DOS's assigned branches
+            $branchIds = [];
+
+            if ($staff->branches && $staff->branches->count() > 0) {
+                $branchIds = $staff->branches->pluck('id')->toArray();
+            } elseif ($staff->branch_id) {
+                $branchIds = [$staff->branch_id];
+            }
+
+            // Check if exam belongs to DOS's assigned branch
+            if (!empty($branchIds) && !in_array($exam->branch_id, $branchIds)) {
+                abort(403, 'You are not authorized to update this exam from another branch.');
             }
         }
         
@@ -573,10 +653,29 @@ class ExamController extends Controller
         // Check if teacher is authorized to delete this exam
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
-            
+
             // Teacher can only delete exams where they are the assigned teacher
             if ($exam->teacher_id != $teacher->id) {
                 abort(403, 'You are not authorized to delete this exam.');
+            }
+        }
+
+        // Check if DOS is authorized to delete this exam
+        if (auth('staff')->check() && auth('staff')->user()->role === 'DOS') {
+            $staff = auth('staff')->user();
+
+            // Get DOS's assigned branches
+            $branchIds = [];
+
+            if ($staff->branches && $staff->branches->count() > 0) {
+                $branchIds = $staff->branches->pluck('id')->toArray();
+            } elseif ($staff->branch_id) {
+                $branchIds = [$staff->branch_id];
+            }
+
+            // Check if exam belongs to DOS's assigned branch
+            if (!empty($branchIds) && !in_array($exam->branch_id, $branchIds)) {
+                abort(403, 'You are not authorized to delete this exam from another branch.');
             }
         }
         
