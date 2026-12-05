@@ -137,7 +137,7 @@
                 <div class="alert alert-info alert-dismissible fade show" role="alert">
                     <i class="bi bi-info-circle"></i>
                     <strong>Branch Access:</strong> You can only create exams for courses and lessons in your assigned branches: 
-                    <strong>{{ auth('staff')->user()->branches->pluck('branch_name')->implode(', ') }}</strong>
+                    <strong>{{ auth('staff')->user()->branches->pluck('name')->implode(', ') }}</strong>
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             @endif
@@ -229,7 +229,7 @@
                                         <option value="">Select Branch</option>
                                         @foreach($branches as $branch)
                                             <option value="{{ $branch->id }}" {{ old('branch_id') == $branch->id ? 'selected' : '' }}>
-                                                {{ $branch->branch_name }}
+                                                {{ $branch->name }}
                                             </option>
                                         @endforeach
                                     </select>
