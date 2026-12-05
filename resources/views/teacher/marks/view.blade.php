@@ -142,10 +142,15 @@
 
 .table-responsive {
     border-radius: 10px;
-    overflow: hidden;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
+/* Override the layout's overflow-x hidden for this page to allow table scrolling */
 @media (max-width: 768px) {
+  html, body {
+    overflow-x: auto !important;
+  }
     .marks-table .table th {
         font-size: 0.75rem;
         padding: 0.5rem;
