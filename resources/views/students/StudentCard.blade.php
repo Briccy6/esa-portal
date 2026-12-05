@@ -155,7 +155,7 @@
 </div>
 
 @foreach($cards as $card)
-    <div class="modal fade" id="previewCardModal{{ $card->id }}" tabindex="-1" aria-labelledby="previewCardModalLabel{{ $card->id }}" aria-hidden="true">
+    <div class="modal fade student-card-preview-modal" id="previewCardModal{{ $card->id }}" tabindex="-1" aria-labelledby="previewCardModalLabel{{ $card->id }}" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered">
             <div class="modal-content border-0 shadow">
                 <div class="modal-header">
@@ -163,7 +163,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-3 p-md-4">
-                    <ul class="nav nav-tabs mb-3" role="tablist">
+                    <ul class="nav nav-tabs card-view-tabs mb-3" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active" id="front-tab-{{ $card->id }}" data-bs-toggle="tab" data-bs-target="#front-{{ $card->id }}" type="button" role="tab" aria-controls="front-{{ $card->id }}" aria-selected="true">Front Side</button>
                         </li>
@@ -242,6 +242,7 @@
                             </div>
                         </div>
                     </div>
+                    <div id="cardExportFeedback{{ $card->id }}" class="card-export-feedback d-none" role="status" aria-live="polite"></div>
                     @unless($card->verification_url)
                         <div class="alert alert-warning mt-3 mb-0">This card does not have a verification link yet. Reopen or regenerate the card to refresh its QR code.</div>
                     @endunless
@@ -710,6 +711,33 @@
         .student-cards-page .table { min-width: 980px; }
         .cr80-card { border-radius: 6px; }
     }
+
+    .student-card-preview-modal .modal-dialog { max-width: 1080px; }
+    .student-card-preview-modal .modal-content { overflow: hidden; border: 0; border-radius: 18px; box-shadow: 0 24px 70px rgba(15, 23, 42, .24); }
+    .student-card-preview-modal .modal-header { padding: 20px 26px; border: 0; color: #fff; background: linear-gradient(115deg, #172554, #1d4ed8 70%, #3b82f6); }
+    .student-card-preview-modal .modal-title { color: #fff; font-size: 1.15rem; }
+    .student-card-preview-modal .modal-header p { margin-top: 4px; color: #dbeafe !important; }
+    .student-card-preview-modal .btn-close { filter: invert(1) grayscale(100%) brightness(200%); opacity: .9; }
+    .student-card-preview-modal .modal-body { padding: 20px 24px; background: #f7f9fc; }
+    .student-card-preview-modal .card-view-tabs { gap: 8px; border: 0; }
+    .student-card-preview-modal .card-view-tabs .nav-link { padding: 9px 16px; border: 1px solid #dbe4ef; border-radius: 999px; color: #475569; background: #fff; font-weight: 700; }
+    .student-card-preview-modal .card-view-tabs .nav-link:hover { border-color: #93c5fd; color: #1d4ed8; }
+    .student-card-preview-modal .card-view-tabs .nav-link.active { border-color: #1d4ed8; color: #fff; background: #1d4ed8; box-shadow: 0 4px 12px rgba(29, 78, 216, .2); }
+    .student-card-preview-modal .modal-footer { gap: 8px; padding: 14px 20px; border-color: #e2e8f0; background: #fff; }
+    .student-card-preview-modal .modal-footer .btn-group { margin: 0 !important; }
+    .student-card-preview-modal .card-export-feedback { padding: 10px 14px; border-radius: 10px; font-size: .9rem; }
+    .student-card-export-stage { position: fixed; top: 0; left: 0; z-index: -1; width: 680px; height: 428px; pointer-events: none; }
+
+    @media (max-width: 767.98px) {
+        .student-card-preview-modal .modal-dialog { margin: .5rem; }
+        .student-card-preview-modal .modal-header { padding: 16px 18px; }
+        .student-card-preview-modal .modal-body { padding: 14px; }
+        .student-card-preview-modal .card-preview-container { justify-content: flex-start; overflow-x: auto; }
+        .student-card-preview-modal .cr80-card { flex: 0 0 680px; max-width: none; }
+        .student-card-preview-modal .modal-footer { justify-content: center; }
+        .student-card-preview-modal .modal-footer .btn-group { width: 100%; }
+        .student-card-preview-modal .modal-footer .btn-group .btn { flex: 1; }
+    }
 </style>
 @endpush
 
@@ -955,20 +983,80 @@ function downloadStudentCardImage(cardId, studentName, side) {
     const element = document.getElementById(elementId);
 
     if (!element) {
-        alert('Card ' + side + ' not found.');
+        showStudentCardFeedback(cardId, 'The ' + side + ' of this card could not be found.', 'danger');
         return;
     }
 
-    html2canvas(element, { scale: 3, useCORS: true, backgroundColor: '#ffffff' })
+    if (typeof window.html2canvas !== 'function') {
+        showStudentCardFeedback(cardId, 'The card image exporter did not load. Refresh the page and try again.', 'danger');
+        return;
+    }
+
+    captureStudentCardCanvas(element)
         .then(function (canvas) {
             const link = document.createElement('a');
             link.href = canvas.toDataURL('image/png');
             link.download = 'student_card_' + side + '_' + String(studentName || 'student').trim().replace(/[^a-z0-9_-]+/gi, '_') + '.png';
             link.click();
+            showStudentCardFeedback(cardId, 'The ' + side + ' image is ready to download.', 'success');
         })
         .catch(function (error) {
             console.error('Student card image generation failed:', error);
-            alert('Unable to download this student card. Please try again.');
+            showStudentCardFeedback(cardId, 'Could not render the card images. Check that the photo and logo load, then try again.', 'danger');
+        });
+}
+
+function showStudentCardFeedback(cardId, message, type) {
+    const feedback = document.getElementById('cardExportFeedback' + cardId);
+    if (!feedback) {
+        console.error(message);
+        return;
+    }
+
+    feedback.textContent = message;
+    feedback.className = 'card-export-feedback alert alert-' + type;
+}
+
+function captureStudentCardCanvas(cardElement) {
+    const stage = document.createElement('div');
+    stage.className = 'student-card-export-stage';
+
+    const cardClone = cardElement.cloneNode(true);
+    cardClone.removeAttribute('id');
+    stage.appendChild(cardClone);
+    document.body.appendChild(stage);
+
+    const images = Array.from(cardClone.querySelectorAll('img'));
+    const imagesReady = Promise.all(images.map(function (image) {
+        if (image.complete) {
+            return image.naturalWidth > 0
+                ? Promise.resolve()
+                : Promise.reject(new Error('A student card image could not be loaded.'));
+        }
+
+        return new Promise(function (resolve, reject) {
+            image.addEventListener('load', resolve, { once: true });
+            image.addEventListener('error', function () {
+                reject(new Error('A student card image could not be loaded.'));
+            }, { once: true });
+        });
+    }));
+
+    return imagesReady
+        .then(function () {
+            return window.html2canvas(cardClone, {
+                scale: 3,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false
+            });
+        })
+        .then(function (canvas) {
+            stage.remove();
+            return canvas;
+        }, function (error) {
+            stage.remove();
+            throw error;
         });
 }
 
@@ -977,12 +1065,18 @@ function downloadStudentCardPDF(cardId, studentName) {
     const backElement = document.getElementById('cardBack' + cardId);
 
     if (!frontElement || !backElement) {
-        alert('Both card sides must be available to generate PDF.');
+        showStudentCardFeedback(cardId, 'Both card sides must be available to generate the PDF.', 'danger');
         return;
     }
 
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF('p', 'mm', 'a4');
+    if (typeof window.html2canvas !== 'function') {
+        showStudentCardFeedback(cardId, 'The card image exporter did not load. Refresh the page and try again.', 'danger');
+        return;
+    }
+    if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
+        showStudentCardFeedback(cardId, 'The PDF exporter did not load. Refresh the page and try again.', 'danger');
+        return;
+    }
 
     const cardWidth = 85.6;
     const cardHeight = 53.98;
@@ -990,9 +1084,10 @@ function downloadStudentCardPDF(cardId, studentName) {
     const xPos = (210 - cardWidth) / 2;
 
     Promise.all([
-        html2canvas(frontElement, { scale: 3, useCORS: true, backgroundColor: '#ffffff' }),
-        html2canvas(backElement, { scale: 3, useCORS: true, backgroundColor: '#ffffff' })
+        captureStudentCardCanvas(frontElement),
+        captureStudentCardCanvas(backElement)
     ]).then(function (canvases) {
+        const pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
         pdf.setFontSize(10);
         pdf.text('FRONT SIDE', xPos, margin);
         pdf.addImage(canvases[0].toDataURL('image/png'), 'PNG', xPos, margin + 5, cardWidth, cardHeight);
@@ -1003,9 +1098,10 @@ function downloadStudentCardPDF(cardId, studentName) {
         pdf.addImage(canvases[1].toDataURL('image/png'), 'PNG', xPos, margin + 5, cardWidth, cardHeight);
 
         pdf.save('student_card_both_' + String(studentName || 'student').trim().replace(/[^a-z0-9_-]+/gi, '_') + '.pdf');
+        showStudentCardFeedback(cardId, 'The two-page student card PDF is ready to download.', 'success');
     }).catch(function (error) {
         console.error('PDF generation failed:', error);
-        alert('Unable to generate PDF. Please try again.');
+        showStudentCardFeedback(cardId, 'PDF export failed. Check that both card images load, then try again.', 'danger');
     });
 }
 </script>

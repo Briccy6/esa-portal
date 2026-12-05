@@ -469,6 +469,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     } else {
                         courseSelect.innerHTML = '<option value="">-- No courses available for this branch --</option>';
                     }
+
+                    // Trigger course change event to load lessons for already-selected courses
+                    // This ensures lessons are populated on page load when courses are pre-selected
+                    setTimeout(() => {
+                        courseSelect.dispatchEvent(new Event('change'));
+                    }, 100);
                 } else {
                     console.error('Error fetching data:', data.message);
                     alert('Error loading courses. Please try again.');
@@ -482,28 +488,42 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Populate lessons when course is selected
     courseSelect.addEventListener('change', function() {
-        const courseId = this.value;
-        
+        // Get all selected course IDs
+        const selectedOptions = Array.from(this.selectedOptions);
+        const courseIds = selectedOptions.map(option => option.value);
+
         // Reset lesson select and teacher
         lessonSelect.innerHTML = '<option value="">-- Select Lesson --</option>';
         teacherIdInput.value = '';
-        
-        if (!courseId) {
+
+        if (courseIds.length === 0) {
             return;
         }
-        
-        // Populate lessons for selected course
-        const lessonsForCourse = lessonsByBranchCourse[courseId] || [];
-        
-        if (lessonsForCourse.length > 0) {
-            lessonsForCourse.forEach(lesson => {
+
+        // Combine lessons from all selected courses
+        const allLessons = [];
+        const lessonIdSet = new Set(); // To track unique lesson IDs
+
+        courseIds.forEach(function(courseId) {
+            const lessonsForCourse = lessonsByBranchCourse[courseId] || [];
+            lessonsForCourse.forEach(function(lesson) {
+                // Only add if not already added (avoid duplicates)
+                if (!lessonIdSet.has(lesson.id)) {
+                    lessonIdSet.add(lesson.id);
+                    allLessons.push(lesson);
+                }
+            });
+        });
+
+        if (allLessons.length > 0) {
+            allLessons.forEach(lesson => {
                 const option = document.createElement('option');
                 option.value = lesson.id;
                 option.text = lesson.title;
                 lessonSelect.appendChild(option);
             });
         } else {
-            lessonSelect.innerHTML = '<option value="">-- No lessons available for this course --</option>';
+            lessonSelect.innerHTML = '<option value="">-- No lessons available for selected courses --</option>';
         }
     });
     

@@ -779,16 +779,58 @@ $(document).ready(function() {
     let lessonTeacherMap = {};
     let coursesList = [];
 
+    // Function to load lessons for selected courses
+    function loadLessonsForSelectedCourses() {
+        const courseSelect = $('#course_ids');
+        const lessonSelect = $('#lesson_ids');
+        const courseIds = courseSelect.val() || [];
+
+        console.log('Loading lessons for courses:', courseIds);
+
+        // Reset lessons
+        lessonSelect.empty().append('<option value="">-- Select Lesson --</option>');
+
+        if (courseIds && courseIds.length > 0 && Object.keys(lessonsByBranchCourse).length > 0) {
+            // Combine lessons from all selected courses
+            const allLessons = [];
+            const lessonIdSet = new Set(); // To track unique lesson IDs
+
+            courseIds.forEach(function(courseId) {
+                const lessonsForCourse = lessonsByBranchCourse[courseId] || [];
+                console.log(`Lessons for course ${courseId}:`, lessonsForCourse);
+                lessonsForCourse.forEach(function(lesson) {
+                    // Only add if not already added (avoid duplicates)
+                    if (!lessonIdSet.has(lesson.id)) {
+                        lessonIdSet.add(lesson.id);
+                        allLessons.push(lesson);
+                    }
+                });
+            });
+
+            console.log('Total lessons to display:', allLessons.length);
+
+            if (allLessons.length > 0) {
+                allLessons.forEach(function(lesson) {
+                    lessonSelect.append(`<option value="${lesson.id}">${lesson.title}</option>`);
+                });
+            } else {
+                lessonSelect.append('<option value="">No lessons available for selected courses</option>');
+            }
+        }
+
+        lessonSelect.trigger('change.select2');
+    }
+
     // Branch selection changes courses using lesson_branch_course table
     $('#branch_id').on('change', function() {
         const branchId = $(this).val();
         const courseSelect = $('#course_ids');
         const lessonSelect = $('#lesson_ids');
-        
-        // Reset selects
-        courseSelect.empty().append('<option value="">-- Select Course --</option>');
-        lessonSelect.empty().append('<option value="">-- Select Lesson --</option>');
-        
+
+        // Only clear if this is a manual change (not page load initialization)
+        // Check if courses are already populated
+        const coursesAlreadyPopulated = courseSelect.find('option').length > 1;
+
         if (branchId) {
             // Fetch lessons and courses for the selected branch from lesson_branch_course table
             $.ajax({
@@ -801,27 +843,40 @@ $(document).ready(function() {
                         lessonsByBranchCourse = data.lessonsByCourse || {};
                         lessonTeacherMap = data.lessonTeachers || {};
                         coursesList = data.courses || [];
-                        
-                        // Populate courses
-                        if (coursesList.length > 0) {
-                            coursesList.forEach(function(course) {
-                                courseSelect.append(`<option value="${course.id}">${course.name}</option>`);
-                            });
-                        } else {
-                            courseSelect.append('<option value="">No courses available for this branch</option>');
+
+                        // Only populate courses if they're not already populated (page load scenario)
+                        if (!coursesAlreadyPopulated) {
+                            courseSelect.empty().append('<option value="">-- Select Course --</option>');
+                            if (coursesList.length > 0) {
+                                coursesList.forEach(function(course) {
+                                    courseSelect.append(`<option value="${course.id}">${course.name}</option>`);
+                                });
+                            } else {
+                                courseSelect.append('<option value="">No courses available for this branch</option>');
+                            }
+                            courseSelect.trigger('change.select2');
                         }
-                        courseSelect.trigger('change.select2');
+
+                        // Trigger course change event to load lessons for already-selected courses
+                        // This ensures lessons are populated on page load when courses are pre-selected
+                        setTimeout(function() {
+                            loadLessonsForSelectedCourses();
+                        }, 200);
                     } else {
                         console.error('Error from API:', data.message);
-                        courseSelect.empty().append('<option value="">Error loading courses</option>');
-                        lessonSelect.empty().append('<option value="">Error loading lessons</option>');
+                        if (!coursesAlreadyPopulated) {
+                            courseSelect.empty().append('<option value="">Error loading courses</option>');
+                            lessonSelect.empty().append('<option value="">Error loading lessons</option>');
+                        }
                     }
                 },
                 error: function(xhr, status, error) {
                     console.error('AJAX Error:', error);
                     console.error('Status:', status);
-                    courseSelect.empty().append('<option value="">Error loading courses</option>');
-                    lessonSelect.empty().append('<option value="">Error loading lessons</option>');
+                    if (!coursesAlreadyPopulated) {
+                        courseSelect.empty().append('<option value="">Error loading courses</option>');
+                        lessonSelect.empty().append('<option value="">Error loading lessons</option>');
+                    }
                 }
             });
         } else {
@@ -833,26 +888,7 @@ $(document).ready(function() {
     
     // Course selection changes lessons
     $('#course_ids').on('change', function() {
-        const courseId = $(this).val();
-        const lessonSelect = $('#lesson_ids');
-        
-        // Reset lessons
-        lessonSelect.empty().append('<option value="">-- Select Lesson --</option>');
-        
-        if (courseId) {
-            // Get lessons for selected course
-            const lessonsForCourse = lessonsByBranchCourse[courseId] || [];
-            
-            if (lessonsForCourse.length > 0) {
-                lessonsForCourse.forEach(function(lesson) {
-                    lessonSelect.append(`<option value="${lesson.id}">${lesson.title}</option>`);
-                });
-            } else {
-                lessonSelect.append('<option value="">No lessons available for this course</option>');
-            }
-        }
-        
-        lessonSelect.trigger('change.select2');
+        loadLessonsForSelectedCourses();
     });
     
     // Lesson selection auto-populates teacher
@@ -936,6 +972,13 @@ $(document).ready(function() {
         html += `<div class="alert alert-info mt-3">Total: ${questions.length} questions will be added to this exam.</div>`;
         
         $('#questionsList').html(html);
+    }
+
+    // Trigger branch change on page load if branch is already selected
+    // This ensures lessonsByBranchCourse is populated
+    const initialBranchId = $('#branch_id').val();
+    if (initialBranchId) {
+        $('#branch_id').trigger('change');
     }
 
     // Form validation

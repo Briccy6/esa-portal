@@ -1582,7 +1582,7 @@ class ReportCardController extends Controller
             'term_id' => $reportCard->term_id,
             'branch_id' => $reportCard->student->branch_id,
         ]);
-        
+
         // Get lessons for this student's branch and course from lesson_branch_course table
         // This ensures we only include lessons assigned to the student's specific branch
         $lessons = \App\Models\LessonBranchCourse::where('course_id', $reportCard->course_id)
@@ -1590,7 +1590,7 @@ class ReportCardController extends Controller
             ->with('lesson')
             ->get()
             ->pluck('lesson');
-        
+
         \Log::info('Processing report card: ' . json_encode([
             'report_card_id' => $reportCard->id,
             'course_id' => $reportCard->course_id,
@@ -1598,10 +1598,297 @@ class ReportCardController extends Controller
             'lessons_count' => $lessons->count()
         ]));
 
+        // Get all exam marks for this student in this term to detect multi-lesson exams
+        // Only look at lesson-level marks (exclude course-level marks)
+        $allExamMarks = Mark::where('student_id', $reportCard->student_id)
+            ->where('term_id', $reportCard->term_id)
+            ->where('assessment_type', 'exam')
+            ->whereNotNull('exam_id')
+            ->whereNotNull('lesson_id') // Only lesson-level exams, not course-level
+            ->with(['exam.lessons'])
+            ->get();
+
+        // Group exam marks by exam_id and identify multi-lesson exams
+        $examsByLesson = [];
+        $multiLessonExams = [];
+
+        foreach ($allExamMarks as $mark) {
+            if ($mark->exam) {
+                $exam = $mark->exam;
+                $lessonCount = $exam->lessons()->count();
+
+                if ($lessonCount > 1) {
+                    // This is a multi-lesson exam
+                    $multiLessonExams[$exam->id] = [
+                        'exam' => $exam,
+                        'lesson_ids' => $exam->lessons->pluck('id')->toArray(),
+                        'lesson_count' => $lessonCount
+                    ];
+
+                    // Map each lesson to this exam
+                    foreach ($exam->lessons as $lesson) {
+                        $examsByLesson[$lesson->id] = $exam->id;
+                    }
+                }
+            }
+        }
+
+        \Log::info('Multi-lesson exams detected: ' . json_encode([
+            'multi_lesson_exam_count' => count($multiLessonExams),
+            'exams' => array_map(function($item) {
+                return [
+                    'exam_id' => $item['exam']->id,
+                    'exam_title' => $item['exam']->title,
+                    'lesson_count' => $item['lesson_count'],
+                    'lesson_ids' => $item['lesson_ids']
+                ];
+            }, $multiLessonExams)
+        ]));
+
         $totalMarks = 0;
         $subjectCount = 0;
+        $processedLessonIds = []; // Track lessons already processed as part of multi-lesson exams
 
+        // Get course-level assessments (project exams, practice) - not tied to specific lessons
+        $courseLevelMarks = Mark::where('student_id', $reportCard->student_id)
+            ->where('course_id', $reportCard->course_id)
+            ->where('term_id', $reportCard->term_id)
+            ->whereNull('lesson_id') // Course-level assessments have no lesson
+            ->with(['exam', 'assignment'])
+            ->get();
+
+        \Log::info('Course-level assessments found: ' . json_encode([
+            'course_id' => $reportCard->course_id,
+            'total_marks_count' => $courseLevelMarks->count(),
+            'marks' => $courseLevelMarks->map(function($mark) {
+                return [
+                    'assessment_type' => $mark->assessment_type,
+                    'value' => $mark->value,
+                    'marks_out_of' => $mark->marks_out_of,
+                    'exam_id' => $mark->exam_id,
+                    'assignment_id' => $mark->assignment_id
+                ];
+            })->toArray()
+        ]));
+
+        // Process course-level assessments if any exist
+        if ($courseLevelMarks->isNotEmpty()) {
+            // Separate exam marks and test marks
+            $courseExamMarks = $courseLevelMarks->where('assessment_type', 'exam');
+            $courseTestMarks = $courseLevelMarks->whereIn('assessment_type', ['test', 'assignment', 'practice', 'project']);
+
+            // Calculate exam mark
+            $courseExamMark = AssessmentMarkMath::aggregatedExamPercentFromMarks($courseExamMarks);
+
+            \Log::info('Course-level exam marks calculated: ' . json_encode([
+                'exam_marks_count' => $courseExamMarks->count(),
+                'aggregated_exam_mark' => $courseExamMark,
+            ]));
+
+            // Create report card subject for course-level assessments
+            $courseName = \App\Models\Course::find($reportCard->course_id)?->course_name ?? 'Course';
+            $reportCardSubject = ReportCardSubject::create([
+                'report_card_id' => $reportCard->id,
+                'lesson_id' => null, // No lesson for course-level
+                'subject_name' => "{$courseName} - Course Projects/Practice",
+                'exam_mark' => $courseExamMark,
+            ]);
+
+            \Log::info('Created report card subject for course-level assessments: ' . json_encode([
+                'subject_id' => $reportCardSubject->id,
+                'subject_name' => $reportCardSubject->subject_name,
+                'exam_mark' => $courseExamMark
+            ]));
+
+            // Process test/project/practice marks
+            foreach ($courseTestMarks as $index => $mark) {
+                $maxMark = $mark->marks_out_of ?? 100;
+                $normalizedMark = $maxMark > 0 ? ($mark->value / $maxMark) * 100 : 0;
+
+                // Create a meaningful test name
+                $testName = 'Assessment ' . ($index + 1);
+                if ($mark->assignment && $mark->assignment->title) {
+                    $testName = $mark->assignment->title;
+                }
+                if ($mark->exam && $mark->exam->title) {
+                    $testName = $mark->exam->title;
+                }
+                if ($mark->assessment_type === 'project') {
+                    $testName = 'Project: ' . $testName;
+                } elseif ($mark->assessment_type === 'practice') {
+                    $testName = 'Practice: ' . $testName;
+                }
+                if ($mark->test_date) {
+                    $testName .= ' (' . date('M j', strtotime($mark->test_date)) . ')';
+                }
+
+                \Log::info('Creating course-level test mark: ' . json_encode([
+                    'mark_id' => $mark->id,
+                    'test_name' => $testName,
+                    'assessment_type' => $mark->assessment_type,
+                    'original_mark' => $mark->value,
+                    'max_mark' => $maxMark,
+                    'normalized_mark' => $normalizedMark,
+                    'exam_id' => $mark->exam_id
+                ]));
+
+                ReportCardTestMark::create([
+                    'report_card_subject_id' => $reportCardSubject->id,
+                    'exam_id' => $mark->exam_id,
+                    'test_name' => $testName,
+                    'original_mark' => $mark->value,
+                    'max_mark' => $maxMark,
+                    'normalized_mark' => $normalizedMark,
+                    'weight' => 1.0,
+                ]);
+            }
+
+            // Calculate test averages and totals
+            $reportCardSubject->calculateTestAverage();
+            $reportCardSubject->calculateTotalMark();
+
+            $totalMarks += $reportCardSubject->total_mark;
+            $subjectCount++;
+
+            \Log::info('Course-level assessment report card subject completed: ' . json_encode([
+                'subject_id' => $reportCardSubject->id,
+                'total_mark' => $reportCardSubject->total_mark,
+                'test_average' => $reportCardSubject->test_average
+            ]));
+        }
+
+        // Process multi-lesson exams first (combine lessons)
+        foreach ($multiLessonExams as $examId => $examData) {
+            $exam = $examData['exam'];
+            $lessonIds = $examData['lesson_ids'];
+
+            \Log::info('Processing multi-lesson exam: ' . json_encode([
+                'exam_id' => $exam->id,
+                'exam_title' => $exam->title,
+                'lesson_ids' => $lessonIds,
+                'lesson_count' => count($lessonIds)
+            ]));
+
+            // Get all marks for all lessons in this exam
+            $allMarks = Mark::where('student_id', $reportCard->student_id)
+                ->whereIn('lesson_id', $lessonIds)
+                ->where('term_id', $reportCard->term_id)
+                ->with(['exam', 'assignment'])
+                ->get();
+
+            \Log::info('Found marks for multi-lesson exam: ' . json_encode([
+                'exam_id' => $exam->id,
+                'total_marks_count' => $allMarks->count(),
+                'marks' => $allMarks->map(function($mark) {
+                    return [
+                        'assessment_type' => $mark->assessment_type,
+                        'value' => $mark->value,
+                        'marks_out_of' => $mark->marks_out_of,
+                        'lesson_id' => $mark->lesson_id,
+                        'exam_id' => $mark->exam_id
+                    ];
+                })->toArray()
+            ]));
+
+            // Separate exam marks and test marks
+            $examMarks = $allMarks->where('assessment_type', 'exam');
+            $testMarks = $allMarks->whereIn('assessment_type', ['test', 'assignment']);
+
+            // Calculate exam mark (average of percentages)
+            $examMark = AssessmentMarkMath::aggregatedExamPercentFromMarks($examMarks);
+
+            \Log::info('Multi-lesson exam marks calculated: ' . json_encode([
+                'exam_id' => $exam->id,
+                'exam_marks_count' => $examMarks->count(),
+                'aggregated_exam_mark' => $examMark,
+            ]));
+
+            // Create report card subject using exam title as subject name
+            $reportCardSubject = ReportCardSubject::create([
+                'report_card_id' => $reportCard->id,
+                'lesson_id' => $lessonIds[0], // Use first lesson as reference
+                'subject_name' => $exam->title ?? 'Combined Exam',
+                'exam_mark' => $examMark,
+            ]);
+
+            \Log::info('Created report card subject for multi-lesson exam: ' . json_encode([
+                'subject_id' => $reportCardSubject->id,
+                'subject_name' => $reportCardSubject->subject_name,
+                'exam_mark' => $examMark
+            ]));
+
+            // Process test marks - combine all from all lessons and normalize to 100
+            foreach ($testMarks as $index => $mark) {
+                $maxMark = $mark->marks_out_of ?? 100;
+                $normalizedMark = $maxMark > 0 ? ($mark->value / $maxMark) * 100 : 0;
+
+                // Create a meaningful test name including lesson name
+                $testName = 'Test ' . ($index + 1);
+                if ($mark->assignment && $mark->assignment->title) {
+                    $testName = $mark->assignment->title;
+                }
+                if ($mark->test_date) {
+                    $testName .= ' (' . date('M j', strtotime($mark->test_date)) . ')';
+                }
+                if ($mark->exam && $mark->exam->title) {
+                    $testName = $mark->exam->title;
+                }
+
+                // Add lesson name to identify which lesson the test is from
+                $lessonName = '';
+                if ($mark->lesson) {
+                    $lessonName = $mark->lesson->title;
+                    $testName .= " - {$lessonName}";
+                }
+
+                \Log::info('Creating test mark for multi-lesson exam: ' . json_encode([
+                    'mark_id' => $mark->id,
+                    'test_name' => $testName,
+                    'original_mark' => $mark->value,
+                    'max_mark' => $maxMark,
+                    'normalized_mark' => $normalizedMark,
+                    'exam_id' => $mark->exam_id,
+                    'lesson_id' => $mark->lesson_id
+                ]));
+
+                ReportCardTestMark::create([
+                    'report_card_subject_id' => $reportCardSubject->id,
+                    'exam_id' => $mark->exam_id,
+                    'test_name' => $testName,
+                    'original_mark' => $mark->value,
+                    'max_mark' => $maxMark,
+                    'normalized_mark' => $normalizedMark,
+                    'weight' => 1.0,
+                ]);
+            }
+
+            // Calculate test averages and totals (this will pool all test marks to 100)
+            $reportCardSubject->calculateTestAverage();
+            $reportCardSubject->calculateTotalMark();
+
+            $totalMarks += $reportCardSubject->total_mark;
+            $subjectCount++;
+
+            // Mark all lessons in this exam as processed
+            foreach ($lessonIds as $lessonId) {
+                $processedLessonIds[] = $lessonId;
+            }
+
+            \Log::info('Multi-lesson exam report card subject completed: ' . json_encode([
+                'subject_id' => $reportCardSubject->id,
+                'total_mark' => $reportCardSubject->total_mark,
+                'test_average' => $reportCardSubject->test_average
+            ]));
+        }
+
+        // Process remaining lessons (not part of multi-lesson exams)
         foreach ($lessons as $lesson) {
+            // Skip if this lesson was already processed as part of a multi-lesson exam
+            if (in_array($lesson->id, $processedLessonIds)) {
+                \Log::info('Skipping lesson already processed in multi-lesson exam: ' . $lesson->id);
+                continue;
+            }
+
             \Log::info('Processing lesson: ' . json_encode([
                 'lesson_id' => $lesson->id,
                 'lesson_title' => $lesson->title,
@@ -1662,7 +1949,7 @@ class ReportCardController extends Controller
                 foreach ($testMarks as $index => $mark) {
                     $maxMark = $mark->marks_out_of ?? 100;
                     $normalizedMark = $maxMark > 0 ? ($mark->value / $maxMark) * 100 : 0;
-                    
+
                     // Create a meaningful test name
                     $testName = 'Test ' . ($index + 1);
                     if ($mark->assignment && $mark->assignment->title) {
@@ -1674,7 +1961,7 @@ class ReportCardController extends Controller
                     if ($mark->exam && $mark->exam->title) {
                         $testName = $mark->exam->title;
                     }
-                    
+
                     \Log::info('Creating test mark: ' . json_encode([
                         'mark_id' => $mark->id,
                         'test_name' => $testName,
@@ -1683,7 +1970,7 @@ class ReportCardController extends Controller
                         'normalized_mark' => $normalizedMark,
                         'exam_id' => $mark->exam_id
                     ]));
-                    
+
                     ReportCardTestMark::create([
                         'report_card_subject_id' => $reportCardSubject->id,
                         'exam_id' => $mark->exam_id, // Allow NULL for test marks

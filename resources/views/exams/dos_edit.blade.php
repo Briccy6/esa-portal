@@ -281,6 +281,131 @@ $(document).ready(function() {
         placeholder: 'Select options...'
     });
 
+    // Store API data for filtering
+    let lessonsByBranchCourse = {}; // courseId => [lessons]
+    let lessonTeacherMap = {};
+    let coursesList = [];
+
+    // Function to load lessons for selected courses
+    function loadLessonsForSelectedCourses() {
+        const courseSelect = $('select[name="course_ids[]"]');
+        const lessonSelect = $('select[name="lesson_ids[]"]');
+        const courseIds = courseSelect.val() || [];
+
+        console.log('Loading lessons for courses:', courseIds);
+        console.log('Available lessonsByBranchCourse:', lessonsByBranchCourse);
+
+        // Reset lessons
+        lessonSelect.empty().append('<option value="">-- Select Lesson --</option>');
+
+        if (courseIds && courseIds.length > 0 && Object.keys(lessonsByBranchCourse).length > 0) {
+            // Combine lessons from all selected courses
+            const allLessons = [];
+            const lessonIdSet = new Set(); // To track unique lesson IDs
+
+            courseIds.forEach(function(courseId) {
+                const lessonsForCourse = lessonsByBranchCourse[courseId] || [];
+                console.log(`Lessons for course ${courseId}:`, lessonsForCourse);
+                lessonsForCourse.forEach(function(lesson) {
+                    // Only add if not already added (avoid duplicates)
+                    if (!lessonIdSet.has(lesson.id)) {
+                        lessonIdSet.add(lesson.id);
+                        allLessons.push(lesson);
+                    }
+                });
+            });
+
+            console.log('Total lessons to display:', allLessons.length);
+
+            if (allLessons.length > 0) {
+                allLessons.forEach(function(lesson) {
+                    lessonSelect.append(`<option value="${lesson.id}">${lesson.title}</option>`);
+                });
+            } else {
+                lessonSelect.append('<option value="">No lessons available for selected courses</option>');
+            }
+        }
+
+        lessonSelect.trigger('change.select2');
+    }
+
+    // Branch selection changes courses using lesson_branch_course table
+    $('#branch_id').on('change', function() {
+        const branchId = $(this).val();
+        const courseSelect = $('#course_ids');
+        const lessonSelect = $('#lesson_ids');
+
+        // Only clear if this is a manual change (not page load initialization)
+        // Check if courses are already populated
+        const coursesAlreadyPopulated = courseSelect.find('option').length > 1;
+
+        if (branchId) {
+            // Fetch lessons and courses for the selected branch from lesson_branch_course table
+            $.ajax({
+                url: `/admin/exams/api/lessons-courses/${branchId}`,
+                method: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    if (data.success) {
+                        // Store the API data
+                        lessonsByBranchCourse = data.lessonsByCourse || {};
+                        lessonTeacherMap = data.lessonTeachers || {};
+                        coursesList = data.courses || [];
+
+                        // Only populate courses if they're not already populated (page load scenario)
+                        if (!coursesAlreadyPopulated) {
+                            courseSelect.empty().append('<option value="">-- Select Course --</option>');
+                            if (coursesList.length > 0) {
+                                coursesList.forEach(function(course) {
+                                    courseSelect.append(`<option value="${course.id}">${course.name}</option>`);
+                                });
+                            } else {
+                                courseSelect.append('<option value="">No courses available for this branch</option>');
+                            }
+                            courseSelect.trigger('change.select2');
+                        }
+
+                        // Trigger course change event to load lessons for already-selected courses
+                        setTimeout(function() {
+                            loadLessonsForSelectedCourses();
+                        }, 200);
+                    } else {
+                        console.error('Error from API:', data.message);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('AJAX Error:', error);
+                }
+            });
+        } else {
+            // If no branch selected, clear both dropdowns
+            courseSelect.empty().append('<option value="">Select a branch first</option>');
+            lessonSelect.empty().append('<option value="">Select a branch first</option>');
+        }
+    });
+
+    // Course selection dynamically loads lessons
+    $('select[name="course_ids[]"]').on('change', function() {
+        loadLessonsForSelectedCourses();
+    });
+
+    // Lesson selection auto-populates teacher
+    $('select[name="lesson_ids[]"]').on('change', function() {
+        const selectedLessonIds = $(this).val();
+        const teacherSelect = $('select[name="teacher_id"]');
+
+        if (selectedLessonIds && selectedLessonIds.length > 0) {
+            const firstLessonId = selectedLessonIds[0];
+            if (lessonTeacherMap[firstLessonId]) {
+                const teacher = lessonTeacherMap[firstLessonId];
+                teacherSelect.val(teacher.teacher_id).trigger('change.select2');
+                console.log('Teacher auto-selected:', teacher.teacher_name);
+            }
+        } else {
+            teacherSelect.val('').trigger('change.select2');
+        }
+    });
+
     // Set default token cost to 10 if empty
     $('#token_cost').on('blur', function() {
         if ($(this).val() === '' || $(this).val() === '0') {
@@ -298,6 +423,12 @@ $(document).ready(function() {
             return false;
         }
     });
+
+    // Trigger branch change on page load to load initial data
+    const initialBranchId = $('#branch_id').val();
+    if (initialBranchId) {
+        $('#branch_id').trigger('change');
+    }
 });
 </script>
 @endsection
