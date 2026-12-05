@@ -2,178 +2,309 @@
 
 @section('styles')
 <style>
+.marks-page {
+    --marks-ink: #172a3a;
+    --marks-muted: #607283;
+    --marks-border: #dce5e9;
+    --marks-accent: #087e75;
+    --marks-accent-dark: #075d59;
+    color: var(--marks-ink);
+}
+
+.marks-page,
+.marks-page * {
+    min-width: 0;
+}
+
 .marks-header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(115deg, #123b45 0%, #087e75 100%);
     color: white;
-    padding: 2rem 0;
-    margin-bottom: 2rem;
-    border-radius: 15px;
+    padding: 1.75rem 0;
+    margin-bottom: 1.5rem;
+    border-radius: 16px;
+    box-shadow: 0 14px 32px rgba(18, 59, 69, 0.15);
 }
 
 .marks-header h4 {
     font-weight: 700;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.4rem;
+    letter-spacing: -0.02em;
 }
 
 .marks-header p {
-    opacity: 0.9;
+    color: rgba(255, 255, 255, 0.78);
     margin-bottom: 0;
 }
 
 .marks-card {
     background: white;
-    border-radius: 15px;
-    overflow: hidden;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    box-shadow: 0 8px 26px rgba(23, 42, 58, 0.06);
+    border: 1px solid var(--marks-border);
 }
 
-.marks-card .card-header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    border: none;
+.marks-card .card-body {
     padding: 1.5rem;
+}
+
+.marks-filters {
+    padding: 1.1rem;
+    margin-bottom: 1.5rem !important;
+    border: 1px solid var(--marks-border);
+    border-radius: 12px;
+    background: #f7faf9;
+}
+
+.marks-filters .form-label {
+    color: var(--marks-ink);
+    font-size: 0.82rem;
+}
+
+.marks-filters .form-control,
+.marks-filters .form-select {
+    border: 1px solid #ccd9dc;
+    border-radius: 9px;
+    background-color: #fff;
+}
+
+.lesson-section {
+    min-width: 0;
+}
+
+.lesson-heading {
+    gap: 0.75rem;
+}
+
+.lesson-heading h4 {
+    color: var(--marks-ink) !important;
+    font-size: 1.1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.lesson-heading .badge {
+    flex-shrink: 0;
+    background-color: #e2f4f1 !important;
+    color: var(--marks-accent-dark) !important;
 }
 
 .marks-table {
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.marks-table .table {
+    width: 100%;
+    min-width: 760px;
     margin-bottom: 0;
+    color: var(--marks-ink);
+    border-color: var(--marks-border);
 }
 
-.marks-table .table-dark {
-    background: linear-gradient(135deg, #4c51bf 0%, #667eea 100%);
-}
-
-.marks-table .table-dark th {
-    border: none;
-    padding: 1rem;
+.marks-table thead th {
+    padding: 0.85rem 0.75rem;
+    background: #173c46;
+    color: #fff;
+    border-color: #315660;
+    font-size: 0.77rem;
     font-weight: 600;
-    text-transform: uppercase;
-    font-size: 0.85rem;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.035em;
+    white-space: nowrap;
 }
 
-.marks-table .table td {
-    padding: 0.875rem;
+.marks-table tbody td {
+    padding: 0.8rem 0.75rem;
     vertical-align: middle;
-    border-bottom: 1px solid #e5e7eb;
+    border-color: var(--marks-border);
+    background: #fff;
+    overflow-wrap: anywhere;
 }
 
-.marks-table .table tbody tr:hover {
-    background-color: #f8fafc;
+.marks-table tbody tr:hover td {
+    background-color: #f3f9f8;
 }
 
 .mark-display {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    padding: 0.5rem 0.75rem;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 0.85rem;
     display: inline-block;
-    min-width: 60px;
+    min-width: 62px;
+    padding: 0.4rem 0.65rem;
+    border: 1px solid #cce8e3;
+    border-radius: 8px;
+    background: #e9f6f3;
+    color: var(--marks-accent-dark);
+    font-weight: 600;
+    font-size: 0.83rem;
     text-align: center;
-}
-
-.stats-card {
-    background: white;
-    border-radius: 15px;
-    padding: 1.5rem;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-    border: 1px solid #e5e7eb;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.stats-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
-}
-
-.stats-number {
-    font-size: 2rem;
-    font-weight: 700;
-    margin-bottom: 0.5rem;
-}
-
-.stats-number.primary { color: #667eea; }
-.stats-number.info { color: #0ea5e9; }
-.stats-number.success { color: #10b981; }
-.stats-number.warning { color: #f59e0b; }
-
-.stats-label {
-    color: #6b7280;
-    font-size: 0.875rem;
-    font-weight: 500;
 }
 
 .empty-state {
     text-align: center;
     padding: 4rem 2rem;
     background: white;
-    border-radius: 15px;
-    border: 2px dashed #e5e7eb;
+    border-radius: 14px;
+    border: 2px dashed var(--marks-border);
 }
 
 .empty-state i {
-    color: #d1d5db;
+    color: #9cabad;
     margin-bottom: 1rem;
 }
 
 .btn-primary-custom {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: var(--marks-accent);
     border: none;
     color: white;
     padding: 0.75rem 1.5rem;
-    border-radius: 8px;
+    border-radius: 9px;
     font-weight: 600;
     transition: all 0.2s ease;
 }
 
 .btn-primary-custom:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 15px rgba(102, 126, 234, 0.3);
+    background: var(--marks-accent-dark);
+    box-shadow: 0 8px 15px rgba(8, 126, 117, 0.2);
     color: white;
 }
 
-.table-responsive {
-    border-radius: 10px;
+.marks-table-responsive {
+    max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--marks-border);
+    border-radius: 12px;
 }
 
-/* Override the layout's overflow-x hidden for this page to allow table scrolling */
-@media (max-width: 768px) {
-  html, body {
-    overflow-x: auto !important;
-  }
-    .marks-table .table th {
+@media (max-width: 767.98px) {
+    .marks-header {
+        padding: 1.25rem 0;
+        margin-bottom: 1rem;
+    }
+
+    .marks-header-content {
+        align-items: flex-start !important;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .marks-header .btn {
+        width: auto;
+        margin: 0;
+    }
+
+    .marks-card .card-body {
+        padding: 0.85rem;
+    }
+
+    .marks-filters {
+        padding: 0.85rem;
+    }
+
+    .lesson-heading {
+        align-items: flex-start !important;
+    }
+
+    .lesson-heading h4 {
+        font-size: 1rem;
+    }
+
+    .marks-table-responsive {
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .marks-table {
+        display: block;
+        min-width: 0;
+        border: 0;
+    }
+
+    .marks-table thead {
+        display: none;
+    }
+
+    .marks-table tbody {
+        display: grid;
+        gap: 0.75rem;
+    }
+
+    .marks-table tbody tr {
+        display: block;
+        overflow: hidden;
+        border: 1px solid var(--marks-border);
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 3px 10px rgba(23, 42, 58, 0.04);
+    }
+
+    .marks-table tbody td {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        width: 100%;
+        min-width: 0;
+        padding: 0.65rem 0.75rem;
+        border: 0;
+        border-bottom: 1px solid #edf1f2;
+        font-size: 0.86rem;
+        text-align: right !important;
+    }
+
+    .marks-table tbody td::before {
+        flex: 0 1 40%;
+        color: var(--marks-muted);
+        content: attr(data-label);
         font-size: 0.75rem;
-        padding: 0.5rem;
+        font-weight: 600;
+        line-height: 1.4;
+        text-align: left;
     }
-    
-    .marks-table .table td {
-        font-size: 0.8rem;
-        padding: 0.5rem;
+
+    .marks-table tbody td.student-name-cell {
+        display: block;
+        padding: 0.85rem 0.9rem;
+        background: #f1f8f6;
+        color: var(--marks-ink);
+        font-size: 0.96rem;
+        text-align: left !important;
     }
-    
-    .stats-number {
-        font-size: 1.5rem;
+
+    .marks-table tbody td.student-name-cell::before {
+        content: none;
+    }
+
+    .marks-table tbody td:last-child {
+        border-bottom: 0;
+    }
+
+    .marks-table .mark-display {
+        flex-shrink: 0;
+        padding: 0.25rem 0.5rem;
+    }
+
+    .empty-state {
+        padding: 2.5rem 1rem;
+    }
+}
+
+@media (max-width: 380px) {
+    .marks-header h4 {
+        font-size: 1.15rem;
+    }
+
+    .marks-table tbody td::before {
+        flex-basis: 34%;
+    }
+
+    .marks-table tbody td {
+        gap: 0.5rem;
     }
 }
 </style>
 @endsection
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid marks-page">
     <!-- Header -->
     <div class="marks-header">
         <div class="container">
-            <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex justify-content-between align-items-center marks-header-content">
                 <div>
                     <h4><i class="bi bi-journal-text"></i> Recorded Marks</h4>
                     <p class="mb-0">View and manage student marks across different lessons and assessments</p>
@@ -188,14 +319,14 @@
     <!-- Main Content -->
     <div class="container">
         <div class="marks-card">
-            <div class="card-body p-4">
+            <div class="card-body">
                 <!-- Lesson Filter -->
-                <div class="row mb-4">
-                    <div class="col-md-3">
+                <div class="row g-3 marks-filters">
+                    <div class="col-12 col-md-6 col-xl-3">
                         <label for="student-search" class="form-label fw-bold">Search Student</label>
                         <input type="text" id="student-search" class="form-control" placeholder="Type student name to search...">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-12 col-md-6 col-xl-3">
                         <label for="course-filter" class="form-label fw-bold">Select Course</label>
                         <select id="course-filter" class="form-select">
                             <option value="">All Courses</option>
@@ -208,7 +339,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-12 col-md-6 col-xl-3">
                         <label for="lesson-filter" class="form-label fw-bold">Select Lesson</label>
                         <select id="lesson-filter" class="form-select">
                             <option value="">All Lessons</option>
@@ -219,7 +350,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-12 col-md-6 col-xl-3">
                         <label for="term-filter" class="form-label fw-bold">Select Term</label>
                         <select id="term-filter" class="form-select">
                             <option value="">All Terms</option>
@@ -237,29 +368,27 @@
                             @foreach($termData['lessons'] as $lessonId => $lessonData)
                                 <!-- Lesson Section -->
                                 <div class="lesson-section mb-4" data-term-id="{{ $termId }}" data-lesson-id="{{ $lessonId }}">
-                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <div class="d-flex justify-content-between align-items-center lesson-heading mb-3">
                                         <h4 class="text-primary mb-0">
                                             <i class="bi bi-journal-text me-2"></i>{{ $lessonData['title'] }}
                                         </h4>
                                         <span class="badge bg-info text-white">{{ $termData['name'] }}</span>
                                     </div>
                             
-                                    <div class="table-responsive">
-                                        <table class="table table-bordered table-hover marks-table">
+                                    <div class="table-responsive marks-table-responsive">
+                                        <table class="table table-bordered table-hover marks-table" aria-label="Student marks for {{ $lessonData['title'] }}">
+                                            <caption class="visually-hidden">Student names, courses, branches and marks for {{ $lessonData['title'] }}</caption>
                                             <thead class="table-dark">
                                                 <tr>
                                                     <th rowspan="2" class="align-middle">Student Name</th>
                                                     <th rowspan="2" class="align-middle">Course</th>
                                                     <th rowspan="2" class="align-middle">Branch</th>
                                                     @foreach($lessonData['dates'] as $date => $dateMarks)
+                                                        @php
+                                                            $dateLabel = !empty($lessonData['date_labels'][$date]) ? $lessonData['date_labels'][$date] : ($date === 'no-date' ? 'No Date' : \Carbon\Carbon::parse($date)->format('M d, Y'));
+                                                        @endphp
                                                         <th colspan="1" class="text-center">
-                                                            @if(!empty($lessonData['date_labels'][$date]))
-                                                                <small>{{ $lessonData['date_labels'][$date] }}</small>
-                                                            @elseif($date === 'no-date')
-                                                                <small>No Date</small>
-                                                            @else
-                                                                <small>{{ \Carbon\Carbon::parse($date)->format('M d, Y') }}</small>
-                                                            @endif
+                                                            <small>{{ $dateLabel }}</small>
                                                         </th>
                                                     @endforeach
                                                 </tr>
@@ -274,14 +403,17 @@
                                             <tbody>
                                                 @foreach($students as $studentId => $studentInfo)
                                                     <tr>
-                                                        <td class="align-middle">
+                                                        <td class="align-middle student-name-cell">
                                                             <strong>{{ $studentInfo['name'] ?? $studentInfo['reg_number'] ?? $studentId }}</strong>
                                                         </td>
-                                                        <td class="align-middle">{{ $studentInfo['course'] }}</td>
-                                                        <td class="align-middle">{{ $studentInfo['branch'] }}</td>
+                                                        <td class="align-middle" data-label="Course">{{ $studentInfo['course'] }}</td>
+                                                        <td class="align-middle" data-label="Branch">{{ $studentInfo['branch'] }}</td>
                                                         
                                                         @foreach($lessonData['dates'] as $date => $dateMarks)
-                                                            <td class="text-center align-middle">
+                                                            @php
+                                                                $dateLabel = !empty($lessonData['date_labels'][$date]) ? $lessonData['date_labels'][$date] : ($date === 'no-date' ? 'No Date' : \Carbon\Carbon::parse($date)->format('M d, Y'));
+                                                            @endphp
+                                                            <td class="text-center align-middle" data-label="{{ $dateLabel }} - Marks">
                                                                 @if(isset($lessonData['students'][$studentId][$date]))
                                                                     @php
                                                                         $mark = $lessonData['students'][$studentId][$date];

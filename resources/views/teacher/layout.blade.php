@@ -301,6 +301,7 @@
         .main-content {
             margin-left: 280px;
             padding: 1.5rem 2rem;
+            min-width: 0;
             min-height: 100vh;
             transition: margin-left 0.3s ease;
         }
@@ -440,6 +441,7 @@
 
             .main-content {
                 margin-left: 0;
+                width: 100%;
                 padding: 1rem;
             }
 
@@ -451,8 +453,8 @@
             .table-responsive {
                 overflow-x: auto;
                 -webkit-overflow-scrolling: touch;
-                margin: 0 -1rem 1rem -1rem;
-                padding: 0 1rem;
+                max-width: 100%;
+                margin: 0 0 1rem;
             }
 
             .table {
@@ -504,6 +506,43 @@
                 min-height: 56px;
             }
 
+            .navbar .container-fluid {
+                flex-wrap: nowrap;
+                gap: 0.25rem;
+                padding-right: 0.75rem !important;
+                padding-left: 0.75rem !important;
+            }
+
+            .navbar-brand {
+                min-width: 0;
+                margin-right: 0.35rem;
+                overflow: hidden;
+                font-size: 1rem;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .navbar .academic-year-switcher {
+                margin-right: 0.5rem !important;
+            }
+
+            .navbar .academic-year-switcher .form-select {
+                width: auto;
+                min-width: 0 !important;
+                max-width: 105px;
+                padding-right: 1.5rem;
+                padding-left: 0.4rem;
+            }
+
+            .navbar .dropdown.me-3 {
+                margin-right: 0.5rem !important;
+            }
+
+            .mobile-menu-toggle {
+                flex-shrink: 0;
+                margin-right: 0.25rem !important;
+            }
+
             .main-content {
                 padding: 0.75rem 0.5rem;
             }
@@ -530,7 +569,7 @@
             /* Extra small cards */
             .card-body {
                 padding: 0.75rem;
-                overflow: hidden;
+                min-width: 0;
                 word-wrap: break-word;
             }
 
@@ -588,6 +627,12 @@
             }
         }
 
+        @media (max-width: 380px) {
+            .navbar .academic-year-switcher .form-select {
+                max-width: 82px;
+            }
+        }
+
         /* Smooth scrolling */
         html {
             scroll-behavior: smooth;
@@ -642,6 +687,7 @@
                 color: white;
             }
     </style>
+    @yield('styles')
     
     <!-- MathJax for Mathematical Expressions -->
     <script>
