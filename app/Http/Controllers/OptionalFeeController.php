@@ -636,4 +636,103 @@ class OptionalFeeController extends Controller
             'fees' => $pendingFees,
         ]);
     }
+
+    /**
+     * Show copy fee structures form
+     */
+    public function showCopyForm()
+    {
+        $terms = \App\Models\Term::orderBy('id')->get();
+        $branches = Branch::orderBy('name')->get();
+
+        return view('accountant.optional_fees.copy', compact('terms', 'branches'));
+    }
+
+    /**
+     * Copy fee structures from one term to another
+     */
+    public function copyFeeStructures(Request $request)
+    {
+        $request->validate([
+            'from_term_id' => 'required|exists:terms,id',
+            'to_term_id' => 'required|exists:terms,id|different:from_term_id',
+            'branch_ids' => 'required|array',
+            'branch_ids.*' => 'exists:branches,id',
+        ]);
+
+        $fromTermId = $request->from_term_id;
+        $toTermId = $request->to_term_id;
+        $branchIds = $request->branch_ids;
+
+        $staff = Auth::guard('staff')->user();
+        $staffBranchIds = $staff->branches->pluck('id')->toArray();
+
+        // If staff has branch restrictions, validate they can only copy their branches
+        if (!empty($staffBranchIds)) {
+            foreach ($branchIds as $branchId) {
+                if (!in_array($branchId, $staffBranchIds)) {
+                    return redirect()->back()->with('error', 'You can only copy fee structures for your assigned branches.');
+                }
+            }
+        }
+
+        DB::beginTransaction();
+
+        try {
+            // Get all fee structures from source term for selected branches
+            $sourceFees = CourseTermBranchFee::where('term_id', $fromTermId)
+                ->whereIn('branch_id', $branchIds)
+                ->get();
+
+            if ($sourceFees->isEmpty()) {
+                return redirect()->back()->with('error', 'No fee structures found in the source term for selected branches.');
+            }
+
+            $copiedCount = 0;
+            $skippedCount = 0;
+
+            foreach ($sourceFees as $sourceFee) {
+                // Check if fee structure already exists for target term
+                $existingFee = CourseTermBranchFee::where('course_id', $sourceFee->course_id)
+                    ->where('term_id', $toTermId)
+                    ->where('branch_id', $sourceFee->branch_id)
+                    ->first();
+
+                if ($existingFee) {
+                    $skippedCount++;
+                    continue; // Skip if already exists
+                }
+
+                // Create new fee structure for target term
+                CourseTermBranchFee::create([
+                    'course_id' => $sourceFee->course_id,
+                    'term_id' => $toTermId,
+                    'branch_id' => $sourceFee->branch_id,
+                    'registration_fee' => $sourceFee->registration_fee,
+                    'tuition_fee' => $sourceFee->tuition_fee,
+                    'practical_fee' => $sourceFee->practical_fee,
+                    'trip_fee' => $sourceFee->trip_fee,
+                    'student_card_fee' => $sourceFee->student_card_fee,
+                    'is_active' => $sourceFee->is_active,
+                    'is_practical_mandatory' => $sourceFee->is_practical_mandatory,
+                    'is_trip_mandatory' => $sourceFee->is_trip_mandatory,
+                    'practical_due_date' => $sourceFee->practical_due_date,
+                    'trip_due_date' => $sourceFee->trip_due_date,
+                    'notify_students' => $sourceFee->notify_students,
+                    'valid_from' => $sourceFee->valid_from,
+                    'valid_until' => $sourceFee->valid_until,
+                ]);
+
+                $copiedCount++;
+            }
+
+            DB::commit();
+
+            return redirect()->back()->with('success', "Successfully copied {$copiedCount} fee structures to Term " . \App\Models\Term::find($toTermId)->name . ". Skipped {$skippedCount} that already existed.");
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return redirect()->back()->with('error', 'Failed to copy fee structures: ' . $e->getMessage());
+        }
+    }
 }

@@ -174,10 +174,11 @@ Route::middleware('auth:student')->prefix('student/assignments')->name('student.
     Route::get('/{assignment}/pdf', [\App\Http\Controllers\Student\AssignmentController::class, 'viewAttachment'])->name('pdf');
 });
 
-Route::get('/', function () {
-    $publicAnnouncements = \App\Models\Announcement::where('audience', 'public')
-        ->orderBy('created_at', 'desc')
-        ->get();
+Route::post('/announcements/{announcement}/read/{guard}', [\App\Http\Controllers\AnnouncementController::class, 'markRead'])
+    ->name('announcements.read');
+
+Route::get('/', function (\App\Services\AnnouncementService $announcements) {
+    $publicAnnouncements = $announcements->announcementsForAudience('public')->get();
 
     $schoolInfo = \App\Models\SchoolInformation::getActive();
 
@@ -871,6 +872,8 @@ Route::prefix('staff')->name('staff.')->group(function () {
                 Route::get('/export', [\App\Http\Controllers\OptionalFeeController::class, 'exportReport'])->name('export');
                 Route::get('/responses', [\App\Http\Controllers\OptionalFeeController::class, 'responseReview'])->name('responses');
                 Route::patch('/responses/{id}', [\App\Http\Controllers\OptionalFeeController::class, 'updateResponse'])->name('responses.update');
+                Route::get('/copy', [\App\Http\Controllers\OptionalFeeController::class, 'showCopyForm'])->name('copy');
+                Route::post('/copy', [\App\Http\Controllers\OptionalFeeController::class, 'copyFeeStructures'])->name('copy.post');
             });
             Route::prefix('teacher-payments')->name('teacher-payments.')->group(function () {
                 Route::get('/', [\App\Http\Controllers\TeacherPaymentController::class, 'index'])->name('index');
