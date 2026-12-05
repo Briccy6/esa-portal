@@ -423,6 +423,10 @@ Route::middleware(['auth:admin', 'admin.academic_year'])->prefix('admin')->name(
     Route::get('/course/{id}/edit-fees', [CourseController::class, 'editFees'])->name('course.edit-fees');
     Route::put('/course/{id}/update-fees', [CourseController::class, 'updateFees'])->name('course.update-fees');
 
+    // Copy fee structures
+    Route::get('/course/copy-fees', [CourseController::class, 'showCopyFeeForm'])->name('course.copy-fees');
+    Route::post('/course/copy-fees', [CourseController::class, 'copyFeeStructures'])->name('course.copy-fees.post');
+
     // Lessons Management Routes
     Route::resource('lessons', \App\Http\Controllers\Admin\LessonsController::class);
     Route::get('/lessons/course/{course}', [\App\Http\Controllers\Admin\LessonsController::class, 'getLessonsForCourse'])->name('lessons.get-by-course');

@@ -11,6 +11,10 @@
                 Courses
             </h1>
             <div class="header-actions">
+                <a href="{{ route('admin.course.copy-fees') }}" class="btn btn-info btn-lg">
+                    <i class="fas fa-copy me-2"></i>
+                    Copy Fee Structures
+                </a>
                 <a href="{{ route('admin.course.create') }}" class="btn btn-primary btn-lg">
                     <i class="fas fa-plus me-2"></i>
                     Add New Course

@@ -407,6 +407,103 @@ public function getBranchesByCourse(Request $request) {
     return response()->json($branches);
 }
 
+/**
+ * Show copy fee structures form for admin
+ */
+public function showCopyFeeForm()
+{
+    $terms = \App\Models\Term::with('academicYear')->orderBy('start_date', 'desc')->get();
+    $branches = Branch::orderBy('name')->get();
+    $courses = Course::orderBy('course_name')->get();
+
+    return view('admin.course.copy_fees', compact('terms', 'branches', 'courses'));
+}
+
+/**
+ * Copy fee structures from one term to another for admin
+ */
+public function copyFeeStructures(Request $request)
+{
+    $request->validate([
+        'from_term_id' => 'required|exists:terms,id',
+        'to_term_id' => 'required|exists:terms,id|different:from_term_id',
+        'branch_ids' => 'required|array',
+        'branch_ids.*' => 'exists:branches,id',
+        'course_ids' => 'nullable|array',
+        'course_ids.*' => 'exists:courses,id',
+    ]);
+
+    $fromTermId = $request->from_term_id;
+    $toTermId = $request->to_term_id;
+    $branchIds = $request->branch_ids;
+    $courseIds = $request->course_ids ?? [];
+
+    DB::beginTransaction();
+
+    try {
+        // Build query for source fee structures
+        $query = \App\Models\CourseTermBranchFee::where('term_id', $fromTermId)
+            ->whereIn('branch_id', $branchIds);
+
+        // Filter by courses if specified
+        if (!empty($courseIds)) {
+            $query->whereIn('course_id', $courseIds);
+        }
+
+        $sourceFees = $query->get();
+
+        if ($sourceFees->isEmpty()) {
+            return redirect()->back()->with('error', 'No fee structures found in the source term for selected criteria.');
+        }
+
+        $copiedCount = 0;
+        $skippedCount = 0;
+
+        foreach ($sourceFees as $sourceFee) {
+            // Check if fee structure already exists for target term
+            $existingFee = \App\Models\CourseTermBranchFee::where('course_id', $sourceFee->course_id)
+                ->where('term_id', $toTermId)
+                ->where('branch_id', $sourceFee->branch_id)
+                ->first();
+
+            if ($existingFee) {
+                $skippedCount++;
+                continue; // Skip if already exists
+            }
+
+            // Create new fee structure for target term
+            \App\Models\CourseTermBranchFee::create([
+                'course_id' => $sourceFee->course_id,
+                'term_id' => $toTermId,
+                'branch_id' => $sourceFee->branch_id,
+                'registration_fee' => $sourceFee->registration_fee,
+                'tuition_fee' => $sourceFee->tuition_fee,
+                'practical_fee' => $sourceFee->practical_fee,
+                'trip_fee' => $sourceFee->trip_fee,
+                'student_card_fee' => $sourceFee->student_card_fee,
+                'is_active' => $sourceFee->is_active,
+                'is_practical_mandatory' => $sourceFee->is_practical_mandatory,
+                'is_trip_mandatory' => $sourceFee->is_trip_mandatory,
+                'practical_due_date' => $sourceFee->practical_due_date,
+                'trip_due_date' => $sourceFee->trip_due_date,
+                'notify_students' => $sourceFee->notify_students,
+                'valid_from' => $sourceFee->valid_from,
+                'valid_until' => $sourceFee->valid_until,
+            ]);
+
+            $copiedCount++;
+        }
+
+        DB::commit();
+
+        return redirect()->back()->with('success', "Successfully copied {$copiedCount} fee structures to Term " . \App\Models\Term::find($toTermId)->name . ". Skipped {$skippedCount} that already existed.");
+
+    } catch (\Exception $e) {
+        DB::rollBack();
+        return redirect()->back()->with('error', 'Failed to copy fee structures: ' . $e->getMessage());
+    }
+}
+
 // Course Fee Assignment Methods
 public function assignFees($courseId)
 {
