@@ -13,7 +13,7 @@ class TeacherLiveClassController extends Controller
         $teacher = Auth::guard('teacher')->user();
         
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
         
         // Get only live classes assigned to this teacher
         $liveClasses = LiveClass::where('teacher_id', $teacher->id)
@@ -40,7 +40,7 @@ class TeacherLiveClassController extends Controller
         }
         
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
 
         $liveClass->load([
             'branches',
@@ -92,7 +92,7 @@ class TeacherLiveClassController extends Controller
         ]);
         
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
         
         // Load student requests for teachers
         $studentRequests = $liveClass->requests()
@@ -135,7 +135,7 @@ class TeacherLiveClassController extends Controller
         }
         
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
 
         $requests = $liveClass->requests()
             ->with('user')

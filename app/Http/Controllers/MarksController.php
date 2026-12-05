@@ -23,7 +23,7 @@ class MarksController extends Controller
             $terms = \App\Models\Term::all(); // Add missing terms variable
             
             // Get announcements for teacher layout
-            $announcements = \App\Models\Announcement::latest()->take(5)->get();
+            $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
             
             return view('teacher.marks.index', compact('lessons', 'courses', 'branches', 'terms', 'announcements'));
         }

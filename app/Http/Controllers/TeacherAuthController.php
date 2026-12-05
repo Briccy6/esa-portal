@@ -9,6 +9,7 @@ use App\Models\Course;
 use App\Models\Lesson;
 use App\Models\Unit;
 use App\Services\AcademicYearContext;
+use App\Services\AnnouncementService;
 class TeacherAuthController extends Controller
 {
     public function showLoginForm()
@@ -44,7 +45,7 @@ class TeacherAuthController extends Controller
         return redirect()->route('teacher.login');
     }
 
-    public function dashboard()
+    public function dashboard(AnnouncementService $announcementService)
     {
         $teacher = Auth::guard('teacher')->user();
         $systemName = config('app.name', 'School System');
@@ -57,8 +58,21 @@ class TeacherAuthController extends Controller
         }
         $courses = $coursesQuery->get();
 
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
-        return view('teacher.dashboard', compact('teacher', 'systemName', 'courses', 'announcements', 'selectedAcademicYear'));
+        $announcements = $announcementService->announcementsForAudience('teachers', 5)->get();
+        $assignedStudentCount = \App\Models\Student::query()
+            ->whereIn('course_id', $courses->modelKeys())
+            ->when($yearId, fn ($query) => $query->where('academic_year_id', $yearId))
+            ->distinct()
+            ->count('students.id');
+
+        return view('teacher.dashboard', compact(
+            'teacher',
+            'systemName',
+            'courses',
+            'announcements',
+            'selectedAcademicYear',
+            'assignedStudentCount'
+        ));
     }
     public function courseDetails()
     {
@@ -66,7 +80,7 @@ class TeacherAuthController extends Controller
         $systemName = config('app.name', 'School System');
         $yearId = AcademicYearContext::selectedId();
 
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(AnnouncementService::class)->announcementsForAudience('teachers', 5)->get();
 
         $coursesQuery = $teacher->courses()->with([
             'students' => function ($query) use ($yearId) {

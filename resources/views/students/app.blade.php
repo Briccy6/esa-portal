@@ -1083,5 +1083,6 @@
     <x-chat-widget />
     @endauth
     @vite('resources/js/realtime.js')
+    @include('components.announcement-popup')
 </body>
 </html>

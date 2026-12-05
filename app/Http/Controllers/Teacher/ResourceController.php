@@ -16,7 +16,7 @@ class ResourceController extends Controller
         $branches = Branch::all();
         
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
     
         $query = Resource::with(['course:id,course_name', 'lesson:id,title'])
             ->where('teacher_id', $teacher->id);
@@ -92,7 +92,7 @@ class ResourceController extends Controller
         $lessons = \App\Models\Lesson::whereIn('id', array_unique($allLessonIds))->get();
         
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
 
         return view('teacher.resources.create', compact(
             'branches', 
@@ -293,7 +293,7 @@ public function edit($id)
     $lessons = \App\Models\Lesson::whereIn('id', array_unique($allLessonIds))->get();
     
     // Get announcements for teacher layout
-    $announcements = \App\Models\Announcement::latest()->take(5)->get();
+    $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
 
     return view('teacher.resources.edit', compact(
         'resource',

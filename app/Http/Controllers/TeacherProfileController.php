@@ -15,7 +15,7 @@ class TeacherProfileController extends Controller
         $courses = $teacher->courses()->with('lessons.units')->get();
 
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
 
         return view('teacher.profile.edit', compact('teacher', 'systemName', 'courses', 'announcements'));
     }

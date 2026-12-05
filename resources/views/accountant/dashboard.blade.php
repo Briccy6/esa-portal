@@ -234,18 +234,21 @@
                 ['key' => 'total_fees_expected', 'label' => 'Total Fees Expected', 'icon' => 'fa-coins', 'tone' => 'primary'],
                 ['key' => 'fees_collected', 'label' => 'Fees Collected', 'icon' => 'fa-circle-check', 'tone' => 'success'],
                 ['key' => 'outstanding_balance', 'label' => 'Outstanding Balance', 'icon' => 'fa-triangle-exclamation', 'tone' => 'warning'],
+                ['key' => 'pending_transactions', 'label' => 'Pending Transactions', 'icon' => 'fa-hourglass-half', 'tone' => 'info'],
                 ['key' => 'total_expenses', 'label' => 'Total Expenses', 'icon' => 'fa-receipt', 'tone' => 'danger'],
             ];
         @endphp
         @foreach($kpis as $kpi)
-            <div class="col-12 col-sm-6 col-xl-3">
+            <div class="col-12 col-sm-6 col-xl">
                 <div class="card kpi-card h-100">
                     <div class="card-body p-4">
                         <div class="d-flex justify-content-between align-items-start gap-3">
                             <div>
                                 <p class="text-muted small mb-2">{{ $kpi['label'] }}</p>
                                 <div class="h3 fw-bold mb-2" id="kpi-{{ $kpi['key'] }}">{{ number_format($kpiData[$kpi['key']] ?? 0, 0) }}</div>
-                                @if($kpi['key'] === 'total_fees_expected' && ($kpiData[$kpi['key']] ?? 0) == 0)
+                                @if($kpi['key'] === 'pending_transactions')
+                                    <small class="text-muted">Unsettled transactions in the selected filters</small>
+                                @elseif($kpi['key'] === 'total_fees_expected' && ($kpiData[$kpi['key']] ?? 0) == 0)
                                     <small class="text-warning">No fee data is available for these filters.</small>
                                 @elseif($kpi['key'] === 'outstanding_balance' && ($kpiData[$kpi['key']] ?? 0) == 0 && ($kpiData['total_fees_expected'] ?? 0) > 0)
                                     <small class="text-success">All expected fees are paid.</small>

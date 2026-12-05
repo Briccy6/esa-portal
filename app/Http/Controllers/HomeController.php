@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use App\Models\Course; // Make sure you import your Course model
-use App\Models\Announcement; // Make sure you import your Announcement model
 use App\Services\AcademicYearContext;
 
 class HomeController extends Controller
@@ -28,11 +27,9 @@ class HomeController extends Controller
                            ->get();
     }
 
-    // Fetch recent public announcements
-    $publicAnnouncements = Announcement::where('is_public', true)
-                                       ->orderBy('created_at', 'desc')
-                                       ->take(5)
-                                       ->get();
+    $publicAnnouncements = app(\App\Services\AnnouncementService::class)
+        ->announcementsForAudience('public', 5)
+        ->get();
     
     // This part is crucial - it sends the variables to your view
     return view('welcome', [

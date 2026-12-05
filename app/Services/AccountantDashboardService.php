@@ -55,6 +55,9 @@ class AccountantDashboardService
             $studentQuery = $this->getStudentQuery();
             $transactionQuery = $this->getTransactionQuery();
             $expenseQuery = $this->getExpenseQuery();
+            $pendingTransactions = $this->getTransactionQuery()
+                ->where('status', 'pending')
+                ->count();
 
             // Get students with their courses and branches
             $students = $studentQuery->with(['course:id,course_name', 'branch:id,name'])
@@ -200,6 +203,7 @@ class AccountantDashboardService
                 'total_fees_expected' => $totalExpected,
                 'fees_collected' => $totalCollected,
                 'outstanding_balance' => $outstandingBalance,
+                'pending_transactions' => $pendingTransactions,
                 'collection_rate' => $collectionRate,
                 'total_expenses' => $totalExpenses,
                 'net_balance' => $netBalance,

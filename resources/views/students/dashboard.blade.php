@@ -2472,7 +2472,11 @@
         <div class="col-12">
             <div class="info-card">
                 <div class="info-card-header">
-                    <h4><i class="bi bi-journal-check"></i>Upcoming Tests</h4>
+                    <h4>
+                        <i class="bi bi-journal-check"></i>Upcoming Tests
+                        <span class="badge bg-warning text-dark ms-2">{{ $scheduledTests->count() }}</span>
+                    </h4>
+                    <span class="visually-hidden">{{ $scheduledTests->count() }} scheduled tests for this student</span>
                     <a href="{{ route('student.exams') }}" class="btn btn-sm btn-primary">
                         <i class="bi bi-list"></i> View All
                     </a>
@@ -2542,11 +2546,19 @@
                                     <div class="announcement-body">{!! $announcement->content !!}</div>
                                     @if($announcement->attachment)
                                         <div class="mt-2">
-                                            <a class="btn btn-sm btn-outline-primary" target="_blank" href="{{ asset('storage/' . $announcement->attachment) }}">
+                                            <a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($announcement->attachment) }}">
                                                 <i class="bi bi-paperclip me-1"></i>View attachment
                                             </a>
                                         </div>
                                     @endif
+                                    @foreach($announcement->attachments as $attachment)
+                                        <div class="mt-2">
+                                            <a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener"
+                                               href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($attachment->path) }}">
+                                                <i class="bi bi-paperclip me-1"></i>{{ $attachment->original_name }}
+                                            </a>
+                                        </div>
+                                    @endforeach
                                 </div>
                                 <div class="announcement-meta">
                                     <span>
@@ -3387,67 +3399,7 @@ document.addEventListener('DOMContentLoaded', function() {
     updateReportCardStatus();
     setInterval(updateReportCardStatus, 30000);
 
-    // Load notifications on page load
-    loadNotifications();
 });
-
-// Notification System
-async function loadNotifications() {
-    try {
-        const response = await fetch('{{ route('student.notifications.index') }}');
-        const data = await response.json();
-
-        if (data.announcements && data.announcements.length > 0) {
-            showAnnouncementNotifications(data.announcements);
-        }
-    } catch (error) {
-        console.error('Error loading notifications:', error);
-    }
-}
-
-function showAnnouncementNotifications(announcements) {
-    announcements.forEach(announcement => {
-        const modalHtml = `
-            <div class="modal fade announcement-modal" id="announcement-modal-${announcement.id}" tabindex="-1" data-bs-backdrop="static">
-                <div class="modal-dialog modal-lg">
-                    <div class="modal-content">
-                        <div class="modal-header bg-primary text-white">
-                            <h5 class="modal-title">
-                                <i class="bi bi-megaphone me-2"></i> ${announcement.title}
-                            </h5>
-                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="announcement-content mb-3">
-                                ${announcement.content}
-                            </div>
-                            <div class="text-muted small">
-                                <i class="bi bi-clock me-1"></i> ${announcement.created_at}
-                                ${announcement.sender ? `<span class="ms-3"><i class="bi bi-person me-1"></i> ${announcement.sender}</span>` : ''}
-                            </div>
-                            ${announcement.attachment ? `
-                                <div class="mt-3">
-                                    <a href="${announcement.attachment}" target="_blank" class="btn btn-outline-primary btn-sm">
-                                        <i class="bi bi-paperclip me-1"></i> View Attachment
-                                    </a>
-                                </div>
-                            ` : ''}
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-primary" onclick="markAnnouncementAsRead(${announcement.id})">
-                                <i class="bi bi-check-circle me-1"></i> Mark as Read
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `;
-
-        document.body.insertAdjacentHTML('beforeend', modalHtml);
-        const modal = new bootstrap.Modal(document.getElementById(`announcement-modal-${announcement.id}`));
-        modal.show();
-    });
-}
 
 function showMandatoryFeeNotifications(fees) {
     fees.forEach(fee => {
@@ -3500,25 +3452,6 @@ function showMandatoryFeeNotifications(fees) {
     });
 }
 
-async function markAnnouncementAsRead(announcementId) {
-    try {
-        const response = await fetch('{{ route('student.notifications.mark-read') }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-            },
-            body: JSON.stringify({ announcement_id: announcementId })
-        });
-
-        if (response.ok) {
-            const modal = bootstrap.Modal.getInstance(document.getElementById(`announcement-modal-${announcementId}`));
-            modal.hide();
-        }
-    } catch (error) {
-        console.error('Error marking announcement as read:', error);
-    }
-}
 </script>
 @endif
 @endsection

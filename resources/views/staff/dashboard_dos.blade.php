@@ -137,6 +137,41 @@
         color: #be123c;
     }
 
+    .profile-follow-up {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        margin: 0 0 1.25rem;
+        padding: .8rem 1rem;
+        border: 1px solid #e8d7ad;
+        border-radius: .75rem;
+        background: #fffaf0;
+        color: #684c1c;
+    }
+
+    .profile-follow-up.is-clear {
+        border-color: #cfe5d6;
+        background: #f0faf3;
+        color: #27563a;
+    }
+
+    .profile-follow-up__icon {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        flex: 0 0 38px;
+        place-items: center;
+        border-radius: .65rem;
+        background: rgba(255,255,255,.7);
+        font-size: 1rem;
+    }
+
+    .profile-follow-up strong,
+    .profile-follow-up small { display: block; }
+    .profile-follow-up strong { font-size: .82rem; }
+    .profile-follow-up small { margin-top: .15rem; color: #7b725e; font-size: .7rem; }
+    .profile-follow-up.is-clear small { color: #63816b; }
+
     .dashboard-charts {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -510,6 +545,14 @@
             <span class="dashboard-kpi-note">Hours reported by teachers</span>
         </article>
     </section>
+
+    <div class="profile-follow-up {{ $incompleteStudentProfiles > 0 ? 'is-pending' : 'is-clear' }}" role="status">
+        <span class="profile-follow-up__icon"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></span>
+        <span>
+            <strong>{{ number_format($incompleteStudentProfiles) }} student {{ $incompleteStudentProfiles === 1 ? 'profile needs' : 'profiles need' }} completion</strong>
+            <small>Enrolled students missing one or more identity/profile details in {{ $selectedAcademicYear->year ?? 'all academic years' }}.</small>
+        </span>
+    </div>
 
     <section class="dashboard-branches" aria-label="Branch analytics">
         @forelse($branchAnalytics as $analytics)

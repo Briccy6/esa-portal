@@ -20,8 +20,9 @@
         });
     }
         
-        // Ensure announcements is always available
-        $announcements = $announcements ?? \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)
+            ->announcementsForAudience('teachers', 5)
+            ->get();
     
 @endphp
 <!DOCTYPE html>
@@ -1103,12 +1104,19 @@
                                    data-content="{{ base64_encode($announcement->content) }}"
                                    data-date="{{ $announcement->created_at->format('M d, Y H:i') }}"
                                    data-sender="{{ $announcement->sender ?? 'Admin' }}"
-                                   @if($announcement->attachment)
-                                       data-attachment="{{ asset('storage/' . $announcement->attachment) }}"
-                                   @endif
                                 >
                                     {{ $announcement->title }}
                                 </a>
+                                @if($announcement->attachment)
+                                    <a class="small ms-2" href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($announcement->attachment) }}" target="_blank" rel="noopener">
+                                        <i class="bi bi-paperclip" aria-hidden="true"></i> Attachment
+                                    </a>
+                                @endif
+                                @foreach($announcement->attachments as $attachment)
+                                    <a class="small ms-2" href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($attachment->path) }}" target="_blank" rel="noopener">
+                                        <i class="bi bi-paperclip" aria-hidden="true"></i> {{ $attachment->original_name }}
+                                    </a>
+                                @endforeach
                             </li>
                         @empty
                             <li>No announcements at this time.</li>
@@ -1969,5 +1977,6 @@ document.addEventListener('DOMContentLoaded', function() {
 @endauth
 
 @vite('resources/js/realtime.js')
+@include('components.announcement-popup')
 </body>
 </html>

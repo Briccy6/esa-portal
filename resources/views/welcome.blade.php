@@ -1543,6 +1543,14 @@
                                         </a>
                                     </div>
                                 @endif
+                                @foreach($announcement->attachments as $attachment)
+                                    <div class="mb-2">
+                                        <a class="inline-flex items-center text-accent-color font-semibold" target="_blank" rel="noopener"
+                                           href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($attachment->path) }}">
+                                            <i class="fas fa-paperclip mr-2"></i>{{ $attachment->original_name }}
+                                        </a>
+                                    </div>
+                                @endforeach
                                 <span class="text-sm text-accent-color font-semibold flex items-center">
                                     <i class="far fa-calendar-alt mr-2 text-sm"></i>{{ $announcement->created_at->format('M d, Y H:i A') }}
                                 </span>
@@ -1691,6 +1699,12 @@
                         <i class="far fa-calendar-alt mr-2"></i>
                         {{ $announcement->created_at->format('M d, Y H:i A') }}
                     </div>
+                    @foreach($announcement->attachments as $attachment)
+                        <a class="inline-flex items-center mt-2 text-sm text-accent-color font-semibold" target="_blank" rel="noopener"
+                           href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($attachment->path) }}">
+                            <i class="fas fa-paperclip mr-2"></i>{{ $attachment->original_name }}
+                        </a>
+                    @endforeach
                 </div>
             @empty
                 <div class="notice-empty">

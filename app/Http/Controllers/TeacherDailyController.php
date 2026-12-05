@@ -379,7 +379,7 @@ class TeacherDailyController extends Controller
             ->paginate(20);
 
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
 
         return view('teacher.dailies.index', compact('dailies', 'announcements'));
     }

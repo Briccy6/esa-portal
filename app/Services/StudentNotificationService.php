@@ -3,14 +3,16 @@
 namespace App\Services;
 
 use App\Models\Student;
-use App\Models\Announcement;
-use App\Models\StudentAnnouncementRead;
 use App\Models\CourseTermBranchFee;
 use App\Models\StudentOptionalFeeResponse;
-use Illuminate\Support\Facades\DB;
 
 class StudentNotificationService
 {
+    public function __construct(
+        private readonly AnnouncementService $announcementService
+    ) {
+    }
+
     /**
      * Get all notifications for a student
      */
@@ -38,24 +40,17 @@ class StudentNotificationService
      */
     private function getUnreadAnnouncements(Student $student): array
     {
-        $readAnnouncementIds = StudentAnnouncementRead::where('student_id', $student->id)
-            ->pluck('announcement_id')
-            ->toArray();
-
-        return Announcement::where(function ($query) {
-                $query->where('audience', 'students')
-                    ->orWhere('audience', 'all')
-                    ->orWhere('audience', 'public');
-            })
-            ->whereNotIn('id', $readAnnouncementIds)
-            ->orderBy('created_at', 'desc')
-            ->get()
+        return $this->announcementService->unreadFor('student', $student)
             ->map(function ($announcement) {
                 return [
                     'id' => $announcement->id,
                     'title' => $announcement->title,
                     'content' => $announcement->content,
                     'attachment' => $announcement->attachment,
+                    'attachments' => $announcement->attachments->map(fn ($attachment) => [
+                        'name' => $attachment->original_name,
+                        'url' => asset('storage/' . $attachment->path),
+                    ])->all(),
                     'sender' => $announcement->sender,
                     'created_at' => $announcement->created_at->format('Y-m-d H:i:s'),
                 ];
@@ -127,15 +122,8 @@ class StudentNotificationService
      */
     public function markAnnouncementAsRead(Student $student, int $announcementId): void
     {
-        StudentAnnouncementRead::updateOrCreate(
-            [
-                'student_id' => $student->id,
-                'announcement_id' => $announcementId,
-            ],
-            [
-                'read_at' => now(),
-            ]
-        );
+        $announcement = \App\Models\Announcement::findOrFail($announcementId);
+        $this->announcementService->markAsRead($announcement, 'student', $student);
     }
 
     /**
@@ -143,20 +131,8 @@ class StudentNotificationService
      */
     public function markAllAnnouncementsAsRead(Student $student): void
     {
-        $unreadAnnouncementIds = Announcement::where(function ($query) {
-                $query->where('audience', 'students')
-                    ->orWhere('audience', 'all')
-                    ->orWhere('audience', 'public');
-            })
-            ->whereNotIn('id', function ($query) use ($student) {
-                $query->select('announcement_id')
-                    ->from('student_announcement_reads')
-                    ->where('student_id', $student->id);
-            })
-            ->pluck('id');
-
-        foreach ($unreadAnnouncementIds as $announcementId) {
-            $this->markAnnouncementAsRead($student, $announcementId);
+        foreach ($this->announcementService->unreadFor('student', $student) as $announcement) {
+            $this->announcementService->markAsRead($announcement, 'student', $student);
         }
     }
 }

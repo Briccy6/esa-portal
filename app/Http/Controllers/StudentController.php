@@ -38,6 +38,7 @@ use App\Models\StudentCard;
 use App\Models\Attendance;
 use App\Support\StudentPaymentTranscript;
 use App\Support\OptionalFeeBilling;
+use App\Services\AnnouncementService;
 use App\Services\PassportPhotoVerificationService;
 use App\Services\IdentificationDocumentVerificationService;
 
@@ -2315,12 +2316,9 @@ class StudentController extends Controller
         ->first();
 
         // Get latest announcements
-        $announcements = \App\Models\Announcement::where(function($query) use ($student) {
-            $query->whereIn('audience', ['public', 'all', 'students']);
-        })
-        ->orderByDesc('created_at')
-        ->take(5)
-        ->get();
+        $announcements = app(AnnouncementService::class)
+            ->announcementsForAudience('students', 5)
+            ->get();
 
         // Get exams
         $exams = \App\Models\Exam::where(function ($query) use ($student) {

@@ -5,6 +5,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use App\Models\Student;
+use App\Models\Admin;
 use App\Models\Course;
 use App\Models\StudentTransaction;
 use App\Models\Branch;
@@ -75,6 +76,7 @@ class AdminAuthController extends Controller
             )->count();
             $totalTeachers = class_exists(Teacher::class) ? Teacher::count() : 0;
             $totalStaff = class_exists(Staff::class) ? Staff::count() : 0;
+            $totalAdmins = Admin::count();
             
             // Calculate total revenue from successful student transactions for selected year
             $totalRevenue = AcademicYearContext::filterTransactions(
@@ -331,6 +333,7 @@ class AdminAuthController extends Controller
                 'pendingTransactions',
                 'totalTeachers',
                 'totalStaff',
+                'totalAdmins',
                 'tokenRevenue',
                 'liveClassRevenue',
                 'resourceRevenue',

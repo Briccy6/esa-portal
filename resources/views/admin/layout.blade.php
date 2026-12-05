@@ -4,6 +4,12 @@
     $systemLogoUrl = $systemLogo === 'images/esa.jpg'
         ? asset($systemLogo)
         : asset('storage/' . $systemLogo);
+    $announcementService = app(\App\Services\AnnouncementService::class);
+    $announcementPopupContext = $announcementService->currentUserContext();
+    $announcementPopupItems = $announcementPopupContext
+        ? $announcementService->unreadFor($announcementPopupContext['guard'], $announcementPopupContext['user'])
+        : collect();
+    $unreadAnnouncementCount = $announcementPopupItems->count();
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -2474,6 +2480,9 @@
                         <a href="{{ route('admin.announcements.index') }}" class="nav-link {{ request()->routeIs('admin.announcements.*') ? 'active' : '' }}">
                             <i class="fas fa-bullhorn"></i>
                             <span class="nav-text">Announcements</span>
+                            @if($unreadAnnouncementCount > 0)
+                                <span class="badge rounded-pill bg-warning text-dark ms-auto">{{ $unreadAnnouncementCount }}</span>
+                            @endif
                         </a>
                     </div>
 
@@ -2991,5 +3000,6 @@
             <x-chat-widget />
         @endauth
 
+        @include('components.announcement-popup')
     </body>
 </html>

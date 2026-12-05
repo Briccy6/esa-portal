@@ -957,6 +957,34 @@ body[data-theme="dark"] .stat-card-subtext {
         </div>
     </div>
 
+    <h2 class="h5 fw-bold mb-3">People and access</h2>
+    <div class="stats-grid">
+        <div class="stat-card primary">
+            <div class="stat-card-header"><div class="stat-card-icon"><i class="fas fa-user-graduate"></i></div></div>
+            <div class="stat-card-label">Students</div>
+            <div class="stat-card-value">{{ number_format($totalStudents ?? 0) }}</div>
+            <div class="stat-card-subtext">Enrolled in {{ $selectedAcademicYear->year ?? 'all academic years' }}</div>
+        </div>
+        <div class="stat-card info">
+            <div class="stat-card-header"><div class="stat-card-icon"><i class="fas fa-chalkboard-teacher"></i></div></div>
+            <div class="stat-card-label">Teachers</div>
+            <div class="stat-card-value">{{ number_format($totalTeachers ?? 0) }}</div>
+            <div class="stat-card-subtext">Registered teacher accounts</div>
+        </div>
+        <div class="stat-card warning">
+            <div class="stat-card-header"><div class="stat-card-icon"><i class="fas fa-user-tie"></i></div></div>
+            <div class="stat-card-label">Staff</div>
+            <div class="stat-card-value">{{ number_format($totalStaff ?? 0) }}</div>
+            <div class="stat-card-subtext">DOS, Accountant, IT and support staff</div>
+        </div>
+        <div class="stat-card success">
+            <div class="stat-card-header"><div class="stat-card-icon"><i class="fas fa-user-shield"></i></div></div>
+            <div class="stat-card-label">Administrators</div>
+            <div class="stat-card-value">{{ number_format($totalAdmins ?? 0) }}</div>
+            <div class="stat-card-subtext">System administrator accounts</div>
+        </div>
+    </div>
+
     <!-- Financial Stats -->
     <div class="stats-grid">
         <div class="stat-card primary">
@@ -1925,10 +1953,10 @@ document.addEventListener('DOMContentLoaded', function () {
         new Chart(membersCtx, {
             type: 'doughnut',
             data: {
-                labels: ['Students', 'Teachers', 'Staff'],
+                labels: ['Students', 'Teachers', 'Staff', 'Administrators'],
                 datasets: [{
-                    data: [{{ $totalStudents ?? 0 }}, {{ $totalTeachers ?? 0 }}, {{ $totalStaff ?? 0 }}],
-                    backgroundColor: ['#477a57', '#75679a', '#b9822e'],
+                    data: [{{ $totalStudents ?? 0 }}, {{ $totalTeachers ?? 0 }}, {{ $totalStaff ?? 0 }}, {{ $totalAdmins ?? 0 }}],
+                    backgroundColor: ['#477a57', '#75679a', '#b9822e', '#527e78'],
                     borderWidth: 0,
                     borderRadius: 8
                 }]

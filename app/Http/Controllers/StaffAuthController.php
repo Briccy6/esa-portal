@@ -165,6 +165,9 @@ class StaffAuthController extends Controller
                     'teachers' => $teachers,
                 ];
             });
+            $incompleteStudentProfiles = (int) $branchAnalytics->sum(
+                fn ($analytics) => max(0, $analytics['total_students'] - $analytics['profile_completed'])
+            );
 
             $attendanceQuery = \App\Models\Attendance::query()
                 ->where('date', '>=', now()->subDays(7)->toDateString());
@@ -191,7 +194,8 @@ class StaffAuthController extends Controller
                 'attendanceStats',
                 'studiedHours',
                 'selectedAcademicYear',
-                'branchAnalytics'
+                'branchAnalytics',
+                'incompleteStudentProfiles'
             ));
         }
 

@@ -40,7 +40,7 @@ class ExamController extends Controller
             $courses = Course::all();
             
             // Get announcements for teacher layout
-            $announcements = \App\Models\Announcement::latest()->take(5)->get();
+            $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
             
             return view('teacher.exams.index', compact('exams', 'allExams', 'courses', 'announcements'));
         } elseif (auth('staff')->check()) {
@@ -144,7 +144,7 @@ class ExamController extends Controller
             }
             
             // Get announcements for teacher layout
-            $announcements = \App\Models\Announcement::latest()->take(5)->get();
+            $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
             
             return view('teacher.exams.create', compact(
                 'courses', 'lessons', 'branches', 'teachers', 
@@ -391,7 +391,7 @@ class ExamController extends Controller
         // Return appropriate view based on authentication
         if (auth('teacher')->check()) {
             // Get announcements for teacher layout
-            $announcements = \App\Models\Announcement::latest()->take(5)->get();
+            $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
             return view('teacher.exams.show', compact('exam', 'marks', 'testMarks', 'announcements'));
         } elseif (auth('staff')->check() && auth('staff')->user()->role === 'DOS') {
             return view('exams.dos_show', compact('exam', 'marks', 'testMarks'));

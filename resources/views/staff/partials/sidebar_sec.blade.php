@@ -434,5 +434,6 @@
 </script>
 @vite('resources/js/realtime.js')
 @stack('scripts')
+@include('components.announcement-popup')
 </body>
 </html>

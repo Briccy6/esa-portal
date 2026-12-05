@@ -255,7 +255,7 @@ public function index()
         $teacher = auth('teacher')->user();
         
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
         
         // Get all marks for lessons/branches/courses assigned to this teacher
         // via lesson_branch_course table.

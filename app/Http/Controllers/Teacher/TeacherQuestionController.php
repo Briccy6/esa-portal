@@ -14,7 +14,7 @@ class TeacherQuestionController extends Controller
         $exam->load(['questions', 'questions.questionBank']);
         
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
         
         return view('teacher.questions.index', compact('exam', 'announcements'));
     }
@@ -24,7 +24,7 @@ class TeacherQuestionController extends Controller
         $exam = Exam::findOrFail($exam);
         
         // Get announcements for teacher layout
-        $announcements = \App\Models\Announcement::latest()->take(5)->get();
+        $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
         
         return view('teacher.questions.create', compact('exam', 'announcements'));
     }

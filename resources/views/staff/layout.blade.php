@@ -587,5 +587,7 @@
 <x-chat-widget />
 @endauth
 
+@include('components.announcement-popup')
+
 </body>
 </html> 

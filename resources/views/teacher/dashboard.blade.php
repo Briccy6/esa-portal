@@ -210,12 +210,35 @@
         <p class="welcome-subtitle">Manage your classes, exams, and resources from one place.</p>
     </div>
 
+    <section class="teacher-workload" aria-label="Teaching workload counts">
+        <article>
+            <span>Assigned courses</span>
+            <strong>{{ number_format($courses->count()) }}</strong>
+            <small>Courses in {{ $selectedAcademicYear->year ?? 'all academic years' }}</small>
+        </article>
+        <article>
+            <span>Enrolled students</span>
+            <strong>{{ number_format($assignedStudentCount ?? 0) }}</strong>
+            <small>Students enrolled in your assigned courses</small>
+        </article>
+    </section>
+
     <div class="dashboard-grid">
         <!-- Marks Card -->
         <div class="dashboard-card">
             <div class="card-icon">
                 <i class="bi bi-clipboard-check"></i>
             </div>
+
+            <style>
+                .teacher-workload { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin: 0 0 1.25rem; }
+                .teacher-workload article { min-width: 0; padding: 1rem 1.1rem; border: 1px solid #dfe8e4; border-radius: 12px; background: linear-gradient(120deg, #fff, #f3f8f6); box-shadow: 0 4px 14px rgba(18,59,69,.04); }
+                .teacher-workload span, .teacher-workload strong, .teacher-workload small { display: block; }
+                .teacher-workload span { color: #647b82; font-size: .72rem; font-weight: 750; }
+                .teacher-workload strong { margin-top: .2rem; color: #123b45; font-size: 1.55rem; line-height: 1.2; }
+                .teacher-workload small { margin-top: .2rem; color: #7a8a8e; font-size: .66rem; }
+                @media (max-width: 520px) { .teacher-workload { grid-template-columns: 1fr; } }
+            </style>
             <h3 class="card-title">Marks</h3>
             <p class="card-description">Insert or view student marks for your assigned courses.</p>
             <div class="card-action">
