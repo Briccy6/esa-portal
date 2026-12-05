@@ -47,6 +47,7 @@
                 <textarea id="content" name="content" class="form-control" rows="12" required>{{ old('content', $announcement->content ?? '') }}</textarea>
                 <p class="announcement-editor__hint">Use the editor to format the message. Keep the key information easy to scan on a phone.</p>
                 <p class="announcement-editor__error" id="editorError" role="alert" hidden></p>
+                <input type="hidden" name="content_valid" id="content_valid" value="0">
             </div>
 
             <aside class="announcement-editor__aside">
@@ -171,6 +172,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const textarea = document.getElementById('content');
     const form = document.getElementById('announcementForm');
     const error = document.getElementById('editorError');
+    const contentValid = document.getElementById('content_valid');
     if (!textarea || !form) return;
 
     let editor = null;
@@ -187,6 +189,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }).then(function (instance) {
             editor = instance;
             ready = true;
+            // Remove required attribute from textarea since CKEditor replaces it
+            textarea.removeAttribute('required');
         }).catch(function (initError) {
             console.error('Announcement editor failed to initialize:', initError);
             error.textContent = 'The rich-text editor could not be loaded. Refresh the page or contact support before publishing.';
@@ -213,6 +217,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         textarea.value = html;
+        if (contentValid) {
+            contentValid.value = '1';
+        }
         error.hidden = true;
     });
 });
