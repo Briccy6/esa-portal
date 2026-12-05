@@ -163,7 +163,8 @@ class AnnouncementService
             return ['public', 'all'];
         }
 
-        $values = [$audience, 'public', 'all'];
+        // Only include 'all' if it's a specific audience, don't include 'public'
+        $values = [$audience, 'all'];
 
         if (in_array($audience, ['dos', 'accountant'], true)) {
             $values[] = 'staff';
