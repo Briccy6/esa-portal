@@ -28,6 +28,13 @@
 * { font-family: var(--font); }
 body { background: var(--surface-2); padding: 2.5rem 0 4rem; }
 
+/* Override the layout's overflow-x hidden for this page to allow table scrolling */
+@media (max-width: 768px) {
+  html, body {
+    overflow-x: auto !important;
+  }
+}
+
 .hero-banner {
   background: var(--ink);
   border-radius: 20px;
