@@ -1081,8 +1081,8 @@ Route::middleware('auth:teacher')->prefix('teacher')->name('teacher.')->group(fu
     Route::get('marks/create', [\App\Http\Controllers\Teacher\MarksController::class, 'create'])->name('marks.create');
     Route::post('marks', [\App\Http\Controllers\Teacher\MarksController::class, 'store'])->name('marks.store');
     Route::get('marks/view', [\App\Http\Controllers\Teacher\MarksController::class, 'viewMarks'])->name('marks.view');
-    Route::get('marks/edit/{lessonId}/{testDate}', [\App\Http\Controllers\Teacher\MarksController::class, 'editMarks'])->name('marks.edit');
-    Route::put('marks/update/{lessonId}/{testDate}', [\App\Http\Controllers\Teacher\MarksController::class, 'updateMarks'])->name('marks.update');
+    Route::get('marks/edit/{markId}', [\App\Http\Controllers\Teacher\MarksController::class, 'editMarks'])->name('marks.edit');
+    Route::put('marks/update/{markId}', [\App\Http\Controllers\Teacher\MarksController::class, 'updateMarks'])->name('marks.update');
     Route::get('marks/download-template', [\App\Http\Controllers\Teacher\MarksController::class, 'downloadTemplate'])->name('marks.download-template');
     Route::post('marks/upload', [\App\Http\Controllers\Teacher\MarksController::class, 'uploadMarks'])->name('marks.upload');
     Route::post('marks/confirm-upload', [\App\Http\Controllers\Teacher\MarksController::class, 'confirmUpload'])->name('marks.confirm-upload');

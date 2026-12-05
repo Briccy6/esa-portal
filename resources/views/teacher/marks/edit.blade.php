@@ -1,12 +1,67 @@
 @extends('teacher.layout')
 
+@push('styles')
+<style>
+.edit-marks-page {
+    min-width: 0;
+}
+
+.edit-marks-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.edit-marks-title {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.edit-marks-actions {
+    gap: 0.75rem;
+}
+
+.edit-marks-actions .btn {
+    min-width: 120px;
+}
+
+.mark-input {
+    min-width: 88px;
+}
+
+@media (max-width: 575.98px) {
+    .edit-marks-page .card-body {
+        padding: 0.85rem;
+    }
+
+    .edit-marks-header {
+        align-items: flex-start !important;
+    }
+
+    .edit-marks-title {
+        width: 100%;
+        font-size: 1.05rem;
+    }
+
+    .edit-marks-actions {
+        align-items: stretch !important;
+        flex-direction: column-reverse;
+    }
+
+    .edit-marks-actions .btn {
+        width: 100%;
+    }
+}
+</style>
+@endpush
+
 @section('content')
-<div class="container py-4">
+<div class="container-fluid py-4 edit-marks-page">
     <div class="row justify-content-center">
         <div class="col-lg-10">
             <div class="card shadow-sm border-0">
-                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                    <h4 class="mb-0">Edit Marks - {{ $lesson->title }}</h4>
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center edit-marks-header">
+                    <h4 class="edit-marks-title">Edit {{ $assessmentLabel }} · {{ $lesson->title }}</h4>
                     <a href="{{ route('teacher.marks.view') }}" class="btn btn-light btn-sm">
                         <i class="bi bi-arrow-left"></i> Back to Marks
                     </a>
@@ -14,10 +69,10 @@
                 <div class="card-body">
                     <div class="alert alert-info">
                         <i class="bi bi-info-circle"></i>
-                        <strong>Test Date:</strong> {{ \Carbon\Carbon::parse($testDate)->format('d M Y') }}
+                        <strong>Assessment:</strong> {{ $assessmentLabel }}
                     </div>
 
-                    <form id="editMarksForm" method="POST" action="{{ route('teacher.marks.update', [$lesson->id, $testDate]) }}">
+                    <form id="editMarksForm" method="POST" action="{{ route('teacher.marks.update', $markId) }}">
                         @csrf
                         @method('PUT')
                         <div class="table-responsive">
@@ -50,15 +105,15 @@
                                             <td>
                                                 <input type="number" 
                                                        name="marks[{{ $mark->id }}][value]" 
-                                                       value="{{ $mark->value }}" 
+                                                       value="{{ old('marks.' . $mark->id . '.value', $mark->value) }}"
                                                        class="form-control mark-input" 
                                                        min="0" 
-                                                       max="{{ $mark->marks_out_of }}"
+                                                       max="{{ $mark->marks_out_of ?: 100 }}"
+                                                       step="1"
                                                        required>
-                                                <input type="hidden" name="marks[{{ $mark->id }}][marks_out_of]" value="{{ $mark->marks_out_of }}">
                                             </td>
                                             <td>
-                                                <span class="badge bg-secondary">{{ $mark->marks_out_of }}</span>
+                                                <span class="badge bg-secondary">{{ $mark->marks_out_of ?: 100 }}</span>
                                             </td>
                                         </tr>
                                     @endforeach
@@ -66,7 +121,7 @@
                             </table>
                         </div>
 
-                        <div class="d-flex justify-content-between align-items-center mt-4">
+                        <div class="d-flex justify-content-between align-items-center mt-4 edit-marks-actions">
                             <a href="{{ route('teacher.marks.view') }}" class="btn btn-secondary">
                                 <i class="bi bi-x-circle"></i> Cancel
                             </a>
@@ -97,49 +152,36 @@ document.getElementById('editMarksForm').addEventListener('submit', function(e) 
     fetch(form.action, {
         method: 'POST',
         headers: {
-            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
         },
         body: formData
     })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            // Show success message
-            var alertDiv = document.createElement('div');
-            alertDiv.className = 'alert alert-success alert-dismissible fade show';
-            alertDiv.innerHTML = `
-                <i class="bi bi-check-circle"></i> ${data.message}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            `;
-            form.parentElement.insertBefore(alertDiv, form);
-            
-            // Redirect back to view marks after 2 seconds
-            setTimeout(() => {
-                window.location.href = '{{ route("teacher.marks.view") }}';
-            }, 2000);
-        } else {
-            // Show error message
-            var alertDiv = document.createElement('div');
-            alertDiv.className = 'alert alert-danger alert-dismissible fade show';
-            alertDiv.innerHTML = `
-                <i class="bi bi-exclamation-circle"></i> ${data.message}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            `;
-            form.parentElement.insertBefore(alertDiv, form);
-        }
+    .then(function (response) {
+        return response.json().then(function (data) {
+            if (!response.ok || !data.success) {
+                var validationMessages = data.errors ? Object.values(data.errors).flat().join(' ') : '';
+                throw new Error(validationMessages || data.message || 'Failed to update marks.');
+            }
+            return data;
+        });
     })
-    .catch(error => {
-        // Show error message
+    .then(function (data) {
         var alertDiv = document.createElement('div');
-        alertDiv.className = 'alert alert-danger alert-dismissible fade show';
-        alertDiv.innerHTML = `
-            <i class="bi bi-exclamation-circle"></i> Error: ${error.message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
+        alertDiv.className = 'alert alert-success';
+        alertDiv.textContent = data.message;
         form.parentElement.insertBefore(alertDiv, form);
+        setTimeout(function () {
+            window.location.href = '{{ route("teacher.marks.view") }}';
+        }, 1500);
     })
-    .finally(() => {
-        // Reset button state
+    .catch(function (error) {
+        var alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-danger';
+        alertDiv.textContent = error.message || 'An error occurred while updating marks.';
+        form.parentElement.insertBefore(alertDiv, form);
+    }).finally(function () {
         submitBtn.disabled = false;
         submitBtn.innerHTML = originalText;
     });
@@ -156,19 +198,21 @@ document.addEventListener('DOMContentLoaded', function() {
         input.parentNode.appendChild(errorSpan);
 
         input.addEventListener('input', function() {
-            var max = parseInt(input.getAttribute('max'), 10);
-            var value = parseInt(input.value, 10);
+            var max = Number(input.getAttribute('max'));
+            var value = Number(input.value);
             
-            if (value > max) {
+            if (input.value === '') {
                 input.classList.add('is-invalid');
-                errorSpan.textContent = `Mark cannot be greater than ${max}.`;
+                errorSpan.textContent = 'Enter a mark.';
                 errorSpan.style.display = 'block';
-                input.value = max;
-            } else if (value < 0) {
+            } else if (!Number.isInteger(value)) {
                 input.classList.add('is-invalid');
-                errorSpan.textContent = `Mark cannot be negative.`;
+                errorSpan.textContent = 'Enter a whole number.';
                 errorSpan.style.display = 'block';
-                input.value = 0;
+            } else if (value < 0 || value > max) {
+                input.classList.add('is-invalid');
+                errorSpan.textContent = `Enter a mark from 0 to ${max}.`;
+                errorSpan.style.display = 'block';
             } else {
                 input.classList.remove('is-invalid');
                 errorSpan.textContent = '';

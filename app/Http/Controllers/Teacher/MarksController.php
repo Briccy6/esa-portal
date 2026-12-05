@@ -268,11 +268,11 @@ public function index()
                   ->whereColumn('lbc.course_id', 'marks.course_id')
                   ->where('lbc.teacher_id', $teacher->id);
             })
-            ->with(['student', 'course', 'branch', 'lesson', 'term', 'assignment'])
+            ->with(['student', 'course', 'branch', 'lesson', 'term', 'assignment', 'exam'])
             ->orderBy('term_id')
             ->orderBy('course_id')
             ->orderBy('lesson_id')
-            ->orderBy('test_date')
+            ->orderByRaw('COALESCE(test_date, exam_date)')
             ->orderBy('student_id')
             ->get();
 
@@ -292,9 +292,13 @@ public function index()
             }
             $lessonId = $mark->lesson_id;
             $lessonTitle = $mark->lesson->title;
-            $testDate = $mark->assignment_id
-                ? 'assignment-' . $mark->assignment_id
-                : ($mark->test_date ?: 'no-date');
+            $assessment = $this->assessmentContext($mark);
+            $assessmentKey = implode('-', [
+                $assessment['type'],
+                $mark->course_id,
+                $mark->branch_id,
+                $assessment['id'],
+            ]);
             $studentId = $mark->student_id;
             
             // Collect unique students
@@ -325,39 +329,20 @@ public function index()
                 ];
             }
             
-            // Collect unique dates for this lesson
-            if (!isset($groupedMarks[$termId]['lessons'][$lessonId]['dates'][$testDate])) {
-                $groupedMarks[$termId]['lessons'][$lessonId]['dates'][$testDate] = [];
-                $groupedMarks[$termId]['lessons'][$lessonId]['date_labels'][$testDate] = $mark->assignment_id
-                    ? $mark->assignment->title
-                    : null;
+            // Keep assessments separate across courses and branches, even when dates match.
+            if (!isset($groupedMarks[$termId]['lessons'][$lessonId]['dates'][$assessmentKey])) {
+                $groupedMarks[$termId]['lessons'][$lessonId]['dates'][$assessmentKey] = [];
+                $groupedMarks[$termId]['lessons'][$lessonId]['date_labels'][$assessmentKey] = $assessment['label'];
             }
             
-            // Store mark for this student on this date
-            $groupedMarks[$termId]['lessons'][$lessonId]['dates'][$testDate][$studentId] = $mark;
-            $groupedMarks[$termId]['lessons'][$lessonId]['students'][$studentId][$testDate] = $mark;
+            $groupedMarks[$termId]['lessons'][$lessonId]['dates'][$assessmentKey][$studentId] = $mark;
+            $groupedMarks[$termId]['lessons'][$lessonId]['students'][$studentId][$assessmentKey] = $mark;
         }
 
-        // Sort dates within each lesson (put no-date at the end)
+        // Keep assessment columns in a stable order and place undated assessments last.
         foreach ($groupedMarks as $termId => &$termData) {
             foreach ($termData['lessons'] as $lessonId => &$lessonData) {
-                // Separate no-date from actual dates
-                $noDate = [];
-                $actualDates = [];
-                
-                foreach ($lessonData['dates'] as $date => $dateMarks) {
-                    if ($date === 'no-date') {
-                        $noDate[$date] = $dateMarks;
-                    } else {
-                        $actualDates[$date] = $dateMarks;
-                    }
-                }
-                
-                // Sort actual dates
-                ksort($actualDates);
-                
-                // Combine: actual dates first, then no-date
-                $lessonData['dates'] = $actualDates + $noDate;
+                ksort($lessonData['dates']);
             }
         }
         
@@ -369,29 +354,28 @@ public function index()
         return view('teacher.marks.view', compact('groupedMarks', 'students'));
     }
 
-    public function editMarks($lessonId, $testDate)
+    public function editMarks($markId)
     {
         $teacher = auth('teacher')->user();
-        
-        // Verify this lesson belongs to the teacher
-        $lesson = Lesson::where('id', $lessonId)
-            ->where('teacher_id', $teacher->id)
-            ->firstOrFail();
-        
-        // Get marks for this lesson and test date
-        $marks = Mark::where('lesson_id', $lessonId)
-            ->where('test_date', $testDate)
-            ->with(['student', 'course', 'branch'])
-            ->get();
 
-        return view('teacher.marks.edit', compact('lesson', 'marks', 'testDate'));
+        $anchorMark = Mark::findOrFail($markId);
+        $this->ensureTeacherCanEditMark($teacher->id, $anchorMark);
+
+        $marks = $this->marksForAssessment($teacher->id, $anchorMark)
+            ->with(['student', 'course', 'branch'])
+            ->orderBy('student_id')
+            ->get();
+        $lesson = Lesson::findOrFail($anchorMark->lesson_id);
+        $assessmentLabel = $this->assessmentContext($anchorMark)['label'];
+
+        return view('teacher.marks.edit', compact('lesson', 'marks', 'assessmentLabel', 'markId'));
     }
 
-    public function updateMarks(Request $request, $lessonId, $testDate)
+    public function updateMarks(Request $request, $markId)
     {
         $validator = \Validator::make($request->all(), [
-            'marks' => 'required|array',
-            'marks.*.value' => 'required|numeric|min:0',
+            'marks' => 'required|array|min:1',
+            'marks.*.value' => 'required|integer|min:0',
         ]);
 
         if ($validator->fails()) {
@@ -402,39 +386,168 @@ public function index()
             ], 422);
         }
 
-        try {
-            $teacher = auth('teacher')->user();
-            
-            // Verify this lesson belongs to the teacher
-            $lesson = Lesson::where('id', $lessonId)
-                ->where('teacher_id', $teacher->id)
-                ->firstOrFail();
-            
-            foreach ($request->marks as $markId => $markData) {
-                $mark = Mark::where('id', $markId)
-                    ->where('lesson_id', $lessonId)
-                    ->where('test_date', $testDate)
-                    ->first();
-                
-                if ($mark) {
-                    $mark->update([
-                        'value' => $markData['value'],
-                        'status' => 'updated'
-                    ]);
+        $teacher = auth('teacher')->user();
+        $anchorMark = Mark::findOrFail($markId);
+        $this->ensureTeacherCanEditMark($teacher->id, $anchorMark);
+
+        $submittedMarks = $validator->validated()['marks'];
+        $errors = [];
+        $updatedStudentIds = [];
+        \DB::transaction(function () use ($teacher, $anchorMark, $submittedMarks, &$errors, &$updatedStudentIds) {
+            $assessmentMarks = $this->marksForAssessment($teacher->id, $anchorMark)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($submittedMarks as $submittedMarkId => $markData) {
+                $mark = $assessmentMarks->get($submittedMarkId);
+
+                if (!$mark) {
+                    $errors["marks.{$submittedMarkId}"][] = 'This mark is not part of the selected assessment.';
+                    continue;
+                }
+
+                $maximum = (int) ($mark->marks_out_of ?: 100);
+                if ((int) $markData['value'] > $maximum) {
+                    $errors["marks.{$submittedMarkId}.value"][] = "The mark cannot exceed {$maximum}.";
                 }
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Marks updated successfully!'
-            ]);
-        } catch (\Exception $e) {
+            if ($errors) {
+                return;
+            }
+
+            foreach ($submittedMarks as $submittedMarkId => $markData) {
+                $mark = $assessmentMarks->get($submittedMarkId);
+                $mark->update([
+                    'value' => (int) $markData['value'],
+                    'status' => 'updated',
+                ]);
+                $updatedStudentIds[$mark->course_id][$mark->term_id][$mark->student_id] = $mark->student_id;
+            }
+        });
+
+        if ($errors) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to update marks: ' . $e->getMessage(),
-                'errors' => ['server' => [$e->getMessage()]]
-            ], 500);
+                'message' => 'Please correct the invalid marks.',
+                'errors' => $errors,
+            ], 422);
         }
+
+        foreach ($updatedStudentIds as $courseId => $terms) {
+            foreach ($terms as $termId => $studentIds) {
+                if ($termId) {
+                    $this->refreshReportCardsForMarks($courseId, $termId, array_values($studentIds));
+                }
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Marks updated successfully and saved.',
+            'updated' => count($submittedMarks),
+        ]);
+    }
+
+    private function assessmentContext(Mark $mark): array
+    {
+        if ($mark->assignment_id) {
+            return [
+                'type' => 'assignment',
+                'id' => $mark->assignment_id,
+                'label' => $mark->assignment->title ?? 'Assignment',
+            ];
+        }
+
+        if ($mark->assessment_type === 'exam' || $mark->exam_id) {
+            $dateLabel = $mark->exam_date
+                ? \Carbon\Carbon::parse($mark->exam_date)->format('M d, Y')
+                : null;
+
+            return [
+                'type' => 'exam',
+                'id' => $mark->exam_id ?: ($mark->exam_date ?: 'no-date'),
+                'label' => trim(($mark->exam->title ?? 'Exam') . ($dateLabel ? ' · ' . $dateLabel : '')),
+            ];
+        }
+
+        $dateLabel = $mark->test_date
+            ? \Carbon\Carbon::parse($mark->test_date)->format('M d, Y')
+            : null;
+
+        return [
+            'type' => 'test',
+            'id' => $mark->test_date ?: 'no-date',
+            'label' => $dateLabel ? 'Test · ' . $dateLabel : 'Test · No date',
+        ];
+    }
+
+    private function ensureTeacherCanEditMark(int $teacherId, Mark $mark): void
+    {
+        $isAssigned = \DB::table('lesson_branch_course')
+            ->where('teacher_id', $teacherId)
+            ->where('lesson_id', $mark->lesson_id)
+            ->where('branch_id', $mark->branch_id)
+            ->where('course_id', $mark->course_id)
+            ->exists();
+
+        abort_unless($isAssigned, 403);
+    }
+
+    private function marksForAssessment(int $teacherId, Mark $anchorMark)
+    {
+        $query = Mark::query()
+            ->where('lesson_id', $anchorMark->lesson_id)
+            ->where('branch_id', $anchorMark->branch_id)
+            ->where('course_id', $anchorMark->course_id)
+            ->whereExists(function ($query) use ($teacherId, $anchorMark) {
+                $query->selectRaw(1)
+                    ->from('lesson_branch_course as lbc')
+                    ->whereColumn('lbc.lesson_id', 'marks.lesson_id')
+                    ->whereColumn('lbc.branch_id', 'marks.branch_id')
+                    ->whereColumn('lbc.course_id', 'marks.course_id')
+                    ->where('lbc.teacher_id', $teacherId)
+                    ->where('lbc.lesson_id', $anchorMark->lesson_id)
+                    ->where('lbc.branch_id', $anchorMark->branch_id)
+                    ->where('lbc.course_id', $anchorMark->course_id);
+            });
+
+        if ($anchorMark->term_id === null) {
+            $query->whereNull('term_id');
+        } else {
+            $query->where('term_id', $anchorMark->term_id);
+        }
+
+        if ($anchorMark->assignment_id) {
+            return $query->where('assignment_id', $anchorMark->assignment_id);
+        }
+
+        if ($anchorMark->assessment_type === 'exam' || $anchorMark->exam_id) {
+            if ($anchorMark->exam_id) {
+                return $query->where('exam_id', $anchorMark->exam_id);
+            }
+
+            $query->where('assessment_type', 'exam')->whereNull('exam_id');
+
+            if ($anchorMark->exam_date) {
+                return $query->whereDate('exam_date', $anchorMark->exam_date);
+            }
+
+            return $query->whereNull('exam_date');
+        }
+
+        $query->whereNull('assignment_id')
+            ->whereNull('exam_id')
+            ->where(function ($query) {
+                $query->where('assessment_type', 'test')->orWhereNull('assessment_type');
+            });
+
+        if ($anchorMark->test_date) {
+            return $query->whereDate('test_date', $anchorMark->test_date);
+        }
+
+        return $query->whereNull('test_date');
     }
 
     /**

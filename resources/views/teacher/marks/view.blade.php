@@ -198,6 +198,36 @@
     color: var(--marks-accent);
 }
 
+.student-course-branch {
+    display: none;
+}
+
+.assessment-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.mark-edit-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.4rem;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 6px;
+    color: #fff;
+    font-size: 0.68rem;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.mark-edit-link:hover,
+.mark-edit-link:focus-visible {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+}
+
 @media (max-width: 767.98px) {
     .marks-header {
         padding: 1.25rem 0;
@@ -239,7 +269,9 @@
 
     .marks-table {
         display: table;
-        min-width: 760px;
+        width: max-content;
+        min-width: 100%;
+        table-layout: auto;
     }
 
     .marks-table thead {
@@ -278,9 +310,45 @@
         position: sticky;
         left: 0;
         z-index: 1;
-        min-width: 165px;
+        width: 150px;
+        min-width: 150px;
+        max-width: 150px;
         background: #fff;
         box-shadow: 3px 0 8px rgba(23, 42, 58, 0.08);
+        white-space: normal;
+    }
+
+    .marks-table thead tr:first-child th:nth-child(2),
+    .marks-table thead tr:first-child th:nth-child(3),
+    .marks-table tbody td:nth-child(2),
+    .marks-table tbody td:nth-child(3) {
+        display: none;
+    }
+
+    .marks-table thead tr:first-child th:not(:first-child) {
+        width: 110px;
+        min-width: 88px;
+        max-width: 110px;
+        white-space: normal;
+    }
+
+    .marks-table thead tr:nth-child(2) th {
+        min-width: 84px;
+    }
+
+    .student-course-branch {
+        display: block;
+        margin-top: 0.2rem;
+        color: var(--marks-muted);
+        font-size: 0.67rem;
+        font-weight: 400;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+    }
+
+    .assessment-header-actions {
+        flex-direction: column;
+        gap: 0.25rem;
     }
 
     .marks-table .mark-display {
@@ -389,43 +457,48 @@
                                                     <th rowspan="2" class="align-middle">Student Name</th>
                                                     <th rowspan="2" class="align-middle">Course</th>
                                                     <th rowspan="2" class="align-middle">Branch</th>
-                                                    @foreach($lessonData['dates'] as $date => $dateMarks)
-                                                        @php
-                                                            $dateLabel = !empty($lessonData['date_labels'][$date]) ? $lessonData['date_labels'][$date] : ($date === 'no-date' ? 'No Date' : \Carbon\Carbon::parse($date)->format('M d, Y'));
-                                                        @endphp
+                                                    @foreach($lessonData['dates'] as $assessmentKey => $dateMarks)
                                                         <th colspan="1" class="text-center">
-                                                            <small>{{ $dateLabel }}</small>
+                                                            <small>{{ $lessonData['date_labels'][$assessmentKey] ?? 'Assessment' }}</small>
                                                         </th>
                                                     @endforeach
                                                 </tr>
                                                 <tr>
-                                                    @foreach($lessonData['dates'] as $date => $dateMarks)
-                                                        <th class="text-center" style="min-width: 120px;">
-                                                            <small>Marks</small>
+                                                    @foreach($lessonData['dates'] as $assessmentKey => $dateMarks)
+                                                        @php $assessmentMark = collect($dateMarks)->first(); @endphp
+                                                        <th class="text-center assessment-mark-header">
+                                                            <div class="assessment-header-actions">
+                                                                <small>Marks</small>
+                                                                @if($assessmentMark)
+                                                                    <a href="{{ route('teacher.marks.edit', $assessmentMark->id) }}"
+                                                                       class="mark-edit-link"
+                                                                       aria-label="Edit marks for {{ $lessonData['date_labels'][$assessmentKey] ?? 'assessment' }}">
+                                                                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                                        <span>Edit</span>
+                                                                    </a>
+                                                                @endif
+                                                            </div>
                                                         </th>
                                                     @endforeach
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                @foreach($students as $studentId => $studentInfo)
+                                                @php $lessonStudents = array_intersect_key($students, $lessonData['students']); @endphp
+                                                @foreach($lessonStudents as $studentId => $studentInfo)
                                                     <tr>
                                                         <td class="align-middle student-name-cell">
                                                             <strong>{{ $studentInfo['name'] ?? $studentInfo['reg_number'] ?? $studentId }}</strong>
+                                                            <small class="student-course-branch">{{ $studentInfo['course'] }} · {{ $studentInfo['branch'] }}</small>
                                                         </td>
                                                         <td class="align-middle">{{ $studentInfo['course'] }}</td>
                                                         <td class="align-middle">{{ $studentInfo['branch'] }}</td>
                                                         
-                                                        @foreach($lessonData['dates'] as $date => $dateMarks)
-                                                            @php
-                                                                $dateLabel = !empty($lessonData['date_labels'][$date]) ? $lessonData['date_labels'][$date] : ($date === 'no-date' ? 'No Date' : \Carbon\Carbon::parse($date)->format('M d, Y'));
-                                                            @endphp
+                                                        @foreach($lessonData['dates'] as $assessmentKey => $dateMarks)
                                                             <td class="text-center align-middle">
-                                                                @if(isset($lessonData['students'][$studentId][$date]))
+                                                                @if(isset($lessonData['students'][$studentId][$assessmentKey]))
                                                                     @php
-                                                                        $mark = $lessonData['students'][$studentId][$date];
-                                                                        $originalMark = $mark->value . '/' . (in_array($mark->assessment_type, ['test', 'assignment'], true) ? ($mark->marks_out_of ?? 100) : 100);
-                                                                        $percentage = $mark->normalized_percentage;
-                                                                        $status = $mark->status;
+                                                                        $mark = $lessonData['students'][$studentId][$assessmentKey];
+                                                                        $originalMark = $mark->value . '/' . ($mark->marks_out_of ?? 100);
                                                                     @endphp
                                                                 
                                                                     <div class="mark-display">
