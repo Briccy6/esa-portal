@@ -24,58 +24,10 @@ class ExamController extends Controller
     {
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
-            
-            // Get course IDs from lesson_branch_course where teacher is assigned
-            $assignedCourseIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('course_id')
-                ->toArray();
-            
-            // Get lesson IDs from lesson_branch_course where teacher is assigned
-            $assignedLessonIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('lesson_id')
-                ->toArray();
-            
-            // Log for debugging
-            \Log::info('Teacher exam filtering', [
-                'teacher_id' => $teacher->id,
-                'assigned_course_ids' => $assignedCourseIds,
-                'assigned_lesson_ids' => $assignedLessonIds,
-            ]);
 
-            // Filter exams: Teacher can see exams where:
-            // 1. They are the assigned teacher (teacher_id matches)
-            // 2. They are assigned to ALL courses of the exam
-            // 3. They are assigned to ALL lessons of the exam
-            $examQuery = Exam::where(function($q) use ($teacher, $assignedCourseIds, $assignedLessonIds) {
-                    // Exam where teacher is directly assigned
-                    $q->where('teacher_id', $teacher->id)
-                    ->orWhere(function($q2) use ($assignedCourseIds, $assignedLessonIds) {
-                        // Exam where teacher is assigned to ALL courses
-                        $q2->whereHas('courses', function($q3) use ($assignedCourseIds) {
-                            $q3->whereIn('courses.id', $assignedCourseIds);
-                        }, '=', count($assignedCourseIds)) // Must match ALL assigned courses
-                        ->where(function($q3) use ($assignedCourseIds) {
-                            $q3->whereHas('courses', function($q4) use ($assignedCourseIds) {
-                                $q4->whereIn('courses.id', $assignedCourseIds);
-                            });
-                        })
-                        ->orWhere(function($q2) use ($assignedLessonIds) {
-                            // Exam where teacher is assigned to ALL lessons
-                            $q2->whereHas('lessons', function($q3) use ($assignedLessonIds) {
-                                $q3->whereIn('lessons.id', $assignedLessonIds);
-                            }, '=', count($assignedLessonIds)) // Must match ALL assigned lessons
-                            ->where(function($q3) use ($assignedLessonIds) {
-                                $q3->whereHas('lessons', function($q4) use ($assignedLessonIds) {
-                                    $q4->whereIn('lessons.id', $assignedLessonIds);
-                                });
-                            });
-                        });
-                    });
-                })
+            // Filter exams: Teacher can ONLY see exams where they are the assigned teacher
+            // This is the simplest and most secure approach
+            $examQuery = Exam::where('teacher_id', $teacher->id)
                 ->with(['courses', 'lessons', 'teacher'])
                 ->latest();
 
@@ -83,7 +35,8 @@ class ExamController extends Controller
             $exams    = $examQuery->paginate(10);
             $allExams = $examQuery->get(); // full collection for JS live search
 
-            $courses = Course::whereIn('id', $assignedCourseIds)->get() ?? collect();
+            // Get courses for filter dropdown
+            $courses = Course::all();
             
             // Get announcements for teacher layout
             $announcements = \App\Models\Announcement::latest()->take(5)->get();
@@ -378,30 +331,8 @@ class ExamController extends Controller
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
             
-            // Teacher can only view exams where they are assigned as the teacher
-            // OR where they are assigned to the courses/lessons of the exam
-            $assignedCourseIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('course_id')
-                ->toArray();
-            
-            $assignedLessonIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('lesson_id')
-                ->toArray();
-            
-            $examCourseIds = $exam->courses->pluck('id')->toArray();
-            $examLessonIds = $exam->lessons->pluck('id')->toArray();
-            
-            // Check if teacher is assigned to this exam (as teacher_id)
-            // OR if teacher is assigned to any of the exam's courses or lessons
-            $isAssigned = $exam->teacher_id == $teacher->id 
-                || !empty(array_intersect($assignedCourseIds, $examCourseIds))
-                || !empty(array_intersect($assignedLessonIds, $examLessonIds));
-            
-            if (!$isAssigned) {
+            // Teacher can only view exams where they are the assigned teacher
+            if ($exam->teacher_id != $teacher->id) {
                 abort(403, 'You are not authorized to view this exam.');
             }
         }
@@ -459,30 +390,8 @@ class ExamController extends Controller
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
             
-            // Teacher can only view exams where they are assigned as the teacher
-            // OR where they are assigned to the courses/lessons of the exam
-            $assignedCourseIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('course_id')
-                ->toArray();
-            
-            $assignedLessonIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('lesson_id')
-                ->toArray();
-            
-            $examCourseIds = $exam->courses->pluck('id')->toArray();
-            $examLessonIds = $exam->lessons->pluck('id')->toArray();
-            
-            // Check if teacher is assigned to this exam (as teacher_id)
-            // OR if teacher is assigned to any of the exam's courses or lessons
-            $isAssigned = $exam->teacher_id == $teacher->id 
-                || !empty(array_intersect($assignedCourseIds, $examCourseIds))
-                || !empty(array_intersect($assignedLessonIds, $examLessonIds));
-            
-            if (!$isAssigned) {
+            // Teacher can only view exams where they are the assigned teacher
+            if ($exam->teacher_id != $teacher->id) {
                 abort(403, 'You are not authorized to edit this exam.');
             }
         }
@@ -524,30 +433,8 @@ class ExamController extends Controller
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
             
-            // Teacher can only update exams where they are assigned as the teacher
-            // OR where they are assigned to the courses/lessons of the exam
-            $assignedCourseIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('course_id')
-                ->toArray();
-            
-            $assignedLessonIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('lesson_id')
-                ->toArray();
-            
-            $examCourseIds = $exam->courses->pluck('id')->toArray();
-            $examLessonIds = $exam->lessons->pluck('id')->toArray();
-            
-            // Check if teacher is assigned to this exam (as teacher_id)
-            // OR if teacher is assigned to any of the exam's courses or lessons
-            $isAssigned = $exam->teacher_id == $teacher->id 
-                || !empty(array_intersect($assignedCourseIds, $examCourseIds))
-                || !empty(array_intersect($assignedLessonIds, $examLessonIds));
-            
-            if (!$isAssigned) {
+            // Teacher can only update exams where they are the assigned teacher
+            if ($exam->teacher_id != $teacher->id) {
                 abort(403, 'You are not authorized to update this exam.');
             }
         }
@@ -687,30 +574,8 @@ class ExamController extends Controller
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
             
-            // Teacher can only delete exams where they are assigned as the teacher
-            // OR where they are assigned to the courses/lessons of the exam
-            $assignedCourseIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('course_id')
-                ->toArray();
-            
-            $assignedLessonIds = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->distinct()
-                ->pluck('lesson_id')
-                ->toArray();
-            
-            $examCourseIds = $exam->courses->pluck('id')->toArray();
-            $examLessonIds = $exam->lessons->pluck('id')->toArray();
-            
-            // Check if teacher is assigned to this exam (as teacher_id)
-            // OR if teacher is assigned to any of the exam's courses or lessons
-            $isAssigned = $exam->teacher_id == $teacher->id 
-                || !empty(array_intersect($assignedCourseIds, $examCourseIds))
-                || !empty(array_intersect($assignedLessonIds, $examLessonIds));
-            
-            if (!$isAssigned) {
+            // Teacher can only delete exams where they are the assigned teacher
+            if ($exam->teacher_id != $teacher->id) {
                 abort(403, 'You are not authorized to delete this exam.');
             }
         }
