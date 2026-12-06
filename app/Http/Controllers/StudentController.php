@@ -3174,12 +3174,18 @@ class StudentController extends Controller
         $cards = $query->paginate(20)->withQueryString();
         $schoolInfo = SchoolInformation::getActive();
         $courses = Course::query()->orderBy('course_name')->get(['id', 'course_name']);
+        $fallbackLogoUrl = $this->studentCardImageUrl(
+            null,
+            'logo_url',
+            [],
+            public_path(\App\Helpers\LogoHelper::getLogoPath())
+        ) ?: \App\Helpers\LogoHelper::getLogoUrl();
         $logoUrl = $this->studentCardImageUrl(
             $schoolInfo,
             'logo_url',
             ['logo_file_path', 'logo_path', 'logo'],
             public_path(\App\Helpers\LogoHelper::getLogoPath())
-        ) ?: \App\Helpers\LogoHelper::getLogoUrl();
+        ) ?: $fallbackLogoUrl;
         $signatureUrl = $this->studentCardImageUrl(
             $schoolInfo,
             'principal_signature_url',
@@ -3204,6 +3210,7 @@ class StudentController extends Controller
             'schoolInfo',
             'courses',
             'logoUrl',
+            'fallbackLogoUrl',
             'signatureUrl'
         ));
     }
@@ -3248,12 +3255,18 @@ class StudentController extends Controller
         $schoolPhone = trim((string) ($schoolInfo?->phone ?? ''));
         $schoolEmail = trim((string) ($schoolInfo?->email ?? ''));
         $schoolWebsite = trim((string) ($schoolInfo?->website ?? ''));
+        $fallbackLogoUrl = $this->studentCardImageUrl(
+            null,
+            'logo_url',
+            [],
+            public_path(\App\Helpers\LogoHelper::getLogoPath())
+        ) ?: \App\Helpers\LogoHelper::getLogoUrl();
         $logoUrl = $this->studentCardImageUrl(
             $schoolInfo,
             'logo_url',
             ['logo_file_path', 'logo_path', 'logo'],
             public_path(\App\Helpers\LogoHelper::getLogoPath())
-        ) ?: \App\Helpers\LogoHelper::getLogoUrl();
+        ) ?: $fallbackLogoUrl;
         $signatureUrl = $this->studentCardImageUrl(
             $schoolInfo,
             'principal_signature_url',
@@ -3273,6 +3286,7 @@ class StudentController extends Controller
             'schoolEmail',
             'schoolWebsite',
             'logoUrl',
+            'fallbackLogoUrl',
             'signatureUrl'
         ))
             ->setPaper([0, 0, $paperWidth, $paperHeight])
@@ -3287,7 +3301,18 @@ class StudentController extends Controller
     ): ?string {
         $url = $schoolInfo?->{$urlAttribute};
         if (is_string($url) && str_starts_with($url, 'data:image/')) {
-            return $url;
+            $parts = explode(',', $url, 2);
+            if (
+                count($parts) === 2
+                && preg_match('/^data:(image\/[a-zA-Z0-9.+-]+);base64$/', $parts[0], $matches)
+            ) {
+                $contents = base64_decode($parts[1], true);
+                if ($contents !== false) {
+                    return $this->imageDataUrl($contents, $matches[1]);
+                }
+            }
+
+            return null;
         }
 
         foreach ($pathAttributes as $attribute) {

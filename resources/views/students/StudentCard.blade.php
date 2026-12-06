@@ -9,6 +9,7 @@
     $schoolPhone = trim((string) ($schoolInfo?->phone ?? ''));
     $schoolEmail = trim((string) ($schoolInfo?->email ?? ''));
     $schoolWebsite = trim((string) ($schoolInfo?->website ?? ''));
+    $fallbackLogoUrl = $fallbackLogoUrl ?? \App\Helpers\LogoHelper::getLogoUrl();
     $logoUrl = $logoUrl ?? ($schoolInfo?->logo_url ?: \App\Helpers\LogoHelper::getLogoUrl());
     $signatureUrl = $signatureUrl ?? $schoolInfo?->principal_signature_url;
 @endphp
@@ -211,6 +212,7 @@
                                     'schoolEmail' => $schoolEmail,
                                     'schoolWebsite' => $schoolWebsite,
                                     'logoUrl' => $logoUrl,
+                                    'fallbackLogoUrl' => $fallbackLogoUrl,
                                     'signatureUrl' => $signatureUrl,
                                     'schoolInfo' => $schoolInfo,
                                 ])
@@ -228,6 +230,7 @@
                                     'schoolEmail' => $schoolEmail,
                                     'schoolWebsite' => $schoolWebsite,
                                     'logoUrl' => $logoUrl,
+                                    'fallbackLogoUrl' => $fallbackLogoUrl,
                                     'signatureUrl' => $signatureUrl,
                                     'schoolInfo' => $schoolInfo,
                                 ])
@@ -247,6 +250,7 @@
                                         'schoolEmail' => $schoolEmail,
                                         'schoolWebsite' => $schoolWebsite,
                                         'logoUrl' => $logoUrl,
+                                        'fallbackLogoUrl' => $fallbackLogoUrl,
                                         'signatureUrl' => $signatureUrl,
                                         'schoolInfo' => $schoolInfo,
                                     ])
@@ -263,6 +267,7 @@
                                         'schoolEmail' => $schoolEmail,
                                         'schoolWebsite' => $schoolWebsite,
                                         'logoUrl' => $logoUrl,
+                                        'fallbackLogoUrl' => $fallbackLogoUrl,
                                         'signatureUrl' => $signatureUrl,
                                         'schoolInfo' => $schoolInfo,
                                     ])
@@ -652,7 +657,8 @@
         border-bottom: 3px solid #d6ad63;
     }
     .cr80-front .school-title { font-size: 19px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
-    .cr80-front .school-address { margin-top: 4px; font-size: 11px; opacity: .9; }
+    .cr80-front .school-motto { margin-top: 3px; color: #e8cf9f; font-size: 10px; font-weight: 700; letter-spacing: .15px; }
+    .cr80-front .school-address { margin-top: 2px; font-size: 9px; opacity: .9; }
     .cr80-front .logo-badge { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 10px; background: #fff; padding: 4px; display: flex; align-items: center; justify-content: center; color: #17445b; font-size: 27px; font-weight: 800; }
     .cr80-front .logo-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
     .cr80-front .front-body { flex: 1; min-height: 0; padding: 17px 22px 17px; display: grid; grid-template-columns: 164px minmax(0, 1fr); gap: 20px; }
@@ -980,7 +986,8 @@ function printStudentCard(cardId, side) {
             .cr80-front { background: #fff; }
             .cr80-front .front-header { height: 10mm; min-height: 10mm; padding: 1.4mm 2.7mm; background: #17324b; border-bottom: .4mm solid #c5a363; }
             .cr80-front .school-title { font-size: 7pt; line-height: 1.1; }
-            .cr80-front .school-address { margin-top: .5mm; font-size: 4pt; }
+            .cr80-front .school-motto { margin-top: .35mm; color: #e8cf9f; font-size: 3.2pt; }
+            .cr80-front .school-address { margin-top: .25mm; font-size: 3pt; }
             .cr80-front .logo-badge { width: 7mm; height: 7mm; flex-basis: 7mm; padding: .5mm; border-radius: 1.2mm; font-size: 4.5pt; }
             .cr80-front .logo-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
             .cr80-front .front-body { display: flex; padding: 1.8mm 2.7mm; gap: 2.4mm; }

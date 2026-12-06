@@ -42,6 +42,7 @@ class StudentCardCoursePdfViewTest extends TestCase
             'schoolEmail' => 'info@example.com',
             'schoolWebsite' => 'https://example.com',
             'logoUrl' => 'data:image/png;base64,' . self::PNG_1X1,
+            'fallbackLogoUrl' => 'data:image/png;base64,' . self::PNG_1X1,
             'signatureUrl' => null,
         ];
         $html = view('students.course-student-cards-pdf', $viewData)->render();
@@ -58,7 +59,9 @@ class StudentCardCoursePdfViewTest extends TestCase
         $this->assertStringNotContainsString('+250788123456', substr($html, $frontStart, $backStart - $frontStart));
         $this->assertStringContainsString('+250788123456', substr($html, $backStart));
         $this->assertStringContainsString('aline@example.com', substr($html, $backStart));
+        $this->assertStringContainsString('Come to learn, serve with confidence', $html);
         $this->assertStringContainsString('data:image/png;base64,' . self::PNG_1X1, $html);
+        $this->assertStringContainsString('data-fallback-src="data:image/png;base64,' . self::PNG_1X1 . '"', $html);
         $this->assertStringNotContainsString('linear-gradient', $html);
         $this->assertStringStartsWith('%PDF-', $pdfContents);
         $pageObjects = preg_match_all('/\/Type\s*\/Page\b/', $pdfContents);

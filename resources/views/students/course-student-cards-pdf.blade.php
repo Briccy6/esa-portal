@@ -12,7 +12,8 @@
         .front-header { position: absolute; top: 0; left: 0; width: 100%; height: 10mm; padding: 1.4mm 2.7mm; color: #fff; background: #17324b; border-bottom: .4mm solid #c5a363; }
         .front-header > div:first-child { position: absolute; top: 1.5mm; left: 2.7mm; right: 12mm; }
         .school-title { font-size: 7pt; font-weight: bold; line-height: 1.1; }
-        .school-address { margin-top: .5mm; font-size: 4pt; }
+        .school-motto { margin-top: .35mm; color: #e8cf9f; font-size: 3.2pt; font-weight: bold; }
+        .school-address { margin-top: .25mm; font-size: 3pt; }
         .logo-badge { position: absolute; top: 1.2mm; right: 2.7mm; width: 7mm; height: 7mm; padding: .5mm; background: #fff; border-radius: 1.2mm; }
         .logo-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
         .front-body { position: absolute; top: 10mm; left: 0; width: 100%; height: 43.98mm; padding: 0; }
@@ -74,6 +75,7 @@
                 'schoolEmail' => $schoolEmail,
                 'schoolWebsite' => $schoolWebsite,
                 'logoUrl' => $logoUrl,
+                'fallbackLogoUrl' => $fallbackLogoUrl,
                 'signatureUrl' => $signatureUrl,
                 'schoolInfo' => $schoolInfo,
             ])
@@ -89,6 +91,7 @@
                 'schoolEmail' => $schoolEmail,
                 'schoolWebsite' => $schoolWebsite,
                 'logoUrl' => $logoUrl,
+                'fallbackLogoUrl' => $fallbackLogoUrl,
                 'signatureUrl' => $signatureUrl,
                 'schoolInfo' => $schoolInfo,
             ])

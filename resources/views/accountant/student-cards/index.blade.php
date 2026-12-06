@@ -41,11 +41,18 @@
     .card-eligibility-stat--payment .card-eligibility-stat__icon { background: #eff3fb; color: #315d9c; }
     .card-eligibility-stat strong { display: block; color: var(--card-ink); font-size: 1.15rem; line-height: 1.1; }
     .card-eligibility-stat span { display: block; margin-top: .2rem; color: var(--card-muted); font-size: .68rem; font-weight: 700; }
-    .card-eligibility-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1rem; margin-bottom: .8rem; border: 1px solid #e6e9ee; border-radius: 13px; background: #fff; }
+    .card-eligibility-toolbar { display: flex; flex-direction: column; gap: .75rem; padding: .9rem 1rem; margin-bottom: .8rem; border: 1px solid #e6e9ee; border-radius: 13px; background: #fff; }
+    .card-eligibility-toolbar__main { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
     .card-eligibility-search { display: flex; width: min(100%, 520px); gap: .5rem; }
     .card-eligibility-search .form-control { min-height: 42px; border-color: #dfe4eb; border-radius: 9px; font-size: .82rem; }
     .card-eligibility-search .btn { min-height: 42px; padding: .55rem .85rem; border-radius: 9px; background: #205f62; color: #fff; font-size: .76rem; font-weight: 800; }
     .card-eligibility-count { color: var(--card-muted); font-size: .72rem; white-space: nowrap; }
+    .card-eligibility-bulk { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-top: .75rem; border-top: 1px solid #edf0f3; }
+    .card-eligibility-bulk__note { color: var(--card-muted); font-size: .69rem; }
+    .card-eligibility-bulk__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .card-eligibility-bulk__actions .btn { min-height: 39px; border-radius: 8px; font-size: .7rem; font-weight: 800; }
+    .card-eligibility-bulk__generate { background: #205f62; border-color: #205f62; color: #fff; }
+    .card-eligibility-bulk__remind { border-color: #c97b48; color: #9a532b; }
     .card-eligibility-panel { overflow: hidden; border: 1px solid #e6e9ee; border-radius: 16px; background: #fff; box-shadow: 0 7px 24px rgba(23,36,59,.05); }
     .card-eligibility-table-wrap { overflow-x: auto; }
     .card-eligibility-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; }
@@ -91,9 +98,13 @@
         .card-eligibility-stat__icon { width: 32px; height: 32px; flex-basis: 32px; }
         .card-eligibility-stat strong { font-size: 1rem; }
         .card-eligibility-stat span { font-size: .62rem; }
-        .card-eligibility-toolbar { align-items: stretch; flex-direction: column; gap: .55rem; padding: .75rem; }
+        .card-eligibility-toolbar { gap: .65rem; padding: .75rem; }
+        .card-eligibility-toolbar__main { align-items: stretch; flex-direction: column; gap: .55rem; }
         .card-eligibility-search { width: 100%; }
-        .card-eligibility-count { text-align: right; }
+        .card-eligibility-count { text-align: left; }
+        .card-eligibility-bulk { align-items: stretch; flex-direction: column; gap: .55rem; }
+        .card-eligibility-bulk__actions { display: grid; grid-template-columns: 1fr; }
+        .card-eligibility-bulk__actions .btn { width: 100%; }
         .card-eligibility-panel { border-radius: 13px; }
     }
     @media (max-width: 430px) {
@@ -118,6 +129,15 @@
         </div>
     </header>
 
+    @foreach(['success' => 'success', 'warning' => 'warning', 'error' => 'danger'] as $messageKey => $alertType)
+        @if(session($messageKey))
+            <div class="alert alert-{{ $alertType }} alert-dismissible fade show" role="alert">
+                {{ session($messageKey) }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
+    @endforeach
+
     <section class="card-eligibility-stats" aria-label="Eligibility summary for this page">
         <div class="card-eligibility-stat">
             <span class="card-eligibility-stat__icon"><i class="fa-solid fa-id-card" aria-hidden="true"></i></span>
@@ -133,14 +153,41 @@
         </div>
     </section>
 
-    <section class="card-eligibility-toolbar" aria-label="Search unissued student cards">
-        <form class="card-eligibility-search" method="GET" action="{{ route('staff.accountant.student-cards.index') }}">
-            <label class="visually-hidden" for="cardStudentSearch">Search by name, registration number, or email</label>
-            <input id="cardStudentSearch" class="form-control" type="search" name="search"
-                   value="{{ request('search') }}" placeholder="Name, registration number, or email">
-            <button type="submit" class="btn"><i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>Search</button>
-        </form>
-        <span class="card-eligibility-count">Showing {{ $students->firstItem() ?? 0 }}–{{ $students->lastItem() ?? 0 }} of {{ number_format($students->total()) }}</span>
+    <section class="card-eligibility-toolbar" aria-label="Search and bulk actions for unissued student cards">
+        <div class="card-eligibility-toolbar__main">
+            <form class="card-eligibility-search" method="GET" action="{{ route('staff.accountant.student-cards.index') }}">
+                <label class="visually-hidden" for="cardStudentSearch">Search by name, registration number, or email</label>
+                <input id="cardStudentSearch" class="form-control" type="search" name="search"
+                       value="{{ request('search') }}" placeholder="Name, registration number, or email">
+                <button type="submit" class="btn"><i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>Search</button>
+            </form>
+            <span class="card-eligibility-count">Showing {{ $students->firstItem() ?? 0 }}–{{ $students->lastItem() ?? 0 }} of {{ number_format($students->total()) }}</span>
+        </div>
+        <div class="card-eligibility-bulk">
+            <span class="card-eligibility-bulk__note">Actions apply to all matching students across every page.</span>
+            <div class="card-eligibility-bulk__actions">
+                <form method="POST" action="{{ route('staff.accountant.student-cards.generate-eligible') }}"
+                      onsubmit="return confirm('Generate cards for all eligible students without a card across every page? Students with incomplete profiles or unpaid fees will be skipped.')">
+                    @csrf
+                    @if(request('search'))
+                        <input type="hidden" name="search" value="{{ request('search') }}">
+                    @endif
+                    <button type="submit" class="btn card-eligibility-bulk__generate">
+                        <i class="fa-solid fa-id-card me-1" aria-hidden="true"></i>Generate all eligible cards
+                    </button>
+                </form>
+                <form method="POST" action="{{ route('staff.accountant.student-cards.notify-pending') }}"
+                      onsubmit="return confirm('Send a dashboard reminder and email to every matching student who still has an incomplete profile or card-fee balance? This applies across every page.')">
+                    @csrf
+                    @if(request('search'))
+                        <input type="hidden" name="search" value="{{ request('search') }}">
+                    @endif
+                    <button type="submit" class="btn btn-outline-secondary card-eligibility-bulk__remind">
+                        <i class="fa-solid fa-paper-plane me-1" aria-hidden="true"></i>Remind all students with pending requirements
+                    </button>
+                </form>
+            </div>
+        </div>
     </section>
 
     <section class="card-eligibility-panel" aria-label="Students awaiting card issuance">

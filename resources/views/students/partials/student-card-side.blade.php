@@ -9,6 +9,7 @@
     $shiftLabel = $shift === 'morning' ? 'Day' : ($shift !== '' ? ucfirst($shift) : 'Not recorded');
     $issuedOn = $card->issued_at?->format('M d, Y') ?? 'Not recorded';
     $validUntil = $card->expires_at?->format('M d, Y') ?? 'Not recorded';
+    $schoolMotto = 'Come to learn, serve with confidence';
     $photoValue = $student?->passport_photo ?: ($card->passport_photo ?? null);
     $studentPhotoUrl = null;
     if ($photoValue) {
@@ -32,13 +33,14 @@
     <div class="front-header">
         <div>
             <div class="school-title">{{ $schoolName }}</div>
+            <div class="school-motto">{{ $schoolMotto }}</div>
             @if($schoolAddress)<div class="school-address">{{ $schoolAddress }}</div>@endif
         </div>
         <div class="logo-badge">
             @if($logoUrl)
-                <img src="{{ $logoUrl }}" alt="{{ $schoolName }} logo" loading="eager">
+                <img src="{{ $logoUrl }}" alt="{{ $schoolName }} logo" data-fallback-src="{{ $fallbackLogoUrl ?? '' }}" onerror="if (this.dataset.fallbackSrc) { this.onerror = null; this.src = this.dataset.fallbackSrc; }" loading="eager">
             @else
-                <span>{{ strtoupper(substr($schoolName, 0, 1)) }}</span>
+                <img src="{{ $fallbackLogoUrl ?? \App\Helpers\LogoHelper::getLogoUrl() }}" alt="{{ $schoolName }} logo" loading="eager">
             @endif
         </div>
     </div>
