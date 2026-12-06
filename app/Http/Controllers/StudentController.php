@@ -2714,15 +2714,16 @@ class StudentController extends Controller
                     : back()->with('error', $message);
             }
 
-            // Get academic year ID for checking one-time fees
-            $academicYearId = $student->academic_year_id;
+            // A one-time fee belongs to the academic year of the selected term.
+            $termId = $request->term_id;
+            $academicYearId = Term::findOrFail($termId)->academic_year_id;
 
             // ── CHECK FOR ONE-TIME FEE ALREADY PAID IN ACADEMIC YEAR ─────────────────
-            // Registration fee and student card fee should only be paid ONCE per academic year
-            // Check if already paid in ANY term of the same academic year
-            if (in_array($request->fee_type, ['registration_fee', 'student_card'])) {
+            // Student card fees cannot be paid twice in one academic year.
+            // Registration fees can be paid in installments up to the annual balance.
+            if ($request->fee_type === 'student_card') {
                 $alreadyPaidInAcademicYear = StudentTransaction::where('student_id', $student->id)
-                    ->where('type', $request->fee_type === 'registration_fee' ? 'registration' : 'student_card')
+                    ->where('type', 'student_card')
                     ->whereIn('status', ['successful', 'paid'])
                     ->whereHas('term', function ($query) use ($academicYearId) {
                         $query->where('academic_year_id', $academicYearId);
@@ -2730,10 +2731,9 @@ class StudentController extends Controller
                     ->exists();
 
                 if ($alreadyPaidInAcademicYear) {
-                    $feeTypeName = $request->fee_type === 'registration_fee' ? 'Registration Fee' : 'Student Card';
                     $academicYear = AcademicYear::find($academicYearId);
                     $yearLabel = $academicYear ? $academicYear->year : 'current academic';
-                    $message = "{$feeTypeName} has already been paid for the {$yearLabel} year. This is a one-time fee per academic year and cannot be paid again.";
+                    $message = "Student Card has already been paid for the {$yearLabel} year. This is a one-time fee per academic year and cannot be paid again.";
                     return $isAjax
                         ? response()->json(['success' => false, 'message' => $message, 'type' => 'one_time_fee'], 422)
                         : back()->with('error', $message);
@@ -2771,10 +2771,11 @@ class StudentController extends Controller
                 $queryBase->where('term_id', $termId);
             }
 
-            $paidRegistration = (clone $queryBase)
-                ->where('type', 'registration')
-                ->whereIn('status', ['successful', 'paid'])
-                ->sum('amount');
+            $paidRegistration = StudentPaymentTranscript::paidSumForTypeInAcademicYear(
+                $student->id,
+                'registration',
+                $academicYearId
+            );
 
             $paidSchoolFee = (clone $queryBase)
                 ->where('type', 'school_fee')
@@ -2803,7 +2804,7 @@ class StudentController extends Controller
             switch ($request->fee_type) {
                 case 'registration_fee':
                     $totalFeeAmount  = $registrationFee;
-                    $remainingAmount = $registrationFee - $paidRegistration;
+                    $remainingAmount = max(0, $registrationFee - $paidRegistration);
                     $feeTypeName     = 'Registration Fee';
                     break;
                 case 'school_fee':
@@ -5403,11 +5404,6 @@ class StudentController extends Controller
             $queryBase = StudentTransaction::where('student_id', $student->id)
                 ->where('term_id', $termId);
 
-            $paidRegistration = (clone $queryBase)
-                ->where('type', 'registration')
-                ->whereIn('status', ['successful', 'paid'])
-                ->sum('amount');
-
             $paidSchoolFee = (clone $queryBase)
                 ->where('type', 'school_fee')
                 ->whereIn('status', ['successful', 'paid'])
@@ -5437,15 +5433,13 @@ class StudentController extends Controller
             // Build fees array - show all fees with their payment status
             $fees = [];
 
-            // Check if registration fee has been paid in ANY term of the same academic year
+            // Registration is an annual fee and may be recorded under either legacy type.
             $academicYearId = $term->academic_year_id;
-            $registrationPaidInYear = StudentTransaction::where('student_id', $student->id)
-                ->where('type', 'registration')
-                ->whereIn('status', ['successful', 'paid'])
-                ->whereHas('term', function ($query) use ($academicYearId) {
-                    $query->where('academic_year_id', $academicYearId);
-                })
-                ->exists();
+            $paidRegistrationInYear = StudentPaymentTranscript::paidSumForTypeInAcademicYear(
+                $student->id,
+                'registration',
+                $academicYearId
+            );
 
             // Check if student card fee has been paid in ANY term of the same academic year
             $studentCardPaidInYear = StudentTransaction::where('student_id', $student->id)
@@ -5458,15 +5452,7 @@ class StudentController extends Controller
 
             if ($registrationFee > 0) {
                 // Calculate registration paid across entire academic year
-                $paidRegistrationInYear = StudentTransaction::where('student_id', $student->id)
-                    ->where('type', 'registration')
-                    ->whereIn('status', ['successful', 'paid'])
-                    ->whereHas('term', function ($query) use ($academicYearId) {
-                        $query->where('academic_year_id', $academicYearId);
-                    })
-                    ->sum('amount');
-
-                $remaining = $registrationFee - $paidRegistrationInYear;
+                $remaining = max(0, $registrationFee - $paidRegistrationInYear);
                 // Always show registration fee so users can see payment status
                 $fees[] = [
                     'type' => 'registration_fee',
@@ -5537,15 +5523,8 @@ class StudentController extends Controller
             // Calculate totals for the term
             $totalTermFees = $registrationFee + $schoolFee + $practicalFee + $tripFee + $studentCardFee;
 
-            // Calculate total paid - use academic year totals for registration and student card
-            $totalRegistrationPaid = $registrationPaidInYear ?
-                StudentTransaction::where('student_id', $student->id)
-                    ->where('type', 'registration')
-                    ->whereIn('status', ['successful', 'paid'])
-                    ->whereHas('term', function ($query) use ($academicYearId) {
-                        $query->where('academic_year_id', $academicYearId);
-                    })
-                    ->sum('amount') : 0;
+            // Registration and student card fees are annual; other fees are term-specific.
+            $totalRegistrationPaid = $paidRegistrationInYear;
 
             $totalStudentCardPaid = $studentCardPaidInYear ?
                 StudentTransaction::where('student_id', $student->id)
@@ -5557,7 +5536,7 @@ class StudentController extends Controller
                     ->sum('amount') : 0;
 
             $totalTermPaid = $totalRegistrationPaid + $paidSchoolFee + $paidPractical + $paidTrip + $totalStudentCardPaid;
-            $totalTermRemaining = $totalTermFees - $totalTermPaid;
+            $totalTermRemaining = max(0, $totalTermFees - $totalTermPaid);
 
             return response()->json([
                 'success' => true,

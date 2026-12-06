@@ -242,7 +242,7 @@ async function loadTermFees() {
             const unpaidFees = data.fees.filter(fee => fee.remaining > 0);
 
             if (unpaidFees.length === 0) {
-                feeSelect.innerHTML += '<option disabled>All fees have been paid for this term!</option>';
+                feeSelect.innerHTML += '<option disabled>No outstanding fees for this term or academic year!</option>';
                 document.getElementById('feeTypeContainer').classList.add('d-none');
             } else {
                 unpaidFees.forEach(fee => {

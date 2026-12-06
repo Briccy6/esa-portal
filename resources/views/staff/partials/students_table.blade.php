@@ -637,10 +637,12 @@
                                 const feeSelect = document.getElementById('feeTypeSelect' + studentId);
                                 feeSelect.innerHTML = '<option value="">-- Select a Fee --</option>';
                                 
-                                if (data.fees.length === 0) {
-                                    feeSelect.innerHTML += '<option disabled>All fees have been paid for this term!</option>';
+                                const unpaidFees = data.fees.filter(fee => Number(fee.remaining) > 0);
+
+                                if (unpaidFees.length === 0) {
+                                    feeSelect.innerHTML += '<option disabled>No outstanding fees for this term or academic year!</option>';
                                 } else {
-                                    data.fees.forEach(fee => {
+                                    unpaidFees.forEach(fee => {
                                         const option = document.createElement('option');
                                         option.value = fee.type;
                                         option.textContent = `${fee.name} — Remaining: ${new Intl.NumberFormat('en-US').format(Math.round(fee.remaining))} RWF`;

@@ -248,9 +248,24 @@ class StudentPaymentTranscript
             ->sum('amount');
     }
 
+    public static function paidSumForTypeInAcademicYear(
+        int $studentId,
+        string $type,
+        int $academicYearId
+    ): float {
+        return (float) StudentTransaction::query()
+            ->where('student_id', $studentId)
+            ->whereIn('type', self::transactionTypesForFeeType($type))
+            ->whereIn('status', ['successful', 'paid', 'completed'])
+            ->whereHas('term', function ($query) use ($academicYearId) {
+                $query->where('academic_year_id', $academicYearId);
+            })
+            ->sum('amount');
+    }
+
     private static function transactionTypesForFeeType(string $feeType): array
     {
-        if ($feeType === 'registration') {
+        if (in_array($feeType, ['registration', 'registration_fee'], true)) {
             return ['registration', 'registration_fee'];
         }
 
