@@ -85,6 +85,155 @@
         border-bottom: 1px solid #dcebed;
     }
 
+    .dos-mark-sessions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+        gap: 1rem;
+        padding: 1rem;
+    }
+
+    .dos-mark-session {
+        min-width: 0;
+        overflow: hidden;
+        border: 1px solid #e1e8ef;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 7px 22px rgba(20, 43, 69, .06);
+    }
+
+    .dos-mark-session__header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.1rem 1.15rem .95rem;
+        border-bottom: 1px solid #edf1f5;
+        background: linear-gradient(120deg, #fff, #f7fafc);
+    }
+
+    .dos-mark-session__copy { min-width: 0; }
+    .dos-mark-session__eyebrow {
+        margin: 0 0 .3rem;
+        color: #718198;
+        font-size: .67rem;
+        font-weight: 800;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+    }
+
+    .dos-mark-session__title {
+        margin: 0;
+        color: #172b4d;
+        font-size: 1.05rem;
+        font-weight: 800;
+        overflow-wrap: anywhere;
+    }
+
+    .dos-mark-session__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem .8rem;
+        margin-top: .55rem;
+        color: #5e6e82;
+        font-size: .73rem;
+    }
+
+    .dos-mark-session__meta span { display: inline-flex; align-items: center; gap: .35rem; }
+    .dos-mark-session__type {
+        flex: 0 0 auto;
+        padding: .38rem .6rem;
+        border-radius: 999px;
+        background: #eaf2ff;
+        color: #2456a6;
+        font-size: .68rem;
+        font-weight: 800;
+        text-transform: capitalize;
+    }
+
+    .dos-mark-session__summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        padding: .75rem 1.15rem;
+        background: #fbfcfd;
+    }
+
+    .dos-mark-session__summary span {
+        color: #718198;
+        font-size: .7rem;
+    }
+
+    .dos-mark-session__summary strong {
+        display: block;
+        color: #223b5c;
+        font-size: .9rem;
+    }
+
+    .dos-mark-session__records {
+        margin: 0 1.15rem .9rem;
+        border-top: 1px solid #edf1f5;
+    }
+
+    .dos-mark-session__records summary {
+        padding: .7rem 0;
+        color: #315b91;
+        cursor: pointer;
+        font-size: .76rem;
+        font-weight: 750;
+    }
+
+    .dos-mark-session__student {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        padding: .6rem .7rem;
+        border-top: 1px solid #f0f3f6;
+    }
+
+    .dos-mark-session__student-copy { min-width: 0; }
+    .dos-mark-session__student-name {
+        display: block;
+        color: #25364b;
+        font-size: .75rem;
+        font-weight: 750;
+        overflow-wrap: anywhere;
+    }
+
+    .dos-mark-session__student-id {
+        display: block;
+        margin-top: .1rem;
+        color: #8995a5;
+        font-size: .65rem;
+    }
+
+    .dos-mark-session__score {
+        flex: 0 0 auto;
+        color: #1d5e43;
+        font-size: .78rem;
+        font-weight: 850;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+
+    .dos-mark-session__score small {
+        display: block;
+        color: #8591a0;
+        font-size: .62rem;
+        font-weight: 650;
+    }
+
+    .dos-mark-session__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .55rem;
+        padding: .85rem 1.15rem 1rem;
+        border-top: 1px solid #edf1f5;
+    }
+
+    .dos-mark-session__actions .btn { min-height: 40px; }
+
     @media (max-width: 575.98px) {
         .dos-marks-page.container-fluid {
             padding-left: .5rem;
@@ -114,6 +263,15 @@
         .dos-marks-page .modal-footer {
             flex-wrap: wrap;
         }
+
+        .dos-mark-sessions { grid-template-columns: minmax(0, 1fr); padding: .7rem; }
+        .dos-mark-session__header { padding: .9rem; }
+        .dos-mark-session__summary { padding: .65rem .9rem; }
+        .dos-mark-session__records { margin-right: .9rem; margin-left: .9rem; }
+        .dos-mark-session__actions { flex-direction: column; padding: .75rem .9rem .9rem; }
+        .dos-mark-session__actions .btn,
+        .dos-mark-session__actions form,
+        .dos-mark-session__actions form .btn { width: 100%; }
     }
 </style>
 @endsection
@@ -264,6 +422,7 @@
                                     <option value="">All Types</option>
                                     <option value="exam" {{ request('assessment_type') == 'exam' ? 'selected' : '' }}>Exams</option>
                                     <option value="test" {{ request('assessment_type') == 'test' ? 'selected' : '' }}>Tests</option>
+                                    <option value="assignment" {{ request('assessment_type') == 'assignment' ? 'selected' : '' }}>Assignments</option>
                                 </select>
                             </div>
                             <div class="col-12 col-sm-6 col-xl-2">
@@ -322,195 +481,115 @@
                 </div>
             </div>
 
-            <!-- Main Table Card -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-gradient-primary text-white py-3">
-                    <h5 class="mb-0 fw-semibold">
-                        <i class="fas fa-table me-2"></i>
-                        Marks Records
-                    </h5>
-                </div>
-                <div class="card-body p-0">
-                    @if(count($groupedMarks) > 0 && count($students) > 0)
-                        @foreach($groupedMarks as $courseId => $courseData)
-                            <div class="p-3 border-bottom">
-                                <h5 class="mb-0">
-                                    <i class="fas fa-book me-2 text-primary"></i>
-                                    {{ $courseData['name'] }}
-                                </h5>
-                            </div>
+            <section class="card shadow-sm">
+                <header class="card-header bg-gradient-primary text-white py-3">
+                    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                        <div>
+                            <h5 class="mb-1 fw-semibold"><i class="fas fa-layer-group me-2"></i>Lesson mark sessions</h5>
+                            <small class="opacity-75">Each session is scoped to its course, branch, lesson, term and assessment date.</small>
+                        </div>
+                        <span class="badge bg-white text-primary">{{ $markSessions->count() }} sessions</span>
+                    </div>
+                </header>
 
-                            @foreach($courseData['terms'] as $termId => $termData)
-                                <div class="p-3 bg-light border-bottom">
-                                    <h6 class="mb-0">
-                                        <i class="fas fa-calendar-alt me-2"></i>
-                                        Term: {{ $termData['name'] }}
-                                    </h6>
-                                </div>
-
-                                <div class="table-responsive">
-                                    <p class="marks-scroll-note d-xxl-none">
-                                        <i class="fas fa-arrows-left-right me-1" aria-hidden="true"></i>
-                                        Swipe sideways to see every lesson and mark.
-                                    </p>
-                                    <div class="table-responsive marks-table-scroll" tabindex="0" role="region" aria-label="Marks table for {{ $termData['name'] }}">
-                                    <table class="table table-bordered table-hover marks-table">
-                                        <thead class="table-dark">
-                                            <tr>
-                                                <th rowspan="2" class="align-middle mark-student-col">Student Reg No</th>
-                                                <th rowspan="2" class="align-middle mark-branch-col">Branch</th>
-                                                @foreach($termData['lessons'] as $lessonId => $lessonData)
-                                                    <th colspan="{{ count($lessonData['dates']) }}" class="text-center">
-                                                        {{ $lessonData['title'] }}
-                                                    </th>
-                                                @endforeach
-                                            </tr>
-                                            <tr>
-                                                @foreach($termData['lessons'] as $lessonId => $lessonData)
-                                                    @foreach($lessonData['dates'] as $date => $dateMarks)
-                                                        <th class="text-center" style="min-width: 170px;">
-                                                            @if($date === 'no-date')
-                                                                <small>No Date</small>
-                                                            @else
-                                                                <small>{{ \Carbon\Carbon::parse($date)->format('M d, Y') }}</small>
-                                                            @endif
-                                                        </th>
-                                                    @endforeach
-                                                @endforeach
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach($students as $studentId => $studentInfo)
-                                                @if(($studentInfo['course'] ?? null) !== ($courseData['name'] ?? null))
-                                                    @continue
-                                                @endif
-                                                <tr>
-                                                    <td class="align-middle mark-student-col">
-                                                        <strong>{{ $studentInfo['reg_number'] ?? $studentId }}</strong>
-                                                    </td>
-                                                    <td class="align-middle mark-branch-col">{{ $studentInfo['branch'] }}</td>
-
-                                                    @foreach($termData['lessons'] as $lessonId => $lessonData)
-                                                        @foreach($lessonData['dates'] as $date => $dateMarks)
-                                                            <td class="text-center align-middle">
-                                                                @if(isset($lessonData['students'][$studentId][$date]))
-                                                                    @php
-                                                                        $mark = $lessonData['students'][$studentId][$date];
-                                                                        $outOf = $mark->assessment_type === 'test' ? ($mark->marks_out_of ?? 100) : 100;
-                                                                        $originalMark = $mark->value . '/' . $outOf;
-                                                                        $percentage = $mark->assessment_type === 'test'
-                                                                            ? round(($mark->value / $outOf) * 100, 1)
-                                                                            : $mark->value;
-                                                                    @endphp
-
-                                                                    <div class="fw-bold {{ $percentage >= 50 ? 'text-success' : 'text-danger' }}">
-                                                                        {{ $percentage }}%
-                                                                    </div>
-                                                                    <small class="text-muted d-block">{{ $originalMark }}</small>
-                                                                    <div class="mt-2 d-flex justify-content-center gap-1 flex-wrap">
-                                                                        <button type="button"
-                                                                                class="btn btn-sm btn-outline-primary"
-                                                                                onclick="window.location='{{ route('dos.marks.show', $mark->id) }}'">
-                                                                            Open
-                                                                        </button>
-                                                                        <form method="POST" action="{{ route('dos.marks.destroy', $mark->id) }}" onsubmit="return confirm('Delete this mark?')" style="display:inline;">
-                                                                            @csrf
-                                                                            @method('DELETE')
-                                                                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                                                                        </form>
-                                                                    </div>
-                                                                @else
-                                                                    <span class="text-muted">-</span>
-                                                                @endif
-                                                            </td>
-                                                        @endforeach
-                                                    @endforeach
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                    </div>
-                                </div>
-                            @endforeach
-                        @endforeach
-                        
-                        <!-- Summary Statistics -->
-                        <div class="row mt-4">
-                            <div class="col-md-12">
-                                <div class="card bg-light">
-                                    <div class="card-body">
-                                        <h6 class="card-title mb-3">Summary Statistics</h6>
-                                        <div class="row">
-                                            <div class="col-md-3">
-                                                <div class="text-center">
-                                                    <h5 class="text-primary">{{ count($students) }}</h5>
-                                                    <small class="text-muted">Total Students</small>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-3">
-                                                <div class="text-center">
-                                                    <h5 class="text-info">{{ count($groupedMarks) }}</h5>
-                                                    <small class="text-muted">Total Lessons</small>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-3">
-                                                <div class="text-center">
-                                                    <h5 class="text-success">
-                                                        @php
-                                                            $totalDates = 0;
-                                                            foreach($groupedMarks as $courseData) {
-                                                                foreach(($courseData['terms'] ?? []) as $termData) {
-                                                                    foreach(($termData['lessons'] ?? []) as $lessonData) {
-                                                                        $totalDates += count($lessonData['dates'] ?? []);
-                                                                    }
-                                                                }
-                                                            }
-                                                        @endphp
-                                                        {{ $totalDates }}
-                                                    </h5>
-                                                    <small class="text-muted">Total Test Dates</small>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-3">
-                                                <div class="text-center">
-                                                    <h5 class="text-warning">
-                                                        @php
-                                                            $totalMarks = 0;
-                                                            foreach($students as $studentId => $studentInfo) {
-                                                                foreach($groupedMarks as $courseData) {
-                                                                    foreach(($courseData['terms'] ?? []) as $termData) {
-                                                                        foreach(($termData['lessons'] ?? []) as $lessonData) {
-                                                                            foreach(($lessonData['dates'] ?? []) as $date => $dateMarks) {
-                                                                                if(isset($lessonData['students'][$studentId][$date])) {
-                                                                                    $totalMarks++;
-                                                                                }
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        @endphp
-                                                        {{ $totalMarks }}
-                                                    </h5>
-                                                    <small class="text-muted">Total Marks Recorded</small>
-                                                </div>
-                                            </div>
+                @if($markSessions->isNotEmpty())
+                    <div class="dos-mark-sessions">
+                        @foreach($markSessions as $session)
+                            @php
+                                $representative = $session['representative'];
+                                $recordCount = $session['marks']->count();
+                                $sessionType = $representative->assessment_type;
+                                $dateLabel = $session['date']
+                                    ? \Carbon\Carbon::parse($session['date'])->format('M d, Y')
+                                    : 'Date not recorded';
+                                $assessmentTitle = $sessionType === 'exam'
+                                    ? ($representative->exam?->title ?? 'Exam')
+                                    : ($sessionType === 'assignment'
+                                        ? ($representative->assignment?->title ?? 'Assignment')
+                                        : ucfirst($sessionType ?? 'Assessment'));
+                            @endphp
+                            <article class="dos-mark-session">
+                                <header class="dos-mark-session__header">
+                                    <div class="dos-mark-session__copy">
+                                        <p class="dos-mark-session__eyebrow">
+                                            {{ $representative->course?->course_name ?? 'Course not recorded' }}
+                                            · {{ $representative->branch?->name ?? 'Branch not recorded' }}
+                                        </p>
+                                        <h3 class="dos-mark-session__title">{{ $representative->lesson?->title ?? 'Lesson not linked' }}</h3>
+                                        <div class="dos-mark-session__meta">
+                                            <span><i class="fas fa-calendar-alt" aria-hidden="true"></i>{{ $representative->term?->name ?? 'Term not recorded' }}</span>
+                                            <span><i class="fas fa-clock" aria-hidden="true"></i>{{ $dateLabel }}</span>
+                                            <span><i class="fas fa-clipboard-check" aria-hidden="true"></i>{{ $assessmentTitle }}</span>
                                         </div>
                                     </div>
+                                    <span class="dos-mark-session__type">{{ $sessionType ?? 'Assessment' }}</span>
+                                </header>
+
+                                <div class="dos-mark-session__summary">
+                                    <span><strong>{{ $recordCount }}</strong> student {{ $recordCount === 1 ? 'mark' : 'marks' }}</span>
+                                    <span><strong>{{ number_format($session['average'], 1) }}%</strong> session average</span>
                                 </div>
-                            </div>
-                        </div>
-                    
-                    <!-- No Results Message -->
-                    @else
-                        <div class="text-center py-5">
-                            <i class="fas fa-search fs-1 text-muted mb-3"></i>
-                            <h5 class="text-muted">No marks found</h5>
-                            <p class="text-muted mb-0">Try adjusting your search terms or filters</p>
-                        </div>
-                    @endif
-                </div>
-            </div>
+
+                                <details class="dos-mark-session__records">
+                                    <summary>View recorded marks</summary>
+                                    @foreach($session['marks'] as $record)
+                                        @php
+                                            $outOf = $record->marks_out_of ?? 100;
+                                        @endphp
+                                        <div class="dos-mark-session__student">
+                                            <div class="dos-mark-session__student-copy">
+                                                <span class="dos-mark-session__student-name">{{ $record->student?->full_name ?? 'Unknown student' }}</span>
+                                                <span class="dos-mark-session__student-id">{{ $record->student?->reg_number ?? ('ID ' . $record->student_id) }}</span>
+                                            </div>
+                                            <span class="dos-mark-session__score">
+                                                {{ $record->value ?? '-' }}/{{ $outOf }}
+                                                <small>{{ number_format((float) $record->normalized_value, 1) }}%</small>
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </details>
+
+                                <div class="dos-mark-session__actions">
+                                    <a href="{{ route('dos.marks.show', $representative->id) }}" class="btn btn-primary">
+                                        <i class="fas fa-pen-to-square me-1" aria-hidden="true"></i>Edit session marks
+                                    </a>
+                                    @if($representative->lesson_id && in_array($sessionType, ['test', 'exam', 'assignment'], true))
+                                        <form method="POST" action="{{ route('dos.marks.bulk-delete') }}"
+                                              onsubmit="return confirm('Delete {{ $recordCount }} {{ $recordCount === 1 ? 'mark' : 'marks' }} in this lesson session? This cannot be undone.');">
+                                            @csrf
+                                            <input type="hidden" name="scope" value="lesson_date">
+                                            <input type="hidden" name="course_id" value="{{ $representative->course_id }}">
+                                            <input type="hidden" name="branch_id" value="{{ $representative->branch_id }}">
+                                            <input type="hidden" name="lesson_id" value="{{ $representative->lesson_id }}">
+                                            <input type="hidden" name="term_id" value="{{ $representative->term_id }}">
+                                            <input type="hidden" name="assessment_type" value="{{ $sessionType }}">
+                                            @if($sessionType === 'test')
+                                                <input type="hidden" name="test_date" value="{{ $representative->test_date }}">
+                                            @elseif($sessionType === 'exam')
+                                                <input type="hidden" name="exam_id" value="{{ $representative->exam_id }}">
+                                                <input type="hidden" name="exam_date" value="{{ $representative->exam_date }}">
+                                            @else
+                                                <input type="hidden" name="assignment_id" value="{{ $representative->assignment_id }}">
+                                                <input type="hidden" name="test_date" value="{{ $representative->test_date }}">
+                                                <input type="hidden" name="exam_date" value="{{ $representative->exam_date }}">
+                                            @endif
+                                            <button type="submit" class="btn btn-outline-danger">
+                                                <i class="fas fa-trash-alt me-1" aria-hidden="true"></i>Delete entire session
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </article>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="text-center py-5 px-3">
+                        <i class="fas fa-folder-open fs-1 text-muted mb-3" aria-hidden="true"></i>
+                        <h5 class="text-muted">No lesson marks found</h5>
+                        <p class="text-muted mb-0">Adjust the filters or clear them to see other sessions.</p>
+                    </div>
+                @endif
+            </section>
 
             <!-- Student Report Modal -->
             <div class="modal fade" id="studentReportModal" tabindex="-1" aria-labelledby="studentReportModalLabel" aria-hidden="true">

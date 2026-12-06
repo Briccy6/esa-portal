@@ -2365,6 +2365,13 @@
                         <span class="nav-text">Blog Management</span>
                     </a>
                 </div>
+
+                <div class="nav-item">
+                    <a href="{{ route('admin.whatsapp.index') }}" class="nav-link {{ request()->routeIs('admin.whatsapp.*') ? 'active' : '' }}">
+                        <i class="fab fa-whatsapp"></i>
+                        <span class="nav-text">WhatsApp</span>
+                    </a>
+                </div>
             </div>
 
             <!-- Academic Management -->

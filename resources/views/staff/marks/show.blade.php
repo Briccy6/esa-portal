@@ -1,6 +1,26 @@
 @extends('dos.layout')
 
 @section('content')
+@php
+    $sessionDeletePayload = [
+        'scope' => 'lesson_date',
+        'course_id' => $mark->course_id,
+        'branch_id' => $mark->branch_id,
+        'lesson_id' => $mark->lesson_id,
+        'term_id' => $mark->term_id,
+        'assessment_type' => $mark->assessment_type,
+        'test_date' => $mark->test_date,
+        'exam_date' => $mark->exam_date,
+        'exam_id' => $mark->exam_id,
+        'assignment_id' => $mark->assignment_id,
+    ];
+    $sessionDate = match ($mark->assessment_type) {
+        'test' => $mark->test_date,
+        'exam' => $mark->exam_date,
+        'assignment' => $mark->assignment?->due_at?->toDateString() ?? $mark->test_date ?? $mark->exam_date,
+        default => $mark->test_date ?? $mark->exam_date,
+    };
+@endphp
 <div class="container-fluid mt-4">
     <div class="row">
         <div class="col-12">
@@ -37,7 +57,7 @@
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-dark text-white">
                     <h5 class="mb-0">
-                        <i class="fas fa-edit me-2"></i>Manage Recorded Marks (Same Lesson Session)
+                    <i class="fas fa-edit me-2"></i>Edit marks for this lesson session
                     </h5>
                 </div>
                 <div class="card-body">
@@ -52,20 +72,22 @@
                         <div class="col-md-3"><strong>Term:</strong> {{ $mark->term->name ?? 'N/A' }}</div>
                         <div class="col-md-3">
                             <strong>Date:</strong>
-                            {{ $mark->assessment_type === 'test' ? ($mark->test_date ? \Carbon\Carbon::parse($mark->test_date)->format('M d, Y') : 'N/A') : ($mark->exam_date ? \Carbon\Carbon::parse($mark->exam_date)->format('M d, Y') : 'N/A') }}
+                            {{ $sessionDate ? \Carbon\Carbon::parse($sessionDate)->format('M d, Y') : 'Not recorded' }}
                         </div>
                         <div class="col-md-3"><strong>Total records:</strong> {{ $sessionMarks->count() }}</div>
                     </div>
+                    @if($mark->lesson_id && in_array($mark->assessment_type, ['test', 'exam', 'assignment'], true))
                     <div class="mb-3">
                         <button type="button"
                                 class="btn btn-sm btn-outline-danger"
-                                onclick="dosBulkDelete({ scope: 'lesson_date', lesson_id: {{ $mark->lesson_id }}, term_id: {{ $mark->term_id ?? 'null' }}, assessment_type: '{{ $mark->assessment_type }}', test_date: '{{ $mark->test_date }}' }, 'Delete ALL marks for this lesson/date session?')">
-                            Delete All In This Lesson/Date
+                                onclick="dosBulkDelete(@js($sessionDeletePayload), 'Delete this entire lesson session? This cannot be undone.')">
+                            <i class="fas fa-trash-alt me-1" aria-hidden="true"></i>Delete all {{ $sessionMarks->count() }} session {{ $sessionMarks->count() === 1 ? 'mark' : 'marks' }}
                         </button>
                     </div>
+                    @endif
 
                     <div class="table-responsive">
-                        <table class="table table-sm table-bordered align-middle">
+                        <table class="table table-sm table-bordered align-middle dos-session-mark-table">
                             <thead class="table-light">
                                 <tr>
                                     <th>Student</th>
@@ -78,18 +100,28 @@
                             </thead>
                             <tbody>
                                 @foreach($sessionMarks as $sessionMark)
+                                    @php
+                                        $sessionMarkDate = match ($sessionMark->assessment_type) {
+                                            'test' => $sessionMark->test_date,
+                                            'exam' => $sessionMark->exam_date,
+                                            'assignment' => $sessionMark->assignment?->due_at?->toDateString()
+                                                ?? $sessionMark->test_date
+                                                ?? $sessionMark->exam_date,
+                                            default => $sessionMark->test_date ?? $sessionMark->exam_date,
+                                        };
+                                    @endphp
                                     <tr>
-                                        <td>
+                                        <td data-label="Student">
                                             <div class="fw-semibold">{{ $sessionMark->student->full_name ?? 'Unknown' }}</div>
                                             <small class="text-muted">ID: {{ $sessionMark->student_id }}</small>
                                         </td>
-                                        <td>
+                                        <td data-label="Recorded mark">
                                             <div class="d-flex gap-2 align-items-center">
-                                                <input type="number" id="value-{{ $sessionMark->id }}" class="form-control form-control-sm" min="0" value="{{ $sessionMark->value }}" required>
-                                                <span class="small text-muted">/ {{ $sessionMark->assessment_type === 'test' ? ($sessionMark->marks_out_of ?? 100) : 100 }}</span>
+                                                <input type="number" id="value-{{ $sessionMark->id }}" class="form-control form-control-sm" min="0" max="{{ $sessionMark->marks_out_of ?? 100 }}" step="1" value="{{ $sessionMark->value }}" required>
+                                                <span class="small text-muted">/ {{ in_array($sessionMark->assessment_type, ['test', 'assignment'], true) ? ($sessionMark->marks_out_of ?? 100) : 100 }}</span>
                                             </div>
                                         </td>
-                                        <td>
+                                        <td data-label="Lesson">
                                             <select id="lesson-{{ $sessionMark->id }}" class="form-select form-select-sm">
                                                 @foreach($availableLessons as $lbc)
                                                     <option value="{{ $lbc->lesson_id }}" {{ (int)$sessionMark->lesson_id === (int)$lbc->lesson_id ? 'selected' : '' }}>
@@ -101,7 +133,7 @@
                                                 @endforeach
                                             </select>
                                         </td>
-                                        <td>
+                                        <td data-label="Term">
                                             <select id="term-{{ $sessionMark->id }}" class="form-select form-select-sm">
                                                 @foreach($terms as $term)
                                                     <option value="{{ $term->id }}" {{ (int)$sessionMark->term_id === (int)$term->id ? 'selected' : '' }}>
@@ -110,14 +142,14 @@
                                                 @endforeach
                                             </select>
                                         </td>
-                                        <td>
+                                        <td data-label="Date">
                                             @if($sessionMark->assessment_type === 'test')
                                                 <input type="date" id="date-{{ $sessionMark->id }}" class="form-control form-control-sm" value="{{ $sessionMark->test_date }}">
                                             @else
-                                                <small class="text-muted">{{ $sessionMark->exam_date ? \Carbon\Carbon::parse($sessionMark->exam_date)->format('Y-m-d') : 'Exam date' }}</small>
+                                                <small class="text-muted">{{ $sessionMarkDate ? \Carbon\Carbon::parse($sessionMarkDate)->format('Y-m-d') : 'Not recorded' }}</small>
                                             @endif
                                         </td>
-                                        <td>
+                                        <td data-label="Actions">
                                             <button type="button"
                                                     class="btn btn-sm btn-primary"
                                                     onclick="dosUpdateMark({{ $sessionMark->id }}, '{{ $sessionMark->assessment_type }}')">
@@ -128,11 +160,13 @@
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                                             </form>
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-danger"
-                                                    onclick="dosBulkDelete({ scope: 'student_lesson_date', student_id: {{ $sessionMark->student_id }}, lesson_id: {{ $sessionMark->lesson_id }}, term_id: {{ $sessionMark->term_id ?? 'null' }}, assessment_type: '{{ $sessionMark->assessment_type }}', test_date: '{{ $sessionMark->test_date }}' }, 'Delete this student mark for this lesson/date?')">
-                                                Del Student Session
-                                            </button>
+                                            @if($sessionMark->lesson_id && in_array($sessionMark->assessment_type, ['test', 'exam', 'assignment'], true))
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-danger"
+                                                        onclick="dosBulkDelete(@js(array_merge($sessionDeletePayload, ['scope' => 'student_lesson_date', 'student_id' => $sessionMark->student_id])), 'Delete this student mark for this lesson session?')">
+                                                    Delete student session mark
+                                                </button>
+                                            @endif
                                             <button type="button"
                                                     class="btn btn-sm btn-danger"
                                                     onclick="dosBulkDelete({ scope: 'student', student_id: {{ $sessionMark->student_id }} }, 'Delete ALL marks for this student across lessons?')">
@@ -398,6 +432,54 @@
     
     .bg-gradient-secondary {
         background: linear-gradient(135deg, #6c757d, #545b62);
+    }
+
+    @media (max-width: 767.98px) {
+        .dos-session-mark-table,
+        .dos-session-mark-table tbody,
+        .dos-session-mark-table tr,
+        .dos-session-mark-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .dos-session-mark-table thead { display: none; }
+        .dos-session-mark-table tr {
+            margin-bottom: .85rem;
+            overflow: hidden;
+            border: 1px solid #dfe5ec;
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        .dos-session-mark-table td {
+            display: grid;
+            grid-template-columns: minmax(82px, .7fr) minmax(0, 1.3fr);
+            align-items: center;
+            gap: .55rem;
+            padding: .65rem .75rem;
+            border: 0;
+            border-bottom: 1px solid #edf1f5;
+        }
+
+        .dos-session-mark-table td::before {
+            content: attr(data-label);
+            color: #64748b;
+            font-size: .68rem;
+            font-weight: 800;
+        }
+
+        .dos-session-mark-table td:last-child {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .45rem;
+            border-bottom: 0;
+        }
+
+        .dos-session-mark-table td:last-child::before { flex: 0 0 100%; }
+        .dos-session-mark-table td:last-child .btn { flex: 1 1 auto; }
+        .dos-session-mark-table .form-control,
+        .dos-session-mark-table .form-select { min-width: 0; }
     }
     
     @media print {

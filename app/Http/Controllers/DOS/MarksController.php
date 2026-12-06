@@ -36,9 +36,11 @@ class MarksController extends Controller
                 'branch_id',
                 'exam_id',
                 'lesson_id',
+                'assignment_id',
                 'term_id',
                 'assessment_type',
                 'test_date',
+                'exam_date',
                 'value',
                 'marks_out_of',
             ])
@@ -48,6 +50,8 @@ class MarksController extends Controller
                 'branch:id,name',
                 'lesson:id,title',
                 'term:id,name',
+                'exam:id,title',
+                'assignment:id,title,due_at',
             ])
             ->when($request->course_id, fn($q) => $q->where('course_id', $request->course_id))
             ->when($request->branch_id, fn($q) => $q->where('branch_id', $request->branch_id))
@@ -68,93 +72,74 @@ class MarksController extends Controller
             ->orderBy('student_id');
 
         $allMarks = $query->get();
-        
-        // Group marks by course -> term -> lesson -> date (DOS requested)
-        $groupedMarks = [];
-        $students = [];
-        
-        foreach ($allMarks as $mark) {
-            $courseId = $mark->course_id ?: 'no-course';
-            $courseName = $mark->course?->course_name ?? 'Unknown Course';
-            $termId = $mark->term_id ?: 'no-term';
-            $termName = $mark->term?->name ?? 'Unknown Term';
-            $lessonId = $mark->lesson_id;
-            $lessonTitle = $mark->lesson?->title ?? 'Lesson ' . $lessonId;
-            $testDate = $mark->test_date ?: 'no-date'; // Handle empty dates
-            $studentId = $mark->student_id;
-            
-            // Collect unique students
-            if (!isset($students[$studentId])) {
-                $students[$studentId] = [
-                    'name' => $mark->student->full_name ?? 'Unknown',
-                    'course' => $mark->course->course_name ?? 'Unknown',
-                    'branch' => $mark->branch->name ?? 'Unknown',
-                    'reg_number' => $mark->student->reg_number ?? 'Unknown'
-                ];
-            }
-            
-            if (!isset($groupedMarks[$courseId])) {
-                $groupedMarks[$courseId] = [
-                    'name' => $courseName,
-                    'terms' => []
-                ];
-            }
-            if (!isset($groupedMarks[$courseId]['terms'][$termId])) {
-                $groupedMarks[$courseId]['terms'][$termId] = [
-                    'name' => $termName,
-                    'lessons' => []
-                ];
-            }
-            if (!isset($groupedMarks[$courseId]['terms'][$termId]['lessons'][$lessonId])) {
-                $groupedMarks[$courseId]['terms'][$termId]['lessons'][$lessonId] = [
-                    'title' => $lessonTitle,
-                    'dates' => [],
-                    'students' => []
-                ];
-            }
-            if (!isset($groupedMarks[$courseId]['terms'][$termId]['lessons'][$lessonId]['dates'][$testDate])) {
-                $groupedMarks[$courseId]['terms'][$termId]['lessons'][$lessonId]['dates'][$testDate] = [];
-            }
-            if (!isset($groupedMarks[$courseId]['terms'][$termId]['lessons'][$lessonId]['students'][$studentId])) {
-                $groupedMarks[$courseId]['terms'][$termId]['lessons'][$lessonId]['students'][$studentId] = [];
-            }
-            $groupedMarks[$courseId]['terms'][$termId]['lessons'][$lessonId]['students'][$studentId][$testDate] = $mark;
-        }
+        $markSessions = $allMarks
+            ->groupBy(function (Mark $mark) {
+                $assessmentSession = match ($mark->assessment_type) {
+                    'test' => ['test_date' => $mark->test_date],
+                    'exam' => $mark->exam_id
+                        ? ['exam_id' => $mark->exam_id]
+                        : ['exam_date' => $mark->exam_date],
+                    'assignment' => $mark->assignment_id
+                        ? ['assignment_id' => $mark->assignment_id]
+                        : ['test_date' => $mark->test_date, 'exam_date' => $mark->exam_date],
+                    default => [
+                        'test_date' => $mark->test_date,
+                        'exam_date' => $mark->exam_date,
+                        'exam_id' => $mark->exam_id,
+                        'assignment_id' => $mark->assignment_id,
+                    ],
+                };
 
-        // Sort dates within each lesson (put no-date at the end)
-        foreach ($groupedMarks as $courseId => &$courseData) {
-            foreach ($courseData['terms'] as $termId => &$termData) {
-                foreach ($termData['lessons'] as $lessonId => &$lessonData) {
-                    $noDate = [];
-                    $actualDates = [];
-                    foreach ($lessonData['dates'] as $date => $dateMarks) {
-                        if ($date === 'no-date') $noDate[$date] = $dateMarks;
-                        else $actualDates[$date] = $dateMarks;
-                    }
-                    ksort($actualDates);
-                    $lessonData['dates'] = $actualDates + $noDate;
-                }
-            }
-        }
-        
-        // Sort students by name
-        uasort($students, function($a, $b) {
-            return strcasecmp($a['name'], $b['name']);
-        });
+                return serialize([
+                    $mark->course_id,
+                    $mark->branch_id,
+                    $mark->term_id,
+                    $mark->lesson_id,
+                    $mark->assessment_type,
+                    $assessmentSession,
+                ]);
+            })
+            ->map(function ($marks) {
+                $representative = $marks->first();
+                $date = match ($representative->assessment_type) {
+                    'test' => $representative->test_date,
+                    'exam' => $representative->exam_date,
+                    'assignment' => $representative->assignment?->due_at?->toDateString()
+                        ?? $representative->test_date
+                        ?? $representative->exam_date,
+                    default => $representative->test_date ?? $representative->exam_date,
+                };
 
-        // Statistics
-        $stats = (array) Mark::query()
-            ->selectRaw(
-                'COUNT(*) as total_marks, ' .
-                'COALESCE(SUM(CASE WHEN assessment_type = ? THEN 1 ELSE 0 END), 0) as exam_marks, ' .
-                'COALESCE(SUM(CASE WHEN assessment_type IN (?, ?) THEN 1 ELSE 0 END), 0) as test_marks, ' .
-                'AVG(value) as average_score, MAX(value) as highest_score, MIN(value) as lowest_score',
-                ['exam', 'test', 'assignment']
-            )
-            ->first()
-            ->getAttributes();
+                return [
+                    'representative' => $representative,
+                    'marks' => $marks->values(),
+                    'date' => $date,
+                    'average' => round((float) $marks->avg(
+                        fn (Mark $mark) => $mark->normalized_value
+                    ), 1),
+                ];
+            })
+            ->values();
 
-        return view('staff.marks.index', compact('groupedMarks', 'students', 'courses', 'branches', 'exams', 'lessons', 'terms', 'stats'));
+        $stats = [
+            'total_marks' => $allMarks->count(),
+            'exam_marks' => $allMarks->where('assessment_type', 'exam')->count(),
+            'test_marks' => $allMarks->whereIn('assessment_type', ['test', 'assignment'])->count(),
+            'average_score' => $allMarks->avg('value'),
+            'highest_score' => $allMarks->max('value'),
+            'lowest_score' => $allMarks->min('value'),
+            'assignment_marks' => $allMarks->where('assessment_type', 'assignment')->count(),
+        ];
+
+        return view('staff.marks.index', compact(
+            'markSessions',
+            'courses',
+            'branches',
+            'exams',
+            'lessons',
+            'terms',
+            'stats'
+        ));
     }
 
     public function show($id)
@@ -169,19 +154,38 @@ class MarksController extends Controller
 
         $teacherName = $teacherAssignment?->teacher?->name ?? 'Unassigned';
 
-        $sessionMarksQuery = Mark::with(['student', 'lesson', 'term'])
+        $sessionMarksQuery = Mark::with(['student', 'lesson', 'term', 'assignment'])
             ->where('course_id', $mark->course_id)
             ->where('branch_id', $mark->branch_id)
-            ->where('lesson_id', $mark->lesson_id)
-            ->where('term_id', $mark->term_id)
             ->where('assessment_type', $mark->assessment_type);
 
-        if ($mark->assessment_type === 'test') {
-            $sessionMarksQuery->whereDate('test_date', $mark->test_date);
-        } elseif ($mark->assessment_type === 'assignment') {
-            $sessionMarksQuery->where('assignment_id', $mark->assignment_id);
+        if ($mark->lesson_id) {
+            $sessionMarksQuery->where('lesson_id', $mark->lesson_id);
         } else {
+            $sessionMarksQuery->whereNull('lesson_id');
+        }
+
+        if ($mark->term_id) {
+            $sessionMarksQuery->where('term_id', $mark->term_id);
+        } else {
+            $sessionMarksQuery->whereNull('term_id');
+        }
+
+        if ($mark->assessment_type === 'test') {
+            $this->whereNullableDate($sessionMarksQuery, 'test_date', $mark->test_date);
+        } elseif ($mark->assessment_type === 'assignment') {
+            if ($mark->assignment_id) {
+                $sessionMarksQuery->where('assignment_id', $mark->assignment_id);
+            } else {
+                $sessionMarksQuery->whereNull('assignment_id');
+                $this->whereNullableDate($sessionMarksQuery, 'test_date', $mark->test_date);
+                $this->whereNullableDate($sessionMarksQuery, 'exam_date', $mark->exam_date);
+            }
+        } elseif ($mark->exam_id) {
             $sessionMarksQuery->where('exam_id', $mark->exam_id);
+        } else {
+            $sessionMarksQuery->whereNull('exam_id');
+            $this->whereNullableDate($sessionMarksQuery, 'exam_date', $mark->exam_date);
         }
 
         $sessionMarks = $sessionMarksQuery->orderBy('student_id')->get();
@@ -239,8 +243,9 @@ class MarksController extends Controller
 
     public function update(Request $request, Mark $mark)
     {
+        $maximumValue = (int) ($mark->marks_out_of ?? 100);
         $data = $request->validate([
-            'value' => 'required|numeric|min:0',
+            'value' => ['required', 'integer', 'min:0', 'max:' . $maximumValue],
             'lesson_id' => 'nullable|exists:lessons,id',
             'term_id' => 'nullable|exists:terms,id',
             'test_date' => 'nullable|date',
@@ -279,11 +284,16 @@ class MarksController extends Controller
     {
         $data = $request->validate([
             'scope' => 'required|in:student,lesson_date,student_lesson_date',
-            'student_id' => 'required_if:scope,student|integer',
-            'lesson_id' => 'required_if:scope,lesson_date,student_lesson_date|integer',
-            'term_id' => 'required_if:scope,lesson_date,student_lesson_date|integer',
-            'assessment_type' => 'required_if:scope,lesson_date,student_lesson_date|in:test,exam',
-            'test_date' => 'required_if:assessment_type,test|nullable|date',
+            'student_id' => 'required_if:scope,student,student_lesson_date|integer|exists:students,id',
+            'course_id' => 'required_if:scope,lesson_date,student_lesson_date|integer|exists:courses,id',
+            'branch_id' => 'required_if:scope,lesson_date,student_lesson_date|integer|exists:branches,id',
+            'lesson_id' => 'required_if:scope,lesson_date,student_lesson_date|integer|exists:lessons,id',
+            'term_id' => 'nullable|integer',
+            'assessment_type' => 'required_if:scope,lesson_date,student_lesson_date|in:test,exam,assignment',
+            'test_date' => 'nullable|date',
+            'exam_date' => 'nullable|date',
+            'exam_id' => 'nullable|integer',
+            'assignment_id' => 'nullable|integer',
         ]);
 
         $q = Mark::query();
@@ -291,12 +301,32 @@ class MarksController extends Controller
         if ($data['scope'] === 'student') {
             $q->where('student_id', $data['student_id']);
         } else {
-            $q->where('lesson_id', $data['lesson_id'])
-              ->where('term_id', $data['term_id'])
-              ->where('assessment_type', $data['assessment_type']);
+            $q->where('course_id', $data['course_id'])
+                ->where('branch_id', $data['branch_id'])
+                ->where('lesson_id', $data['lesson_id'])
+                ->where('assessment_type', $data['assessment_type']);
+
+            if (! empty($data['term_id'])) {
+                $q->where('term_id', $data['term_id']);
+            } else {
+                $q->whereNull('term_id');
+            }
 
             if ($data['assessment_type'] === 'test') {
-                $q->whereDate('test_date', $data['test_date']);
+                $this->whereNullableDate($q, 'test_date', $data['test_date'] ?? null);
+            } elseif ($data['assessment_type'] === 'exam') {
+                if (! empty($data['exam_id'])) {
+                    $q->where('exam_id', $data['exam_id']);
+                } else {
+                    $q->whereNull('exam_id');
+                    $this->whereNullableDate($q, 'exam_date', $data['exam_date'] ?? null);
+                }
+            } elseif (! empty($data['assignment_id'])) {
+                $q->where('assignment_id', $data['assignment_id']);
+            } else {
+                $q->whereNull('assignment_id');
+                $this->whereNullableDate($q, 'test_date', $data['test_date'] ?? null);
+                $this->whereNullableDate($q, 'exam_date', $data['exam_date'] ?? null);
             }
 
             if ($data['scope'] === 'student_lesson_date') {
@@ -305,12 +335,35 @@ class MarksController extends Controller
         }
 
         $deleted = $q->delete();
+        \Log::info('DOS deleted marks', [
+            'scope' => $data['scope'],
+            'deleted_count' => $deleted,
+            'course_id' => $data['course_id'] ?? null,
+            'branch_id' => $data['branch_id'] ?? null,
+            'lesson_id' => $data['lesson_id'] ?? null,
+            'term_id' => $data['term_id'] ?? null,
+            'assessment_type' => $data['assessment_type'] ?? null,
+            'test_date' => $data['test_date'] ?? null,
+            'exam_date' => $data['exam_date'] ?? null,
+            'exam_id' => $data['exam_id'] ?? null,
+            'assignment_id' => $data['assignment_id'] ?? null,
+            'deleted_by' => Auth::guard('staff')->id(),
+        ]);
 
         if ($request->expectsJson()) {
             return response()->json(['success' => true, 'deleted' => $deleted]);
         }
 
         return back()->with('success', "Deleted {$deleted} mark record(s).");
+    }
+
+    private function whereNullableDate($query, string $column, ?string $date): void
+    {
+        if ($date) {
+            $query->whereDate($column, $date);
+        } else {
+            $query->whereNull($column);
+        }
     }
 
     public function studentReport(Request $request)

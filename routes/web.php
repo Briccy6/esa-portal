@@ -363,6 +363,9 @@ Route::middleware('auth:teacher')->prefix('teacher/assignments')->name('teacher.
 Route::middleware(['auth:admin', 'admin.academic_year'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\AdminAuthController::class, 'dashboard'])->name('dashboard');
     Route::post('/dashboard/filter-payment-percentage', [\App\Http\Controllers\AdminAuthController::class, 'filterByPaymentPercentage'])->name('dashboard.filter-payment-percentage');
+    Route::get('/whatsapp', [\App\Http\Controllers\WhatsAppController::class, 'showSendForm'])->name('whatsapp.index');
+    Route::post('/whatsapp/send', [\App\Http\Controllers\WhatsAppController::class, 'sendMessage'])->name('whatsapp.send');
+    Route::post('/whatsapp/test', [\App\Http\Controllers\WhatsAppController::class, 'testConnection'])->name('whatsapp.test');
     Route::get('/optional-fees/responses', [\App\Http\Controllers\OptionalFeeController::class, 'adminResponseReview'])->name('optional-fees.responses');
     Route::patch('/optional-fees/responses/{id}', [\App\Http\Controllers\OptionalFeeController::class, 'updateAdminResponse'])->name('optional-fees.responses.update');
 
