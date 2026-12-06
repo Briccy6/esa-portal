@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\SchoolImageService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class SchoolInformation extends Model
 {
@@ -54,6 +55,10 @@ class SchoolInformation extends Model
             return null;
         }
 
+        if (str_starts_with($binary, 'data:image/')) {
+            return $binary;
+        }
+
         $mime = $fallbackMime;
         if (function_exists('finfo_open')) {
             $finfo = finfo_open(FILEINFO_MIME_TYPE);
@@ -61,9 +66,10 @@ class SchoolInformation extends Model
             if ($finfo) {
                 finfo_close($finfo);
             }
-            if (is_string($detected) && str_starts_with($detected, 'image/')) {
-                $mime = $detected;
+            if (!is_string($detected) || !str_starts_with($detected, 'image/')) {
+                return null;
             }
+            $mime = $detected;
         }
 
         return 'data:'.$mime.';base64,'.base64_encode($binary);
@@ -75,29 +81,21 @@ class SchoolInformation extends Model
      */
     public function getLogoUrlAttribute(): ?string
     {
-        // Prioritize BLOB data stored directly in database
         $logo = $this->attributes['logo'] ?? null;
         if ($logo) {
-            return $this->toImageDataUrl($logo);
-        }
-
-        // Fallback to stored file path (legacy)
-        if (!empty($this->attributes['logo_file_path'] ?? null)) {
-            $service = app(SchoolImageService::class);
-            return $service->getImageUrl($this->attributes['logo_file_path']);
-        }
-
-        // Legacy string path (older schema)
-        if (!empty($this->attributes['logo_path'] ?? null)) {
-            $path = (string) $this->attributes['logo_path'];
-            if (filter_var($path, FILTER_VALIDATE_URL)) {
-                return $path;
+            $dataUrl = $this->toImageDataUrl($logo);
+            if ($dataUrl) {
+                return $dataUrl;
             }
-            $service = app(SchoolImageService::class);
-            return $service->getImageUrl($path);
+
+            $legacyUrl = $this->resolveLegacyImageUrl($logo);
+            if ($legacyUrl) {
+                return $legacyUrl;
+            }
         }
 
-        return null;
+        return $this->resolveLegacyImageUrl($this->attributes['logo_file_path'] ?? null)
+            ?? $this->resolveLegacyImageUrl($this->attributes['logo_path'] ?? null);
     }
 
     /**
@@ -109,26 +107,19 @@ class SchoolInformation extends Model
         // Prioritize BLOB data stored directly in database
         $signature = $this->attributes['principal_signature_data'] ?? null;
         if ($signature) {
-            return $this->toImageDataUrl($signature);
-        }
-
-        // Fallback to stored file path (legacy)
-        if (!empty($this->attributes['principal_signature_file_path'] ?? null)) {
-            $service = app(SchoolImageService::class);
-            return $service->getImageUrl($this->attributes['principal_signature_file_path']);
-        }
-
-        // Legacy string path (older schema)
-        if (!empty($this->attributes['principal_signature'] ?? null)) {
-            $path = (string) $this->attributes['principal_signature'];
-            if (filter_var($path, FILTER_VALIDATE_URL)) {
-                return $path;
+            $dataUrl = $this->toImageDataUrl($signature);
+            if ($dataUrl) {
+                return $dataUrl;
             }
-            $service = app(SchoolImageService::class);
-            return $service->getImageUrl($path);
+
+            $legacyUrl = $this->resolveLegacyImageUrl($signature);
+            if ($legacyUrl) {
+                return $legacyUrl;
+            }
         }
 
-        return null;
+        return $this->resolveLegacyImageUrl($this->attributes['principal_signature_file_path'] ?? null)
+            ?? $this->resolveLegacyImageUrl($this->attributes['principal_signature'] ?? null);
     }
 
     /**
@@ -140,25 +131,44 @@ class SchoolInformation extends Model
         // Prioritize BLOB data stored directly in database
         $signature = $this->attributes['stamp_signature_data'] ?? null;
         if ($signature) {
-            return $this->toImageDataUrl($signature);
-        }
-
-        // Fallback to stored file path (legacy)
-        if (!empty($this->attributes['stamp_signature_file_path'] ?? null)) {
-            $service = app(SchoolImageService::class);
-            return $service->getImageUrl($this->attributes['stamp_signature_file_path']);
-        }
-
-        // Legacy string path (older schema)
-        if (!empty($this->attributes['stamp_signature'] ?? null)) {
-            $path = (string) $this->attributes['stamp_signature'];
-            if (filter_var($path, FILTER_VALIDATE_URL)) {
-                return $path;
+            $dataUrl = $this->toImageDataUrl($signature);
+            if ($dataUrl) {
+                return $dataUrl;
             }
-            $service = app(SchoolImageService::class);
-            return $service->getImageUrl($path);
+
+            $legacyUrl = $this->resolveLegacyImageUrl($signature);
+            if ($legacyUrl) {
+                return $legacyUrl;
+            }
         }
 
-        return null;
+        return $this->resolveLegacyImageUrl($this->attributes['stamp_signature_file_path'] ?? null)
+            ?? $this->resolveLegacyImageUrl($this->attributes['stamp_signature'] ?? null);
+    }
+
+    private function resolveLegacyImageUrl(?string $value): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        if (filter_var($value, FILTER_VALIDATE_URL)) {
+            return $value;
+        }
+
+        if (strlen($value) > 512 || str_contains($value, "\0")) {
+            return null;
+        }
+
+        $path = ltrim($value, '/');
+        if (str_starts_with($path, 'storage/')) {
+            $path = substr($path, strlen('storage/'));
+        }
+
+        if (Storage::disk('public')->exists($path)) {
+            return app(SchoolImageService::class)->getImageUrl($path);
+        }
+
+        return is_file(public_path($path)) ? asset($path) : null;
     }
 }

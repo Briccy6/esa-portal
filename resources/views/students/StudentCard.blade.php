@@ -9,7 +9,8 @@
     $schoolPhone = trim((string) ($schoolInfo?->phone ?? ''));
     $schoolEmail = trim((string) ($schoolInfo?->email ?? ''));
     $schoolWebsite = trim((string) ($schoolInfo?->website ?? ''));
-    $logoUrl = $schoolInfo?->logo_url;
+    $logoUrl = $logoUrl ?? ($schoolInfo?->logo_url ?: \App\Helpers\LogoHelper::getLogoUrl());
+    $signatureUrl = $signatureUrl ?? $schoolInfo?->principal_signature_url;
 @endphp
 
 <div class="container-fluid py-4 student-cards-page">
@@ -27,6 +28,12 @@
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
@@ -55,17 +62,20 @@
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-white py-3"><h2 class="h6 fw-semibold mb-0"><i class="fas fa-filter me-2 text-primary" aria-hidden="true"></i>Find cards</h2></div>
         <div class="card-body">
+            <form method="GET" action="{{ route('staff.students.StudentCards') }}" id="cardFilterForm">
             <div class="row g-3 align-items-end">
                 <div class="col-12 col-md-4">
                     <label for="searchInput" class="form-label">Search</label>
-                    <input type="search" class="form-control" id="searchInput" placeholder="Student name or registration number">
+                    <input type="search" class="form-control" id="searchInput" name="search" value="{{ request('search') }}" placeholder="Student name, registration number, or email">
                 </div>
                 <div class="col-12 col-md-2">
                     <label for="courseFilter" class="form-label">Course</label>
-                    <select class="form-select" id="courseFilter">
+                    <select class="form-select" id="courseFilter" name="course_id">
                         <option value="">All courses</option>
-                        @foreach($cards->getCollection()->unique('course')->sortBy('course') as $card)
-                            @if($card->course)<option value="{{ $card->course }}">{{ $card->course }}</option>@endif
+                        @foreach($courses as $course)
+                            <option value="{{ $course->id }}" {{ request('course_id') == $course->id ? 'selected' : '' }}>
+                                {{ $course->course_name }}
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -88,11 +98,24 @@
                     </select>
                 </div>
                 <div class="col-12 col-md-2">
-                    <button type="button" class="btn btn-outline-secondary w-100" id="clearFilters">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-filter me-1" aria-hidden="true"></i>Apply filters
+                    </button>
+                </div>
+                <div class="col-12 col-md-2">
+                    <button type="submit" class="btn btn-outline-success w-100" id="downloadCourseCards"
+                            formaction="{{ route('staff.students.cards.download-course') }}">
+                        <i class="fas fa-file-pdf me-1" aria-hidden="true"></i>Download course PDF
+                    </button>
+                </div>
+                <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <small class="text-muted">The PDF includes every issued card for the selected course, not just this page.</small>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="clearFilters">
                         <i class="fas fa-rotate-left me-1" aria-hidden="true"></i>Clear filters
                     </button>
                 </div>
             </div>
+            </form>
         </div>
     </div>
 
@@ -111,6 +134,8 @@
                         <tr class="card-row"
                             data-name="{{ strtolower($card->student->full_name ?? '') }}"
                             data-reg="{{ strtolower($card->reg_number ?? '') }}"
+                            data-email="{{ strtolower($card->student?->email ?? '') }}"
+                            data-course-id="{{ $card->student?->course_id ?? '' }}"
                             data-course="{{ $card->course ?? '' }}"
                             data-branch="{{ $card->branch ?? '' }}"
                             data-year="{{ $card->academic_year ?? '' }}">
@@ -141,7 +166,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="text-center text-muted py-5"><i class="fas fa-id-card fa-2x d-block mb-2" aria-hidden="true"></i><div class="fw-semibold">No student cards yet</div><small>Generate a card from the student record after the card fee is paid.</small></td></tr>
+                        <tr><td colspan="8" class="text-center text-muted py-5"><i class="fas fa-id-card fa-2x d-block mb-2" aria-hidden="true"></i><div class="fw-semibold">{{ request('course_id') || request('search') ? 'No matching student cards' : 'No student cards yet' }}</div><small>{{ request('course_id') || request('search') ? 'Try another course or search term.' : 'Generate a card from the student record after the card fee is paid.' }}</small></td></tr>
                     @endforelse
                     <tr id="noFilterResults" class="d-none"><td colspan="8" class="text-center text-muted py-5"><i class="fas fa-magnifying-glass fa-2x d-block mb-2" aria-hidden="true"></i>No cards match these filters.</td></tr>
                 </tbody>
@@ -186,6 +211,7 @@
                                     'schoolEmail' => $schoolEmail,
                                     'schoolWebsite' => $schoolWebsite,
                                     'logoUrl' => $logoUrl,
+                                    'signatureUrl' => $signatureUrl,
                                     'schoolInfo' => $schoolInfo,
                                 ])
                             </div>
@@ -202,6 +228,7 @@
                                     'schoolEmail' => $schoolEmail,
                                     'schoolWebsite' => $schoolWebsite,
                                     'logoUrl' => $logoUrl,
+                                    'signatureUrl' => $signatureUrl,
                                     'schoolInfo' => $schoolInfo,
                                 ])
                             </div>
@@ -220,6 +247,7 @@
                                         'schoolEmail' => $schoolEmail,
                                         'schoolWebsite' => $schoolWebsite,
                                         'logoUrl' => $logoUrl,
+                                        'signatureUrl' => $signatureUrl,
                                         'schoolInfo' => $schoolInfo,
                                     ])
                                 </div>
@@ -235,6 +263,7 @@
                                         'schoolEmail' => $schoolEmail,
                                         'schoolWebsite' => $schoolWebsite,
                                         'logoUrl' => $logoUrl,
+                                        'signatureUrl' => $signatureUrl,
                                         'schoolInfo' => $schoolInfo,
                                     ])
                                 </div>
@@ -306,7 +335,7 @@
         align-items: center;
         padding: 18px;
         min-height: 464px;
-        background: linear-gradient(145deg, #f8fbff, #edf4fa);
+        background: #f1f4f6;
         border: 1px solid #e1eaf2;
         border-radius: 14px;
     }
@@ -609,9 +638,7 @@
     .cr80-front {
         display: flex;
         flex-direction: column;
-        background:
-            radial-gradient(ellipse at 100% 0%, rgba(15, 118, 110, .16), transparent 40%),
-            linear-gradient(135deg, #f8fbff 0%, #edf4fb 62%, #e1f1ef 100%);
+        background: #ffffff;
     }
     .cr80-front .front-header {
         height: 80px;
@@ -620,17 +647,17 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        background: linear-gradient(112deg, #10243d 0%, #17445b 68%, #0f766e 100%);
+        background: #17324b;
         color: #fff;
         border-bottom: 3px solid #d6ad63;
     }
     .cr80-front .school-title { font-size: 19px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
     .cr80-front .school-address { margin-top: 4px; font-size: 11px; opacity: .9; }
     .cr80-front .logo-badge { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 10px; background: #fff; padding: 4px; display: flex; align-items: center; justify-content: center; color: #17445b; font-size: 27px; font-weight: 800; }
-    .cr80-front .logo-badge img { width: 100%; height: 100%; object-fit: contain; }
+    .cr80-front .logo-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
     .cr80-front .front-body { flex: 1; min-height: 0; padding: 17px 22px 17px; display: grid; grid-template-columns: 164px minmax(0, 1fr); gap: 20px; }
     .cr80-front .photo-column { display: flex; flex-direction: column; gap: 6px; }
-    .cr80-front .photo-frame { width: 164px; height: 228px; border-radius: 10px; border: 3px solid #fff; outline: 1px solid #c8d7e5; overflow: hidden; background: linear-gradient(145deg, #dce8f1, #f8fbff); display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 14px rgba(15, 35, 55, .14); }
+    .cr80-front .photo-frame { width: 164px; height: 228px; border-radius: 10px; border: 3px solid #fff; outline: 1px solid #c8d7e5; overflow: hidden; background: #e8edf1; display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 14px rgba(15, 35, 55, .14); }
     .cr80-front .photo-frame img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
     .cr80-front .photo-placeholder { font-size: 38px; color: #42627b; font-weight: 800; }
     .cr80-front .details-column { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
@@ -642,24 +669,28 @@
     .cr80-front .meta-label { color: #52677b; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .55px; }
     .cr80-front .meta-value { margin-top: 3px; color: #10243d; font-size: 12px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
     .cr80-front .meta-value.mono { color: #164b63; font-family: 'Courier New', monospace; font-size: 11px; }
-    .cr80-front .front-contact-strip { margin-top: auto; background: #10243d; color: #fff; border-left: 4px solid #d6ad63; border-radius: 7px; padding: 9px 11px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; font-size: 10px; }
-    .cr80-front .front-contact-strip strong { color: #c9d8e5; }
-    .cr80-back { display: flex; flex-direction: column; padding: 0; gap: 0; background: linear-gradient(145deg, #f8fbff 0%, #e9f1f8 100%); }
-    .cr80-back .back-header { height: 66px; padding: 10px 22px; background: linear-gradient(112deg, #10243d, #17445b 72%, #0f766e); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; border-bottom: 3px solid #d6ad63; }
+    .cr80-front .front-contact-strip { margin-top: auto; color: #46596c; border-top: 1px solid #d9e0e5; padding: 7px 2px 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; font-size: 10px; }
+    .cr80-front .front-contact-strip strong { color: #17324b; }
+    .cr80-back { display: flex; flex-direction: column; padding: 0; gap: 0; background: #ffffff; }
+    .cr80-back .back-header { height: 54px; padding: 8px 22px; background: #17324b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; border-bottom: 3px solid #c5a363; }
     .cr80-back .back-header .title { font-size: 15px; font-weight: 800; letter-spacing: .4px; }
     .cr80-back .back-header .sub { color: #cbd5e1; font-size: 11px; }
-    .cr80-back .back-body { flex: 1; min-height: 0; padding: 17px 22px 15px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
-    .cr80-back .notice-box { flex: 1; min-height: 210px; background: rgba(255,255,255,.72); border: 1px solid #c9d9e8; border-left: 5px solid #0f766e; border-radius: 12px; padding: 14px; display: grid; grid-template-columns: 1fr 112px; gap: 16px; align-items: center; box-shadow: 0 5px 14px rgba(15, 35, 55, .08); }
+    .cr80-back .back-body { flex: 1; min-height: 0; padding: 12px 22px 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+    .cr80-back .notice-box { flex: 1; min-height: 150px; background: #f7f9fa; border: 1px solid #d7dfe4; border-left: 5px solid #52746e; border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 1fr 104px; gap: 14px; align-items: center; }
     .cr80-back .notice-copy { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
-    .cr80-back .notice-title { margin-bottom: 8px; color: #0f766e; font-size: 14px; font-weight: 800; text-align: center; text-transform: uppercase; letter-spacing: .6px; }
+    .cr80-back .notice-title { margin-bottom: 8px; color: #315d56; font-size: 14px; font-weight: 800; text-align: center; text-transform: uppercase; letter-spacing: .6px; }
     .cr80-back .notice-text { color: #334155; font-size: 11px; line-height: 1.45; text-align: center; }
     .cr80-back .notice-text p { margin: 0; }
     .cr80-back .notice-text p + p { margin-top: 8px; }
-    .cr80-back .qr-box { width: 112px; height: 112px; padding: 8px; border: 1px solid #b6d2d3; border-radius: 10px; background: #fff; text-align: center; }
-    .cr80-back .qr-caption { color: #0f766e; font-size: 8px; font-weight: 800; margin-bottom: 5px; text-transform: uppercase; }
+    .cr80-back .qr-box { width: 104px; height: 104px; padding: 7px; border: 1px solid #cbd5da; border-radius: 8px; background: #fff; text-align: center; }
+    .cr80-back .qr-caption { color: #315d56; font-size: 8px; font-weight: 800; margin-bottom: 5px; text-transform: uppercase; }
     .cr80-back .qr-box svg { width: 88px; height: 88px; display: block; margin: 0 auto; }
     .cr80-back .qr-box img { width: 88px; height: 88px; display: block; margin: 0 auto; }
-    .cr80-back .back-footer { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: center; min-height: 76px; border-top: 1px dashed #a9bdca; }
+    .cr80-back .student-contact { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; padding: 7px 10px; border: 1px solid #d7dfe4; border-radius: 7px; background: #f2f5f6; }
+    .cr80-back .student-contact > div { min-width: 0; }
+    .cr80-back .student-contact-label { display: block; margin-bottom: 2px; color: #64748b; font-size: 8px; font-weight: 800; letter-spacing: .45px; text-transform: uppercase; }
+    .cr80-back .student-contact strong { display: block; color: #243746; font-size: 10px; line-height: 1.25; overflow-wrap: anywhere; }
+    .cr80-back .back-footer { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: center; min-height: 60px; padding-top: 6px; border-top: 1px dashed #a9bdca; }
     .cr80-back .office-info { font-size: 9px; line-height: 1.4; color: #334b5f; text-align: center; overflow-wrap: anywhere; }
     .cr80-back .signature-block { text-align: center; }
     .cr80-back .signature-line { width: 170px; height: 26px; margin: 0 auto 4px; border-bottom: 1.5px solid #334155; }
@@ -721,7 +752,7 @@
 
     .student-card-preview-modal .modal-dialog { max-width: 1080px; }
     .student-card-preview-modal .modal-content { overflow: hidden; border: 0; border-radius: 18px; box-shadow: 0 24px 70px rgba(15, 23, 42, .24); }
-    .student-card-preview-modal .modal-header { padding: 20px 26px; border: 0; color: #fff; background: linear-gradient(115deg, #10243d, #17445b 70%, #0f766e); }
+    .student-card-preview-modal .modal-header { padding: 20px 26px; border: 0; color: #fff; background: #17324b; }
     .student-card-preview-modal .modal-title { color: #fff; font-size: 1.15rem; }
     .student-card-preview-modal .modal-header p { margin-top: 4px; color: #dbeafe !important; }
     .student-card-preview-modal .btn-close { filter: invert(1) grayscale(100%) brightness(200%); opacity: .9; }
@@ -764,8 +795,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const term = search.value.trim().toLowerCase();
         let visibleCount = 0;
         rows.forEach(function (row) {
-            const visible = (!term || row.dataset.name.includes(term) || row.dataset.reg.includes(term))
-                && (!course.value || row.dataset.course === course.value)
+            const visible = (!term || row.dataset.name.includes(term) || row.dataset.reg.includes(term) || row.dataset.email.includes(term))
+                    && (!course.value || row.dataset.courseId === course.value)
                 && (!branch.value || row.dataset.branch === branch.value)
                 && (!year.value || row.dataset.year === year.value);
             row.classList.toggle('d-none', !visible);
@@ -778,12 +809,15 @@ document.addEventListener('DOMContentLoaded', function () {
     [course, branch, year].forEach(function (select) {
         select.addEventListener('change', filterRows);
     });
+    const downloadButton = document.getElementById('downloadCourseCards');
+    function updateDownloadButton() {
+        downloadButton.disabled = !course.value;
+    }
+    course.addEventListener('change', updateDownloadButton);
+    updateDownloadButton();
+
     document.getElementById('clearFilters').addEventListener('click', function () {
-        search.value = '';
-        course.value = '';
-        branch.value = '';
-        year.value = '';
-        filterRows();
+        window.location.href = '{{ route('staff.students.StudentCards') }}';
     });
 
     const previewId = new URLSearchParams(window.location.search).get('preview');
@@ -938,77 +972,51 @@ function printStudentCard(cardId, side) {
                 border: 0.2mm solid #e5e7eb;
                 font-size: 4pt;
             }
-            .cr80-front .front-header { height: 10mm; min-height: 10mm; padding: 2mm 3mm; background: linear-gradient(90deg,#1d4ed8,#2563eb,#3b82f6); color: #fff; }
-            .cr80-front .school-title { font-size: 7pt; font-weight: bold; }
-            .cr80-front .school-address { font-size: 4.5pt; }
-            .cr80-front .logo-badge { width: 8mm; height: 8mm; background: #fff; border-radius: 1.5mm; padding: 1mm; }
-            .cr80-front .logo-badge img { max-width: 100%; max-height: 100%; object-fit: contain; }
-            .cr80-front .front-body { padding: 2mm 3mm 1.5mm; grid-template-columns: 25mm 1fr; gap: 3mm; }
-            .cr80-front .photo-frame { width: 25mm; height: 30mm; border: 0.3mm solid #dbeafe; border-radius: 1.5mm; overflow: hidden; }
-            .cr80-front .photo-frame img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
-            .cr80-front .student-name { font-size: 8pt; font-weight: bold; border-bottom: 0.3mm solid #2563eb; padding-bottom: 1mm; }
-            .cr80-front .student-role { font-size: 4pt; color: #2563eb; margin-top: 1mm; }
-            .cr80-front .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm 2mm; margin-top: 1.5mm; }
-            .cr80-front .meta-label { display: block; font-size: 3.5pt; color: #64748b; font-weight: bold; text-transform: uppercase; }
-            .cr80-front .meta-value { display: block; font-size: 4.5pt; font-weight: bold; margin-top: 0.5mm; }
-            .cr80-front .front-contact-strip { margin-top: 1.5mm; background: #f8fafc; border-left: 0.6mm solid #2563eb; font-size: 3.5pt; padding: 1mm 1.5mm; display: flex; justify-content: space-between; }
-            .cr80-back .back-header { height: 9mm; padding: 1mm 3mm; background: #1e293b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5mm; text-align: center; }
-            .cr80-back .back-header .title { font-size: 5.5pt; font-weight: bold; }
-            .cr80-back .back-header .sub { font-size: 4pt; color: #cbd5e1; }
-            .cr80-back .back-body { padding: 2mm 3mm 1.5mm; }
-            .cr80-back .notice-box { height: 24mm; padding: 1.5mm; display: grid; grid-template-columns: 1fr 16mm; gap: 2mm; background: #f8fafc; border: 0.2mm solid #dbeafe; border-left: 0.8mm solid #2563eb; border-radius: 1.5mm; }
-            .cr80-back .notice-copy { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
-            .cr80-back .notice-title { font-size: 5pt; color: #1d4ed8; font-weight: bold; text-align: center; }
-            .cr80-back .notice-text { font-size: 3.5pt; line-height: 1.35; text-align: center; }
-            .cr80-back .notice-text p { margin: 0; }
-            .cr80-back .notice-text p + p { margin-top: 0.8mm; }
-            .cr80-back .qr-box { width: 16mm; height: 16mm; padding: 1mm; background: #fff; border: 0.2mm solid #bfdbfe; text-align: center; }
-            .cr80-back .qr-caption { font-size: 3pt; color: #1d4ed8; }
-            .cr80-back .qr-box svg { width: 13mm; height: 13mm; display: block; }
-            .cr80-back .qr-box img { width: 13mm; height: 13mm; display: block; margin: 0 auto; }
-            .cr80-back .back-footer { min-height: 12mm; display: grid; grid-template-columns: 1.3fr 1fr; align-items: center; border-top: 0.2mm dashed #cbd5e1; }
-            .cr80-back .office-info { font-size: 3.5pt; line-height: 1.35; text-align: center; }
-            .cr80-back .signature-block { text-align: center; }
-            .cr80-back .signature-line { width: 24mm; height: 4mm; border-bottom: 0.3mm solid #334155; margin: 0 auto; }
-            .cr80-back .signature-image { width: 24mm; height: 5mm; object-fit: contain; object-position: center bottom; margin: 0 auto; }
-            .cr80-back .signature-label { font-size: 3.5pt; font-weight: bold; }
-            .cr80-back .signature-role { font-size: 3pt; }
             @page { size: 85.6mm 53.98mm; margin: 0; }
             html, body { width: 85.6mm; height: 53.98mm; margin: 0; padding: 0; }
-            .print-side { width: 85.6mm; height: 53.98mm; page-break-after: always; break-after: page; }
-            .print-side:last-child { page-break-after: auto; break-after: auto; }
+            .print-side { width: 85.6mm; height: 53.98mm; page-break-inside: avoid; break-inside: avoid; }
+            .print-side + .print-side { page-break-before: always; break-before: page; }
             .cr80-card { width: 85.6mm; height: 53.98mm; max-width: none; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
-            .cr80-front { background: linear-gradient(135deg,#f8fbff 0%,#edf4fb 62%,#e1f1ef 100%); }
-            .cr80-front .front-header { height: 10mm; min-height: 10mm; padding: 1.4mm 2.7mm; background: linear-gradient(112deg,#10243d,#17445b 68%,#0f766e); border-bottom: .4mm solid #d6ad63; }
+            .cr80-front { background: #fff; }
+            .cr80-front .front-header { height: 10mm; min-height: 10mm; padding: 1.4mm 2.7mm; background: #17324b; border-bottom: .4mm solid #c5a363; }
             .cr80-front .school-title { font-size: 7pt; line-height: 1.1; }
             .cr80-front .school-address { margin-top: .5mm; font-size: 4pt; }
             .cr80-front .logo-badge { width: 7mm; height: 7mm; flex-basis: 7mm; padding: .5mm; border-radius: 1.2mm; font-size: 4.5pt; }
-            .cr80-front .front-body { padding: 1.8mm 2.7mm; grid-template-columns: 20.5mm minmax(0,1fr); gap: 2.4mm; }
+            .cr80-front .logo-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
+            .cr80-front .front-body { display: flex; padding: 1.8mm 2.7mm; gap: 2.4mm; }
+            .cr80-front .photo-column { flex: 0 0 20.5mm; }
             .cr80-front .photo-frame { width: 20.5mm; height: 29mm; border-width: .4mm; border-radius: 1.3mm; }
             .cr80-front .photo-placeholder { font-size: 10pt; }
-            .cr80-front .details-column { gap: 1.5mm; }
+            .cr80-front .details-column { flex: 1; gap: 1.5mm; }
             .cr80-front .student-identity { padding-bottom: 1mm; margin-bottom: 1.2mm; }
             .cr80-front .student-name { font-size: 7.3pt; line-height: 1.12; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
             .cr80-front .student-role { margin-top: .5mm; font-size: 3.5pt; letter-spacing: .3pt; }
-            .cr80-front .meta-grid { gap: 1.3mm 1.8mm; }
+            .cr80-front .meta-grid { display: flex; flex-wrap: wrap; gap: 1.3mm 1.8mm; }
+            .cr80-front .meta-item { flex: 0 0 48%; }
             .cr80-front .meta-label { font-size: 3.5pt; letter-spacing: .15pt; }
             .cr80-front .meta-value { margin-top: .3mm; font-size: 4.6pt; line-height: 1.15; overflow-wrap: anywhere; }
             .cr80-front .meta-value.mono { font-size: 4.3pt; }
-            .cr80-front .front-contact-strip { margin-top: auto; padding: .9mm 1.2mm; border-left-width: .6mm; border-radius: 1mm; gap: .7mm 1.2mm; font-size: 3.8pt; }
-            .cr80-back { background: linear-gradient(145deg,#f8fbff,#e9f1f8); }
-            .cr80-back .back-header { height: 9mm; padding: 1mm 2.7mm; background: linear-gradient(112deg,#10243d,#17445b 72%,#0f766e); border-bottom: .4mm solid #d6ad63; }
+            .cr80-front .front-contact-strip { margin-top: auto; padding: .9mm 0 0; gap: .7mm 1.2mm; font-size: 3.8pt; }
+            .cr80-back { background: #fff; }
+            .cr80-back .back-header { height: 8mm; padding: 1mm 2.7mm; background: #17324b; border-bottom: .4mm solid #c5a363; }
             .cr80-back .back-header .title { font-size: 5pt; line-height: 1.1; }
             .cr80-back .back-header .sub { font-size: 3.8pt; }
-            .cr80-back .back-body { padding: 1.8mm 2.7mm 1.5mm; gap: 1.3mm; }
-            .cr80-back .notice-box { min-height: 0; padding: 1.4mm; grid-template-columns: minmax(0,1fr) 16mm; gap: 1.6mm; border-left-width: .7mm; border-radius: 1.5mm; }
+            .cr80-back .back-body { padding: 1.8mm 2.7mm 1.5mm; gap: 1.1mm; }
+            .cr80-back .notice-box { min-height: 0; padding: 1.3mm; display: flex; gap: 1.6mm; border-left-width: .7mm; border-radius: 1.5mm; }
+            .cr80-back .notice-copy { flex: 1; }
             .cr80-back .notice-title { margin-bottom: .8mm; font-size: 5pt; }
             .cr80-back .notice-text { font-size: 3.8pt; line-height: 1.3; }
             .cr80-back .notice-text p + p { margin-top: .8mm; }
-            .cr80-back .qr-box { width: 16mm; height: 16mm; padding: .8mm; border-radius: 1.2mm; }
+            .cr80-back .qr-box { width: 16mm; height: 16mm; flex: 0 0 16mm; padding: .8mm; border-radius: 1.2mm; }
             .cr80-back .qr-caption { margin-bottom: .4mm; font-size: 3pt; }
             .cr80-back .qr-box svg, .cr80-back .qr-box img { width: 12.8mm; height: 12.8mm; }
-            .cr80-back .back-footer { min-height: 10mm; grid-template-columns: 1.3fr 1fr; gap: 1.5mm; }
-            .cr80-back .office-info { font-size: 3.5pt; line-height: 1.25; }
+            .cr80-back .student-contact { display: flex; gap: 1.5mm; padding: 1mm 1.3mm; }
+            .cr80-back .student-contact > div { flex: 1; }
+            .cr80-back .student-contact-label { margin-bottom: .3mm; font-size: 3pt; }
+            .cr80-back .student-contact strong { font-size: 3.6pt; line-height: 1.15; }
+            .cr80-back .back-footer { min-height: 9mm; display: flex; gap: 1.5mm; }
+            .cr80-back .office-info { flex: 1.3; font-size: 3.5pt; line-height: 1.25; }
+            .cr80-back .signature-block { flex: 1; }
             .cr80-back .signature-line { width: 22mm; height: 3mm; }
             .cr80-back .signature-image { width: 22mm; height: 4mm; }
             .cr80-back .signature-label { font-size: 3.5pt; }

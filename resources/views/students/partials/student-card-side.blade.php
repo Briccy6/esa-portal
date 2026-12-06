@@ -24,7 +24,7 @@
         }
     }
     $signatoryName = trim((string) ($schoolInfo?->principal_name ?? '')) ?: 'Name not recorded';
-    $signatureUrl = $schoolInfo?->principal_signature_url;
+    $signatureUrl = $signatureUrl ?? $schoolInfo?->principal_signature_url;
 @endphp
 
 @if($side === 'front')
@@ -36,7 +36,7 @@
         </div>
         <div class="logo-badge">
             @if($logoUrl)
-                <img src="{{ $logoUrl }}" alt="{{ $schoolName }} logo">
+                <img src="{{ $logoUrl }}" alt="{{ $schoolName }} logo" loading="eager">
             @else
                 <span>{{ strtoupper(substr($schoolName, 0, 1)) }}</span>
             @endif
@@ -67,7 +67,6 @@
                 </div>
             </div>
             <div class="front-contact-strip">
-                <span><strong>Phone:</strong> {{ $student?->phone ?: 'Not recorded' }}</span>
                 <span><strong>Issued:</strong> {{ $issuedOn }}</span>
                 <span><strong>Valid until:</strong> {{ $validUntil }}</span>
             </div>
@@ -100,6 +99,16 @@
                 @else
                     <div class="qr-unavailable">QR unavailable</div>
                 @endif
+            </div>
+        </div>
+        <div class="student-contact">
+            <div>
+                <span class="student-contact-label">Student phone</span>
+                <strong>{{ $student?->phone ?: 'Not recorded' }}</strong>
+            </div>
+            <div>
+                <span class="student-contact-label">Student email</span>
+                <strong>{{ $student?->email ?: 'Not recorded' }}</strong>
             </div>
         </div>
         <div class="back-footer">

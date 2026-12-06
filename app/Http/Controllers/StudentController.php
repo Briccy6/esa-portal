@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\Course;
 use App\Models\Branch;
 use App\Models\AcademicYear;
+use App\Models\SchoolInformation;
 use App\Models\Term;
 use App\Models\Payment;
 use App\Models\SchoolFee;
@@ -3139,14 +3140,51 @@ class StudentController extends Controller
         ]);
     }
 
-    public function listStudentCards()
+    public function listStudentCards(Request $request)
     {
-        $cards = StudentCard::with([
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:120'],
+            'course_id' => ['nullable', 'integer', 'exists:courses,id'],
+        ]);
+
+        $query = StudentCard::with([
             'student.course',
             'student.branch',
             'student.academicYear',
-        ])->latest()->paginate(20);
-        $schoolInfo = \App\Models\SchoolInformation::getActive();
+        ])->latest();
+
+        if (!empty($validated['course_id'])) {
+            $query->whereHas('student', function ($studentQuery) use ($validated) {
+                $studentQuery->where('course_id', $validated['course_id']);
+            });
+        }
+
+        if (!empty($validated['search'])) {
+            $search = trim($validated['search']);
+            $query->where(function ($cardQuery) use ($search) {
+                $cardQuery->where('reg_number', 'like', '%' . $search . '%')
+                    ->orWhereHas('student', function ($studentQuery) use ($search) {
+                        $studentQuery->where('full_name', 'like', '%' . $search . '%')
+                            ->orWhere('reg_number', 'like', '%' . $search . '%')
+                            ->orWhere('email', 'like', '%' . $search . '%');
+                    });
+            });
+        }
+
+        $cards = $query->paginate(20)->withQueryString();
+        $schoolInfo = SchoolInformation::getActive();
+        $courses = Course::query()->orderBy('course_name')->get(['id', 'course_name']);
+        $logoUrl = $this->studentCardImageUrl(
+            $schoolInfo,
+            'logo_url',
+            ['logo_file_path', 'logo_path', 'logo'],
+            public_path(\App\Helpers\LogoHelper::getLogoPath())
+        ) ?: \App\Helpers\LogoHelper::getLogoUrl();
+        $signatureUrl = $this->studentCardImageUrl(
+            $schoolInfo,
+            'principal_signature_url',
+            ['principal_signature_file_path', 'principal_signature']
+        );
 
         foreach ($cards as $card) {
             if (!$card->verification_url || !$card->qr_code) {
@@ -3161,7 +3199,167 @@ class StudentController extends Controller
             }
         }
 
-        return view('students.StudentCard', compact('cards', 'schoolInfo'));
+        return view('students.StudentCard', compact(
+            'cards',
+            'schoolInfo',
+            'courses',
+            'logoUrl',
+            'signatureUrl'
+        ));
+    }
+
+    public function downloadCourseStudentCards(Request $request)
+    {
+        $validated = $request->validate([
+            'course_id' => ['required', 'integer', 'exists:courses,id'],
+        ]);
+        $course = Course::findOrFail($validated['course_id']);
+        $cards = StudentCard::with([
+            'student.course',
+            'student.branch',
+            'student.academicYear',
+        ])
+            ->whereHas('student', function ($studentQuery) use ($course) {
+                $studentQuery->where('course_id', $course->id);
+            })
+            ->orderBy('reg_number')
+            ->get();
+
+        if ($cards->isEmpty()) {
+            return back()->withInput()->with('error', 'No generated student cards were found for this course.');
+        }
+
+        foreach ($cards as $card) {
+            if (!$card->verification_url || !$card->qr_code) {
+                try {
+                    $this->refreshStudentCardQr($card);
+                } catch (\Throwable $exception) {
+                    Log::error('Course student card QR refresh failed', [
+                        'student_card_id' => $card->id,
+                        'error' => $exception->getMessage(),
+                    ]);
+                }
+            }
+        }
+
+        $schoolInfo = SchoolInformation::getActive();
+        $schoolName = trim((string) ($schoolInfo?->school_name ?? '')) ?: config('app.name', 'Excellent Servant Academy');
+        $schoolAddress = trim((string) ($schoolInfo?->address ?? ''));
+        $schoolPhone = trim((string) ($schoolInfo?->phone ?? ''));
+        $schoolEmail = trim((string) ($schoolInfo?->email ?? ''));
+        $schoolWebsite = trim((string) ($schoolInfo?->website ?? ''));
+        $logoUrl = $this->studentCardImageUrl(
+            $schoolInfo,
+            'logo_url',
+            ['logo_file_path', 'logo_path', 'logo'],
+            public_path(\App\Helpers\LogoHelper::getLogoPath())
+        ) ?: \App\Helpers\LogoHelper::getLogoUrl();
+        $signatureUrl = $this->studentCardImageUrl(
+            $schoolInfo,
+            'principal_signature_url',
+            ['principal_signature_file_path', 'principal_signature']
+        );
+
+        $paperWidth = 85.6 * 72 / 25.4;
+        $paperHeight = 53.98 * 72 / 25.4;
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('students.course-student-cards-pdf', compact(
+            'cards',
+            'course',
+            'schoolInfo',
+            'schoolName',
+            'schoolAddress',
+            'schoolPhone',
+            'schoolEmail',
+            'schoolWebsite',
+            'logoUrl',
+            'signatureUrl'
+        ))
+            ->setPaper([0, 0, $paperWidth, $paperHeight])
+            ->download('student-cards-' . \Illuminate\Support\Str::slug($course->course_name) . '.pdf');
+    }
+
+    private function studentCardImageUrl(
+        ?SchoolInformation $schoolInfo,
+        string $urlAttribute,
+        array $pathAttributes,
+        ?string $fallbackPublicPath = null
+    ): ?string {
+        $url = $schoolInfo?->{$urlAttribute};
+        if (is_string($url) && str_starts_with($url, 'data:image/')) {
+            return $url;
+        }
+
+        foreach ($pathAttributes as $attribute) {
+            $path = $schoolInfo?->{$attribute};
+            if (
+                !is_string($path)
+                || $path === ''
+                || strlen($path) > 512
+                || str_contains($path, "\0")
+                || filter_var($path, FILTER_VALIDATE_URL)
+            ) {
+                continue;
+            }
+
+            $normalizedPath = ltrim($path, '/');
+            if (str_starts_with($normalizedPath, 'storage/')) {
+                $normalizedPath = substr($normalizedPath, strlen('storage/'));
+            }
+
+            if (Storage::disk('public')->exists($normalizedPath)) {
+                $dataUrl = $this->imageDataUrl(
+                    Storage::disk('public')->get($normalizedPath),
+                    Storage::disk('public')->mimeType($normalizedPath) ?: null
+                );
+                if ($dataUrl) {
+                    return $dataUrl;
+                }
+            }
+
+            $publicPath = public_path($normalizedPath);
+            if (is_file($publicPath)) {
+                $dataUrl = $this->imageDataUrl(file_get_contents($publicPath) ?: '');
+                if ($dataUrl) {
+                    return $dataUrl;
+                }
+            }
+        }
+
+        if ($fallbackPublicPath && is_file($fallbackPublicPath)) {
+            $dataUrl = $this->imageDataUrl(file_get_contents($fallbackPublicPath) ?: '');
+            if ($dataUrl) {
+                return $dataUrl;
+            }
+        }
+
+        return $url;
+    }
+
+    private function imageDataUrl(string $contents, ?string $fallbackMime = null): ?string
+    {
+        if ($contents === '') {
+            return null;
+        }
+
+        $mime = $fallbackMime;
+        if (function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $detectedMime = $finfo ? finfo_buffer($finfo, $contents) : null;
+            if ($finfo) {
+                finfo_close($finfo);
+            }
+            if (!is_string($detectedMime) || !str_starts_with($detectedMime, 'image/')) {
+                return null;
+            }
+            $mime = $detectedMime;
+        }
+
+        if (!$mime || !str_starts_with($mime, 'image/')) {
+            return null;
+        }
+
+        return 'data:' . $mime . ';base64,' . base64_encode($contents);
     }
 
     private function refreshStudentCardQr(StudentCard $studentCard): void

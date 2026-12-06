@@ -837,6 +837,7 @@ Route::prefix('staff')->name('staff.')->group(function () {
         Route::get('/students', [StudentController::class, 'index'])->name('students.index');
         Route::get('/courses/{courseId}/branch/{branchId}/students', [StaffAuthController::class, 'getStudentsByCourseAndBranch'])->name('courses.branch.students');
         Route::get('/students/cards', [StudentController::class, 'listStudentCards'])->name('students.StudentCards');
+        Route::get('/students/cards/download-course', [StudentController::class, 'downloadCourseStudentCards'])->name('students.cards.download-course');
         Route::get('/students/report', [StudentController::class, 'report'])->name('students.report');
         Route::get('/students/attendance', [StudentController::class, 'attendance'])->name('students.attendance');
         Route::post('/students/generate-cards-bulk', [StudentController::class, 'generateCardsBulk'])->name('students.generate_cards_bulk');
