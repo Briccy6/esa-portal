@@ -147,6 +147,18 @@ class Student extends Authenticatable
         return $this->belongsTo(AcademicYear::class);
     }
 
+    public function studentCardActionNotices()
+    {
+        return $this->hasMany(StudentCardActionNotice::class);
+    }
+
+    public function activeStudentCardActionNotice()
+    {
+        return $this->hasOne(StudentCardActionNotice::class)
+            ->whereNull('resolved_at')
+            ->latestOfMany();
+    }
+
     public function branch()
     {
         return $this->belongsTo(Branch::class); // Assuming Branch model exists

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class StudentCard extends Model
 {
@@ -18,6 +19,27 @@ class StudentCard extends Model
         'card_generated_by',
         'generated_at',
     ];
+
+    protected $casts = [
+        'generated_at' => 'datetime',
+    ];
+
+    public function getIssuedAtAttribute(): ?Carbon
+    {
+        return $this->generated_at ?? $this->created_at;
+    }
+
+    public function getExpiresAtAttribute(): ?Carbon
+    {
+        return $this->issued_at?->copy()->addYearNoOverflow();
+    }
+
+    public function isExpired(): bool
+    {
+        $expiresAt = $this->expires_at;
+
+        return !$expiresAt || now()->startOfDay()->gt($expiresAt->copy()->startOfDay());
+    }
 
     public function student()
     {

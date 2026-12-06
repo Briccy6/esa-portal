@@ -1496,6 +1496,68 @@
 </style>
 
 <div class="container-fluid p-0">
+    @if($activeStudentCardActionNotice)
+        <div class="modal fade" id="studentCardActionModal" tabindex="-1"
+             aria-labelledby="studentCardActionTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+                    <div class="modal-header border-0 px-4 py-4 text-white"
+                         style="background: linear-gradient(125deg, #14233a, #1b5359);">
+                        <div>
+                            <span class="d-block mb-1 text-uppercase fw-bold" style="font-size: .68rem; letter-spacing: .14em; color: #b7d8d1;">
+                                Student records
+                            </span>
+                            <h2 class="modal-title fs-5 fw-bold" id="studentCardActionTitle">Action needed for your student card</h2>
+                        </div>
+                        <button type="button" class="btn-close btn-close-white ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body px-4 py-4">
+                        <p class="mb-3 text-secondary">Your card is not ready to be issued yet. Please complete the outstanding item(s) below.</p>
+
+                        @if($activeStudentCardActionNotice->missing_profile_fields)
+                            <section class="mb-3 rounded-3 border p-3" style="border-color: #f0d7b4 !important; background: #fffaf2;">
+                                <h3 class="h6 mb-2 fw-bold" style="color: #815323;">Complete your profile</h3>
+                                <ul class="mb-3 ps-3">
+                                    @foreach($activeStudentCardActionNotice->missing_profile_fields as $field)
+                                        <li class="mb-1">{{ $field }}</li>
+                                    @endforeach
+                                </ul>
+                                <a href="{{ route('students.profile') }}" class="btn btn-sm btn-outline-dark">
+                                    <i class="bi bi-person-vcard me-1" aria-hidden="true"></i>Review profile
+                                </a>
+                            </section>
+                        @endif
+
+                        @if((float) $activeStudentCardActionNotice->amount_due > 0)
+                            <section class="rounded-3 border p-3" style="border-color: #c9e2dd !important; background: #f2faf8;">
+                                <h3 class="h6 mb-2 fw-bold" style="color: #205f62;">Pay the remaining card fee</h3>
+                                <p class="mb-3 text-secondary">
+                                    Outstanding balance:
+                                    <strong class="text-dark">{{ number_format((float) $activeStudentCardActionNotice->amount_due, 0) }} RWF</strong>
+                                </p>
+                                <a href="{{ route('student.payment') }}" class="btn btn-sm btn-success">
+                                    <i class="bi bi-credit-card me-1" aria-hidden="true"></i>Open payments
+                                </a>
+                            </section>
+                        @endif
+                    </div>
+                    <div class="modal-footer border-0 bg-light px-4 py-3">
+                        <span class="me-auto small text-secondary">This reminder will close when your card requirements are complete.</span>
+                        <button type="button" class="btn btn-dark" data-bs-dismiss="modal">Got it</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var cardActionModal = document.getElementById('studentCardActionModal');
+                if (cardActionModal && window.bootstrap && window.bootstrap.Modal) {
+                    window.bootstrap.Modal.getOrCreateInstance(cardActionModal).show();
+                }
+            });
+        </script>
+    @endif
+
     @if($profileAccessRestricted)
         <section class="profile-gate" aria-labelledby="profileGateTitle">
             <div class="profile-gate-card">
@@ -1584,8 +1646,9 @@
 
         <script>
             document.addEventListener('DOMContentLoaded', function () {
+                var cardActionModal = document.getElementById('studentCardActionModal');
                 var reminderModal = document.getElementById('profileReminderModal');
-                if (reminderModal && window.bootstrap && window.bootstrap.Modal) {
+                if (!cardActionModal && reminderModal && window.bootstrap && window.bootstrap.Modal) {
                     window.bootstrap.Modal.getOrCreateInstance(reminderModal).show();
                 }
 

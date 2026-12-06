@@ -295,57 +295,23 @@ class StudentController extends Controller
                 ]);
             }
 
-            $studentCardPaid = \App\Models\StudentTransaction::where('student_id', $student->id)
-                ->where('type', 'student_card')
-                ->whereIn('status', ['successful', 'paid'])
-                ->exists();
-
-            if (!$studentCardPaid) {
+            $eligibility = app(\App\Services\StudentCardEligibilityService::class)->check($student);
+            if (!$eligibility['eligible']) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Student must pay the Student Card fee (2,000 RWF) before generating an ID card.'
-                ]);
+                    'message' => $eligibility['message'],
+                    'eligibility' => $eligibility,
+                ], 422);
             }
-
-            $passportPhotoBase64 = null;
-
-            if ($student->passport_photo) {
-                $photoValue = $student->passport_photo;
-
-                if (strlen($photoValue) < 500 && \Storage::disk('public')->exists($photoValue)) {
-                    try {
-                        $passportPhotoBase64 = base64_encode(
-                            \Storage::disk('public')->get($photoValue)
-                        );
-                    } catch (\Exception $e) {
-                        \Log::warning('Could not read passport photo from storage', [
-                            'student_id' => $student->id,
-                            'path'       => $photoValue,
-                            'error'      => $e->getMessage(),
-                        ]);
-                    }
-                } elseif (strlen($photoValue) >= 500) {
-                    $passportPhotoBase64 = $photoValue;
-                }
-            }
-
-            $studentCard = \App\Models\StudentCard::create([
-                'student_id'        => $student->id,
-                'reg_number'        => $student->reg_number,
-                'course'            => $student->course->course_name ?? '',
-                'branch'            => $student->branch->name ?? '',
-                'passport_photo'    => $passportPhotoBase64,
-                'qr_code'           => null,
-                'verification_url'  => null,
-                'academic_year'     => $student->academicYear->year ?? date('Y'),
-                'card_generated_by' => $actorName,
-                'generated_at'      => now(),
-            ]);
 
             try {
-                $this->refreshStudentCardQr($studentCard);
+                app(\App\Services\StudentCardIssueService::class)->issue($student, $actorName);
+            } catch (\DomainException $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
             } catch (\Exception $e) {
-                $studentCard->delete();
                 \Log::error('QR code generation failed', [
                     'student_id' => $student->id,
                     'error'      => $e->getMessage(),
@@ -371,21 +337,7 @@ class StudentController extends Controller
 
     private function refreshStudentCardQr(\App\Models\StudentCard $studentCard): void
     {
-        $verificationUrl = \Illuminate\Support\Facades\URL::signedRoute(
-            'public.student-card.verify',
-            ['studentCard' => $studentCard->id]
-        );
-
-        $qrSvg = \QrCode::size(220)
-            ->margin(1)
-            ->errorCorrection('H')
-            ->encoding('UTF-8')
-            ->generate($verificationUrl);
-
-        $studentCard->forceFill([
-            'verification_url' => $verificationUrl,
-            'qr_code' => 'data:image/svg+xml;base64,' . base64_encode((string) $qrSvg),
-        ])->save();
+        app(\App\Services\StudentCardIssueService::class)->refreshVerificationQr($studentCard);
     }
 
     public function generateCardsBulk(Request $request)
@@ -429,54 +381,16 @@ class StudentController extends Controller
                 continue;
             }
 
-            $hasPaid = \App\Models\StudentTransaction::where('student_id', $student->id)
-                ->where('type', 'student_card')
-                ->whereIn('status', ['successful', 'paid'])
-                ->exists();
-
-            if (!$hasPaid) {
+            $eligibility = app(\App\Services\StudentCardEligibilityService::class)->check($student);
+            if (!$eligibility['eligible']) {
                 $skipped++;
                 continue;
             }
 
-            $passportPhotoBase64 = null;
-            if ($student->passport_photo) {
-                $photoValue = $student->passport_photo;
-
-                if (strlen($photoValue) < 500 && \Storage::disk('public')->exists($photoValue)) {
-                    try {
-                        $passportPhotoBase64 = base64_encode(
-                            \Storage::disk('public')->get($photoValue)
-                        );
-                    } catch (\Exception $e) {
-                        \Log::warning('Could not read passport photo from storage', [
-                            'student_id' => $student->id,
-                            'path'       => $photoValue,
-                            'error'      => $e->getMessage(),
-                        ]);
-                    }
-                } elseif (strlen($photoValue) >= 500) {
-                    $passportPhotoBase64 = $photoValue;
-                }
-            }
-
             try {
-                $studentCard = \App\Models\StudentCard::create([
-                    'student_id'        => $student->id,
-                    'reg_number'        => $student->reg_number,
-                    'course'            => $student->course->course_name ?? '',
-                    'branch'            => $student->branch->name ?? '',
-                    'passport_photo'    => $passportPhotoBase64,
-                    'qr_code'           => null,
-                    'verification_url'  => null,
-                    'academic_year'     => $student->academicYear->year ?? date('Y'),
-                    'card_generated_by' => $actorName,
-                    'generated_at'      => now(),
-                ]);
-
-                $this->refreshStudentCardQr($studentCard);
+                app(\App\Services\StudentCardIssueService::class)->issue($student, $actorName);
                 $generated++;
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 \Log::error('Failed to generate student card', [
                     'student_id' => $student->id,
                     'error'      => $e->getMessage(),
@@ -487,7 +401,7 @@ class StudentController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Generated {$generated} cards. Skipped {$skipped} students (no card fee paid or card already exists)."
+            'message' => "Generated {$generated} cards. Skipped {$skipped} students because a card exists or eligibility requirements are incomplete."
         ]);
     }
 
@@ -498,17 +412,31 @@ class StudentController extends Controller
                 ->orWhere('id', $qrData)
                 ->first();
 
-            if ($studentCard) {
+            if (!$studentCard) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Student card not found'
+                ], 404);
+            }
+
+            if ($studentCard->isExpired()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Student card has expired'
+                ], 410);
+            }
+
+            if ($studentCard->student) {
                 return response()->json([
                     'success' => true,
                     'student' => $studentCard->student->load(['branch', 'course', 'academicYear'])
                 ]);
-            } else {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Student card not found'
-                ]);
             }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Student record not found'
+            ], 404);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,

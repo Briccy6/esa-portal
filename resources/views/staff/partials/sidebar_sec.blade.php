@@ -193,6 +193,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('staff.accountant.student-cards.*') ? 'active' : '' }}" href="{{ route('staff.accountant.student-cards.index') }}">
+                            <span class="nav-icon"><i class="fas fa-address-card"></i></span>
+                            <span class="nav-text">Card eligibility</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('staff.subscriptions.index') ? 'active' : '' }}" href="{{ route('staff.subscriptions.index') }}">
                             <span class="nav-icon"><i class="fas fa-crown"></i></span>
                             <span class="nav-text">Subscriptions</span>

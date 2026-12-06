@@ -1906,6 +1906,32 @@ class StudentController extends Controller
             && now('Africa/Kigali')->greaterThanOrEqualTo($profileDeadline);
         $showProfileReminder = count($profileMissingFields) > 0
             && now('Africa/Kigali')->lt($profileDeadline);
+        $activeStudentCardActionNotice = $student->activeStudentCardActionNotice()->first();
+
+        if ($activeStudentCardActionNotice) {
+            $cardEligibility = app(\App\Services\StudentCardEligibilityService::class)->check($student);
+
+            if ($student->studentCard()->exists() || $cardEligibility['eligible']) {
+                $student->studentCardActionNotices()
+                    ->whereNull('resolved_at')
+                    ->update(['resolved_at' => now()]);
+                $activeStudentCardActionNotice = null;
+            } else {
+                $missingFields = array_values($cardEligibility['missing_profile_fields']);
+                $noticeChanged = $activeStudentCardActionNotice->reason !== $cardEligibility['reason']
+                    || ($activeStudentCardActionNotice->missing_profile_fields ?? []) !== $missingFields
+                    || abs((float) $activeStudentCardActionNotice->amount_due - $cardEligibility['amount_due']) > 0.01;
+
+                if ($noticeChanged) {
+                    $activeStudentCardActionNotice->fill([
+                        'reason' => $cardEligibility['reason'],
+                        'missing_profile_fields' => $missingFields,
+                        'amount_due' => $cardEligibility['amount_due'],
+                        'email_sent_at' => null,
+                    ])->save();
+                }
+            }
+        }
 
         // Initialize all variables to avoid undefined variable errors
         $attendanceRecords = collect();
@@ -1944,6 +1970,7 @@ class StudentController extends Controller
                 'profileDeadline',
                 'showProfileReminder',
                 'profileAccessRestricted',
+                'activeStudentCardActionNotice',
                 'attendanceRecords',
                 'approvedAttendances',
                 'totalDays',
@@ -2399,7 +2426,8 @@ class StudentController extends Controller
             'profileMissingFields',
             'profileDeadline',
             'showProfileReminder',
-            'profileAccessRestricted'
+            'profileAccessRestricted',
+            'activeStudentCardActionNotice'
         ));
     }
 
@@ -3049,60 +3077,27 @@ class StudentController extends Controller
             ]);
         }
 
-        $studentCardPaid = StudentTransaction::where('student_id', $student->id)
-            ->where('type', 'student_card')
-            ->whereIn('status', ['successful', 'paid'])
-            ->exists();
-
-        if (!$studentCardPaid) {
+        $eligibility = app(\App\Services\StudentCardEligibilityService::class)->check($student);
+        if (!$eligibility['eligible']) {
             return response()->json([
                 'success' => false,
-                'message' => 'Student must pay the Student Card fee (2,000 RWF) before generating an ID card.'
-            ]);
+                'message' => $eligibility['message'],
+                'eligibility' => $eligibility,
+            ], 422);
         }
-
-        $passportPhotoBase64 = null;
-
-        if ($student->passport_photo) {
-            $photoValue = $student->passport_photo;
-
-            if (strlen($photoValue) < 500 && Storage::disk('public')->exists($photoValue)) {
-                try {
-                    $passportPhotoBase64 = base64_encode(
-                        Storage::disk('public')->get($photoValue)
-                    );
-                } catch (\Exception $e) {
-                    Log::warning('Could not read passport photo from storage', [
-                        'student_id' => $student->id,
-                        'path'       => $photoValue,
-                        'error'      => $e->getMessage(),
-                    ]);
-                }
-            } elseif (strlen($photoValue) >= 500) {
-                $passportPhotoBase64 = $photoValue;
-            }
-        }
-
-        $studentCard = StudentCard::create([
-            'student_id'        => $student->id,
-            'reg_number'        => $student->reg_number,
-            'course'            => $student->course->course_name ?? '',
-            'branch'            => $student->branch->name ?? '',
-            'passport_photo'    => $passportPhotoBase64,
-            'qr_code'           => null,
-            'verification_url'  => null,
-            'academic_year'     => $student->academicYear->year ?? date('Y'),
-            'card_generated_by' => $actorName,
-            'generated_at'      => now(),
-        ]);
 
         try {
-            $this->refreshStudentCardQr($studentCard);
-        } catch (\Exception $e) {
-            $studentCard->delete();
+            $studentCard = app(\App\Services\StudentCardIssueService::class)
+                ->issue($student, $actorName);
+        } catch (\DomainException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        } catch (\Throwable $e) {
             Log::error('QR code generation failed', [
                 'student_id' => $student->id,
-                'error'      => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
 
             return response()->json([
@@ -3146,10 +3141,12 @@ class StudentController extends Controller
 
     public function listStudentCards()
     {
-        $cards = StudentCard::with('student')->latest()->paginate(20);
+        $cards = StudentCard::with([
+            'student.course',
+            'student.branch',
+            'student.academicYear',
+        ])->latest()->paginate(20);
         $schoolInfo = \App\Models\SchoolInformation::getActive();
-        $schoolName = $schoolInfo->school_name ?? config('app.name', 'Excellent Servant Academy');
-        $logoUrl = $schoolInfo->logo_url ?? \App\Helpers\LogoHelper::getLogoUrl();
 
         foreach ($cards as $card) {
             if (!$card->verification_url || !$card->qr_code) {
@@ -3164,26 +3161,12 @@ class StudentController extends Controller
             }
         }
 
-        return view('students.StudentCard', compact('cards', 'schoolName', 'logoUrl'));
+        return view('students.StudentCard', compact('cards', 'schoolInfo'));
     }
 
     private function refreshStudentCardQr(StudentCard $studentCard): void
     {
-        $verificationUrl = \Illuminate\Support\Facades\URL::signedRoute(
-            'public.student-card.verify',
-            ['studentCard' => $studentCard->id]
-        );
-
-        $qrSvg = \QrCode::size(220)
-            ->margin(1)
-            ->errorCorrection('H')
-            ->encoding('UTF-8')
-            ->generate($verificationUrl);
-
-        $studentCard->forceFill([
-            'verification_url' => $verificationUrl,
-            'qr_code' => 'data:image/svg+xml;base64,' . base64_encode((string) $qrSvg),
-        ])->save();
+        app(\App\Services\StudentCardIssueService::class)->refreshVerificationQr($studentCard);
     }
 
     // =========================================================================
@@ -3230,47 +3213,15 @@ class StudentController extends Controller
                 continue;
             }
 
-            $hasPaid = StudentTransaction::where('student_id', $student->id)
-                ->where('type', 'student_card')
-                ->whereIn('status', ['successful', 'paid'])
-                ->exists();
-
-            if (!$hasPaid) {
+            $eligibility = app(\App\Services\StudentCardEligibilityService::class)->check($student);
+            if (!$eligibility['eligible']) {
                 $skipped++;
                 continue;
             }
 
-            $passportPhotoBase64 = null;
-            if ($student->passport_photo) {
-                $photoValue = $student->passport_photo;
-                if (strlen($photoValue) < 500 && Storage::disk('public')->exists($photoValue)) {
-                    try {
-                        $passportPhotoBase64 = base64_encode(Storage::disk('public')->get($photoValue));
-                    } catch (\Exception $e) {
-                        // Non-fatal
-                    }
-                } elseif (strlen($photoValue) >= 500) {
-                    $passportPhotoBase64 = $photoValue;
-                }
-            }
-
-            $studentCard = StudentCard::create([
-                'student_id'        => $student->id,
-                'reg_number'        => $student->reg_number,
-                'course'            => $student->course->course_name ?? '',
-                'branch'            => $student->branch->name ?? '',
-                'passport_photo'    => $passportPhotoBase64,
-                'qr_code'           => null,
-                'verification_url'  => null,
-                'academic_year'     => $student->academicYear->year ?? date('Y'),
-                'card_generated_by' => $actorName,
-                'generated_at'      => now(),
-            ]);
-
             try {
-                $this->refreshStudentCardQr($studentCard);
-            } catch (\Exception $e) {
-                $studentCard->delete();
+                app(\App\Services\StudentCardIssueService::class)->issue($student, $actorName);
+            } catch (\Throwable $e) {
                 Log::error('Bulk QR generation failed for student', [
                     'student_id' => $student->id,
                     'error'      => $e->getMessage(),
@@ -3282,7 +3233,7 @@ class StudentController extends Controller
             $generated++;
         }
 
-        return back()->with('success', "{$generated} student card(s) generated. {$skipped} skipped (already exists or fee not paid).");
+        return back()->with('success', "{$generated} student card(s) generated. {$skipped} skipped because a card exists or eligibility requirements are incomplete.");
     }
 
     public function verifyStudentCard(Request $request, StudentCard $studentCard)
@@ -3309,19 +3260,17 @@ class StudentController extends Controller
         }
 
         $activeStudent = !$student->is_blocked;
-        $academicYear = $student->academicYear;
-        $academicYearActive = $academicYear
-            ? $academicYear->resolveStatus() === 'active'
-            : true;
 
-        if (!$activeStudent || !$academicYearActive) {
+        if (!$activeStudent || !$studentCard->issued_at || $studentCard->isExpired()) {
             return response()->view('public.student-card-verification', [
                 'verified' => false,
                 'card' => $studentCard,
                 'student' => $student,
                 'reason' => !$activeStudent
                     ? 'The student account is inactive or blocked.'
-                    : 'The academic year for this card is expired or not active.',
+                    : (!$studentCard->issued_at
+                        ? 'The card issue date is unavailable, so its validity cannot be confirmed.'
+                        : 'This student card has expired.'),
             ], 410);
         }
 
@@ -3871,6 +3820,10 @@ class StudentController extends Controller
                 return response()->json(['success' => false, 'message' => 'Student card not found for this academic year', 'data' => null], 404);
             }
 
+            if ($studentCard->isExpired()) {
+                return response()->json(['success' => false, 'message' => 'Student card has expired', 'data' => null], 410);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Student verified successfully',
@@ -3884,6 +3837,7 @@ class StudentController extends Controller
                     'email'             => $student->email,
                     'phone'             => $student->phone,
                     'sex'               => $student->sex,
+                    'valid_until'       => $studentCard->expires_at?->toDateString(),
                     'card_generated_at' => $studentCard->generated_at,
                     'verification_time' => now()->format('Y-m-d H:i:s'),
                 ],

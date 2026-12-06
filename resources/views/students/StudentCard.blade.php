@@ -4,13 +4,12 @@
 
 @section('content')
 @php
-    $schoolInfo = \App\Models\SchoolInformation::getActive();
-    $schoolName = $schoolInfo->school_name ?? config('app.name', 'Excellent Servant Academy');
-    $schoolAddress = 'Kigali, Ndamage House, 2nd Floor';
-    $schoolPhone = $schoolInfo->phone ?? '+250 788 525 247';
-    $schoolEmail = $schoolInfo->email ?? 'info@excellentservantacademy.com';
-    $schoolWebsite = $schoolInfo->website ?? 'www.excellentservantacademy.com';
-    $logoUrl = $schoolInfo ? $schoolInfo->logo_url : \App\Helpers\LogoHelper::getLogoUrl();
+    $schoolName = trim((string) ($schoolInfo?->school_name ?? '')) ?: 'School name not configured';
+    $schoolAddress = trim((string) ($schoolInfo?->address ?? ''));
+    $schoolPhone = trim((string) ($schoolInfo?->phone ?? ''));
+    $schoolEmail = trim((string) ($schoolInfo?->email ?? ''));
+    $schoolWebsite = trim((string) ($schoolInfo?->website ?? ''));
+    $logoUrl = $schoolInfo?->logo_url;
 @endphp
 
 <div class="container-fluid py-4 student-cards-page">
@@ -125,7 +124,7 @@
                             <td>{{ $card->course ?: '—' }}</td>
                             <td>{{ $card->branch ?: '—' }}</td>
                             <td>{{ $card->academic_year ?: '—' }}</td>
-                            <td class="text-nowrap">{{ $card->generated_at ? \Carbon\Carbon::parse($card->generated_at)->format('M d, Y') : '—' }}</td>
+                            <td class="text-nowrap">{{ $card->issued_at?->format('M d, Y') ?? 'Not recorded' }}</td>
                             <td>
                                 @if($card->qr_code && $card->verification_url)
                                     <span class="badge rounded-pill text-bg-success">Ready</span>
@@ -602,58 +601,66 @@
         width: 680px;
         max-width: 100%;
         height: auto;
-        aspect-ratio: 680 / 428;
+        aspect-ratio: 85.6 / 53.98;
         border-radius: 12px;
         font-family: 'Segoe UI', Roboto, Arial, sans-serif;
         color: #0f172a;
     }
-    .cr80-front { display: flex; flex-direction: column; }
+    .cr80-front {
+        display: flex;
+        flex-direction: column;
+        background:
+            radial-gradient(ellipse at 100% 0%, rgba(15, 118, 110, .16), transparent 40%),
+            linear-gradient(135deg, #f8fbff 0%, #edf4fb 62%, #e1f1ef 100%);
+    }
     .cr80-front .front-header {
-        height: 78px;
-        min-height: 78px;
-        padding: 14px 22px;
+        height: 80px;
+        min-height: 80px;
+        padding: 13px 22px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        background: linear-gradient(90deg,#1d4ed8 0%,#2563eb 65%,#3b82f6 100%);
+        background: linear-gradient(112deg, #10243d 0%, #17445b 68%, #0f766e 100%);
         color: #fff;
+        border-bottom: 3px solid #d6ad63;
     }
-    .cr80-front .school-title { font-size: 20px; font-weight: 800; }
-    .cr80-front .school-address { margin-top: 2px; font-size: 12px; opacity: .92; }
-    .cr80-front .logo-badge { width: 52px; height: 52px; border-radius: 10px; background: #fff; padding: 4px; display: flex; align-items: center; justify-content: center; }
+    .cr80-front .school-title { font-size: 19px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+    .cr80-front .school-address { margin-top: 4px; font-size: 11px; opacity: .9; }
+    .cr80-front .logo-badge { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 10px; background: #fff; padding: 4px; display: flex; align-items: center; justify-content: center; color: #17445b; font-size: 27px; font-weight: 800; }
     .cr80-front .logo-badge img { width: 100%; height: 100%; object-fit: contain; }
-    .cr80-front .front-body { flex: 1; min-height: 0; padding: 18px 22px 16px; display: grid; grid-template-columns: 168px 1fr; gap: 20px; }
+    .cr80-front .front-body { flex: 1; min-height: 0; padding: 17px 22px 17px; display: grid; grid-template-columns: 164px minmax(0, 1fr); gap: 20px; }
     .cr80-front .photo-column { display: flex; flex-direction: column; gap: 6px; }
-    .cr80-front .photo-frame { width: 168px; height: 205px; border-radius: 12px; border: 2px solid #dbeafe; overflow: hidden; background: #f8fafc; display: flex; align-items: center; justify-content: center; }
+    .cr80-front .photo-frame { width: 164px; height: 228px; border-radius: 10px; border: 3px solid #fff; outline: 1px solid #c8d7e5; overflow: hidden; background: linear-gradient(145deg, #dce8f1, #f8fbff); display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 14px rgba(15, 35, 55, .14); }
     .cr80-front .photo-frame img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
-    .cr80-front .photo-placeholder { font-size: 28px; color: #94a3b8; font-weight: 800; }
-    .cr80-front .details-column { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
-    .cr80-front .student-identity { border-bottom: 2px solid #2563eb; padding-bottom: 8px; margin-bottom: 10px; }
-    .cr80-front .student-name { font-size: 22px; line-height: 1.12; font-weight: 800; text-transform: uppercase; }
-    .cr80-front .student-role { margin-top: 3px; color: #2563eb; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
-    .cr80-front .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+    .cr80-front .photo-placeholder { font-size: 38px; color: #42627b; font-weight: 800; }
+    .cr80-front .details-column { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+    .cr80-front .student-identity { border-bottom: 2px solid #17445b; padding-bottom: 9px; margin-bottom: 12px; }
+    .cr80-front .student-name { font-size: 21px; line-height: 1.14; font-weight: 800; color: #10243d; text-transform: uppercase; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+    .cr80-front .student-role { margin-top: 4px; color: #0f766e; font-size: 10px; font-weight: 800; letter-spacing: 1.1px; text-transform: uppercase; }
+    .cr80-front .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 14px; }
     .cr80-front .meta-item { display: flex; flex-direction: column; min-width: 0; }
-    .cr80-front .meta-label { color: #64748b; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; }
-    .cr80-front .meta-value { margin-top: 2px; color: #0f172a; font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
-    .cr80-front .meta-value.mono { color: #1e3a8a; font-family: 'Courier New', monospace; font-size: 12px; }
-    .cr80-front .front-contact-strip { margin-top: 10px; background: #f8fafc; border-left: 4px solid #2563eb; border-radius: 6px; padding: 8px 12px; display: flex; justify-content: space-between; gap: 12px; font-size: 11px; }
-    .cr80-back { display: flex; flex-direction: column; padding: 0; gap: 0; }
-    .cr80-back .back-header { height: 66px; padding: 10px 22px; background: #1e293b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+    .cr80-front .meta-label { color: #52677b; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .55px; }
+    .cr80-front .meta-value { margin-top: 3px; color: #10243d; font-size: 12px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+    .cr80-front .meta-value.mono { color: #164b63; font-family: 'Courier New', monospace; font-size: 11px; }
+    .cr80-front .front-contact-strip { margin-top: auto; background: #10243d; color: #fff; border-left: 4px solid #d6ad63; border-radius: 7px; padding: 9px 11px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; font-size: 10px; }
+    .cr80-front .front-contact-strip strong { color: #c9d8e5; }
+    .cr80-back { display: flex; flex-direction: column; padding: 0; gap: 0; background: linear-gradient(145deg, #f8fbff 0%, #e9f1f8 100%); }
+    .cr80-back .back-header { height: 66px; padding: 10px 22px; background: linear-gradient(112deg, #10243d, #17445b 72%, #0f766e); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; border-bottom: 3px solid #d6ad63; }
     .cr80-back .back-header .title { font-size: 15px; font-weight: 800; letter-spacing: .4px; }
     .cr80-back .back-header .sub { color: #cbd5e1; font-size: 11px; }
-    .cr80-back .back-body { flex: 1; min-height: 0; padding: 18px 22px 16px; display: flex; flex-direction: column; justify-content: space-between; }
-    .cr80-back .notice-box { height: 230px; background: #f8fafc; border: 1px solid #dbeafe; border-left: 4px solid #2563eb; border-radius: 12px; padding: 14px; display: grid; grid-template-columns: 1fr 112px; gap: 16px; align-items: center; }
+    .cr80-back .back-body { flex: 1; min-height: 0; padding: 17px 22px 15px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+    .cr80-back .notice-box { flex: 1; min-height: 210px; background: rgba(255,255,255,.72); border: 1px solid #c9d9e8; border-left: 5px solid #0f766e; border-radius: 12px; padding: 14px; display: grid; grid-template-columns: 1fr 112px; gap: 16px; align-items: center; box-shadow: 0 5px 14px rgba(15, 35, 55, .08); }
     .cr80-back .notice-copy { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
-    .cr80-back .notice-title { margin-bottom: 8px; color: #1d4ed8; font-size: 14px; font-weight: 800; text-align: center; }
+    .cr80-back .notice-title { margin-bottom: 8px; color: #0f766e; font-size: 14px; font-weight: 800; text-align: center; text-transform: uppercase; letter-spacing: .6px; }
     .cr80-back .notice-text { color: #334155; font-size: 11px; line-height: 1.45; text-align: center; }
     .cr80-back .notice-text p { margin: 0; }
     .cr80-back .notice-text p + p { margin-top: 8px; }
-    .cr80-back .qr-box { width: 112px; height: 112px; padding: 8px; border: 1px solid #bfdbfe; border-radius: 10px; background: #fff; text-align: center; }
-    .cr80-back .qr-caption { color: #1d4ed8; font-size: 8px; font-weight: 800; margin-bottom: 5px; text-transform: uppercase; }
+    .cr80-back .qr-box { width: 112px; height: 112px; padding: 8px; border: 1px solid #b6d2d3; border-radius: 10px; background: #fff; text-align: center; }
+    .cr80-back .qr-caption { color: #0f766e; font-size: 8px; font-weight: 800; margin-bottom: 5px; text-transform: uppercase; }
     .cr80-back .qr-box svg { width: 88px; height: 88px; display: block; margin: 0 auto; }
     .cr80-back .qr-box img { width: 88px; height: 88px; display: block; margin: 0 auto; }
-    .cr80-back .back-footer { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: center; min-height: 76px; border-top: 1px dashed #cbd5e1; }
-    .cr80-back .office-info { font-size: 10px; line-height: 1.45; color: #475569; text-align: center; }
+    .cr80-back .back-footer { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: center; min-height: 76px; border-top: 1px dashed #a9bdca; }
+    .cr80-back .office-info { font-size: 9px; line-height: 1.4; color: #334b5f; text-align: center; overflow-wrap: anywhere; }
     .cr80-back .signature-block { text-align: center; }
     .cr80-back .signature-line { width: 170px; height: 26px; margin: 0 auto 4px; border-bottom: 1.5px solid #334155; }
     .cr80-back .signature-image { width: 170px; height: 32px; object-fit: contain; object-position: center bottom; display: block; margin: 0 auto; }
@@ -714,7 +721,7 @@
 
     .student-card-preview-modal .modal-dialog { max-width: 1080px; }
     .student-card-preview-modal .modal-content { overflow: hidden; border: 0; border-radius: 18px; box-shadow: 0 24px 70px rgba(15, 23, 42, .24); }
-    .student-card-preview-modal .modal-header { padding: 20px 26px; border: 0; color: #fff; background: linear-gradient(115deg, #172554, #1d4ed8 70%, #3b82f6); }
+    .student-card-preview-modal .modal-header { padding: 20px 26px; border: 0; color: #fff; background: linear-gradient(115deg, #10243d, #17445b 70%, #0f766e); }
     .student-card-preview-modal .modal-title { color: #fff; font-size: 1.15rem; }
     .student-card-preview-modal .modal-header p { margin-top: 4px; color: #dbeafe !important; }
     .student-card-preview-modal .btn-close { filter: invert(1) grayscale(100%) brightness(200%); opacity: .9; }
@@ -722,7 +729,7 @@
     .student-card-preview-modal .card-view-tabs { gap: 8px; border: 0; }
     .student-card-preview-modal .card-view-tabs .nav-link { padding: 9px 16px; border: 1px solid #dbe4ef; border-radius: 999px; color: #475569; background: #fff; font-weight: 700; }
     .student-card-preview-modal .card-view-tabs .nav-link:hover { border-color: #93c5fd; color: #1d4ed8; }
-    .student-card-preview-modal .card-view-tabs .nav-link.active { border-color: #1d4ed8; color: #fff; background: #1d4ed8; box-shadow: 0 4px 12px rgba(29, 78, 216, .2); }
+    .student-card-preview-modal .card-view-tabs .nav-link.active { border-color: #17445b; color: #fff; background: #17445b; box-shadow: 0 4px 12px rgba(23, 68, 91, .2); }
     .student-card-preview-modal .modal-footer { gap: 8px; padding: 14px 20px; border-color: #e2e8f0; background: #fff; }
     .student-card-preview-modal .modal-footer .btn-group { margin: 0 !important; }
     .student-card-preview-modal .card-export-feedback { padding: 10px 14px; border-radius: 10px; font-size: .9rem; }
@@ -817,12 +824,12 @@ function printStudentCard(cardId, side) {
             return;
         }
         printContent = `
-            <div style="display: flex; flex-direction: column; gap: 10mm; align-items: center;">
-                <div style="margin-bottom: 5mm; font-size: 10pt; font-weight: bold;">FRONT SIDE</div>
+            <section class="print-side">
                 ${frontElement.outerHTML}
-                <div style="page-break-before: always; margin-bottom: 5mm; font-size: 10pt; font-weight: bold;">BACK SIDE</div>
+            </section>
+            <section class="print-side">
                 ${backElement.outerHTML}
-            </div>
+            </section>
         `;
         printTitle = 'Student ID Card - Both Sides';
     }
@@ -966,10 +973,50 @@ function printStudentCard(cardId, side) {
             .cr80-back .signature-image { width: 24mm; height: 5mm; object-fit: contain; object-position: center bottom; margin: 0 auto; }
             .cr80-back .signature-label { font-size: 3.5pt; font-weight: bold; }
             .cr80-back .signature-role { font-size: 3pt; }
-            @page { size: A4; margin: 10mm; }
+            @page { size: 85.6mm 53.98mm; margin: 0; }
+            html, body { width: 85.6mm; height: 53.98mm; margin: 0; padding: 0; }
+            .print-side { width: 85.6mm; height: 53.98mm; page-break-after: always; break-after: page; }
+            .print-side:last-child { page-break-after: auto; break-after: auto; }
+            .cr80-card { width: 85.6mm; height: 53.98mm; max-width: none; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+            .cr80-front { background: linear-gradient(135deg,#f8fbff 0%,#edf4fb 62%,#e1f1ef 100%); }
+            .cr80-front .front-header { height: 10mm; min-height: 10mm; padding: 1.4mm 2.7mm; background: linear-gradient(112deg,#10243d,#17445b 68%,#0f766e); border-bottom: .4mm solid #d6ad63; }
+            .cr80-front .school-title { font-size: 7pt; line-height: 1.1; }
+            .cr80-front .school-address { margin-top: .5mm; font-size: 4pt; }
+            .cr80-front .logo-badge { width: 7mm; height: 7mm; flex-basis: 7mm; padding: .5mm; border-radius: 1.2mm; font-size: 4.5pt; }
+            .cr80-front .front-body { padding: 1.8mm 2.7mm; grid-template-columns: 20.5mm minmax(0,1fr); gap: 2.4mm; }
+            .cr80-front .photo-frame { width: 20.5mm; height: 29mm; border-width: .4mm; border-radius: 1.3mm; }
+            .cr80-front .photo-placeholder { font-size: 10pt; }
+            .cr80-front .details-column { gap: 1.5mm; }
+            .cr80-front .student-identity { padding-bottom: 1mm; margin-bottom: 1.2mm; }
+            .cr80-front .student-name { font-size: 7.3pt; line-height: 1.12; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+            .cr80-front .student-role { margin-top: .5mm; font-size: 3.5pt; letter-spacing: .3pt; }
+            .cr80-front .meta-grid { gap: 1.3mm 1.8mm; }
+            .cr80-front .meta-label { font-size: 3.5pt; letter-spacing: .15pt; }
+            .cr80-front .meta-value { margin-top: .3mm; font-size: 4.6pt; line-height: 1.15; overflow-wrap: anywhere; }
+            .cr80-front .meta-value.mono { font-size: 4.3pt; }
+            .cr80-front .front-contact-strip { margin-top: auto; padding: .9mm 1.2mm; border-left-width: .6mm; border-radius: 1mm; gap: .7mm 1.2mm; font-size: 3.8pt; }
+            .cr80-back { background: linear-gradient(145deg,#f8fbff,#e9f1f8); }
+            .cr80-back .back-header { height: 9mm; padding: 1mm 2.7mm; background: linear-gradient(112deg,#10243d,#17445b 72%,#0f766e); border-bottom: .4mm solid #d6ad63; }
+            .cr80-back .back-header .title { font-size: 5pt; line-height: 1.1; }
+            .cr80-back .back-header .sub { font-size: 3.8pt; }
+            .cr80-back .back-body { padding: 1.8mm 2.7mm 1.5mm; gap: 1.3mm; }
+            .cr80-back .notice-box { min-height: 0; padding: 1.4mm; grid-template-columns: minmax(0,1fr) 16mm; gap: 1.6mm; border-left-width: .7mm; border-radius: 1.5mm; }
+            .cr80-back .notice-title { margin-bottom: .8mm; font-size: 5pt; }
+            .cr80-back .notice-text { font-size: 3.8pt; line-height: 1.3; }
+            .cr80-back .notice-text p + p { margin-top: .8mm; }
+            .cr80-back .qr-box { width: 16mm; height: 16mm; padding: .8mm; border-radius: 1.2mm; }
+            .cr80-back .qr-caption { margin-bottom: .4mm; font-size: 3pt; }
+            .cr80-back .qr-box svg, .cr80-back .qr-box img { width: 12.8mm; height: 12.8mm; }
+            .cr80-back .back-footer { min-height: 10mm; grid-template-columns: 1.3fr 1fr; gap: 1.5mm; }
+            .cr80-back .office-info { font-size: 3.5pt; line-height: 1.25; }
+            .cr80-back .signature-line { width: 22mm; height: 3mm; }
+            .cr80-back .signature-image { width: 22mm; height: 4mm; }
+            .cr80-back .signature-label { font-size: 3.5pt; }
+            .cr80-back .signature-role { font-size: 3pt; }
             @media print {
-                body { padding: 0; }
+                html, body { margin: 0; padding: 0; }
                 .cr80-card { page-break-inside: avoid; }
+                * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             }
         </style></head><body>${printContent}</body></html>`);
     printWindow.document.close();
@@ -1044,8 +1091,11 @@ function captureStudentCardCanvas(cardElement) {
 
     return imagesReady
         .then(function () {
+            const targetPixelWidth = Math.round((85.6 / 25.4) * 300);
+            const exportScale = targetPixelWidth / cardClone.getBoundingClientRect().width;
+
             return window.html2canvas(cardClone, {
-                scale: 3,
+                scale: exportScale,
                 useCORS: true,
                 backgroundColor: '#ffffff',
                 logging: false
@@ -1080,25 +1130,18 @@ function downloadStudentCardPDF(cardId, studentName) {
 
     const cardWidth = 85.6;
     const cardHeight = 53.98;
-    const margin = 10;
-    const xPos = (210 - cardWidth) / 2;
 
     Promise.all([
         captureStudentCardCanvas(frontElement),
         captureStudentCardCanvas(backElement)
     ]).then(function (canvases) {
-        const pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
-        pdf.setFontSize(10);
-        pdf.text('FRONT SIDE', xPos, margin);
-        pdf.addImage(canvases[0].toDataURL('image/png'), 'PNG', xPos, margin + 5, cardWidth, cardHeight);
-
-        pdf.addPage();
-        pdf.setFontSize(10);
-        pdf.text('BACK SIDE', xPos, margin);
-        pdf.addImage(canvases[1].toDataURL('image/png'), 'PNG', xPos, margin + 5, cardWidth, cardHeight);
+        const pdf = new window.jspdf.jsPDF('l', 'mm', [cardWidth, cardHeight]);
+        pdf.addImage(canvases[0].toDataURL('image/png'), 'PNG', 0, 0, cardWidth, cardHeight);
+        pdf.addPage([cardWidth, cardHeight], 'l');
+        pdf.addImage(canvases[1].toDataURL('image/png'), 'PNG', 0, 0, cardWidth, cardHeight);
 
         pdf.save('student_card_both_' + String(studentName || 'student').trim().replace(/[^a-z0-9_-]+/gi, '_') + '.pdf');
-        showStudentCardFeedback(cardId, 'The two-page student card PDF is ready to download.', 'success');
+        showStudentCardFeedback(cardId, 'The two-page CR80 student card PDF is ready to download.', 'success');
     }).catch(function (error) {
         console.error('PDF generation failed:', error);
         showStudentCardFeedback(cardId, 'PDF export failed. Check that both card images load, then try again.', 'danger');

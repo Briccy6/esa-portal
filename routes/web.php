@@ -845,6 +845,9 @@ Route::prefix('staff')->name('staff.')->group(function () {
         
         // Accountant Dashboard Routes (new)
         Route::middleware(['role:accountant,admin'])->prefix('accountant')->name('accountant.')->group(function () {
+            Route::get('/student-cards', [\App\Http\Controllers\AccountantStudentCardController::class, 'index'])->name('student-cards.index');
+            Route::post('/student-cards/{student}/generate', [\App\Http\Controllers\AccountantStudentCardController::class, 'generate'])->name('student-cards.generate');
+            Route::post('/student-cards/{student}/notify', [\App\Http\Controllers\AccountantStudentCardController::class, 'notify'])->name('student-cards.notify');
             Route::get('/dashboard', [AccountantDashboardController::class, 'index'])->name('dashboard');
             Route::post('/dashboard/filter-payment-percentage', [AccountantDashboardController::class, 'filterByPaymentPercentage'])->name('dashboard.filter-payment-percentage');
             Route::get('/no-payment-students', [AccountantDashboardController::class, 'noPaymentStudents'])->name('no-payment-students');

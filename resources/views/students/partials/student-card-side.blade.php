@@ -1,16 +1,15 @@
 @php
-    $studentName = strtoupper($card->student->full_name ?? 'Unknown Student');
-    $regNumber = $card->reg_number ?: ($card->student->reg_number ?? '—');
-    $course = $card->course ?: ($card->student->course->course_name ?? '—');
-    $branch = $card->branch ?: ($card->student->branch->name ?? '—');
-    $academicYear = $card->academic_year ?: ($card->student->academicYear->year ?? '—');
-    $shift = strtolower((string) ($card->student->shift ?? ''));
+    $student = $card->student;
+    $studentName = strtoupper($student?->full_name ?: 'Student name not recorded');
+    $regNumber = $student?->reg_number ?: ($card->reg_number ?: 'Not recorded');
+    $course = $student?->course?->course_name ?: ($card->course ?: 'Not recorded');
+    $branch = $student?->branch?->name ?: ($card->branch ?: 'Not recorded');
+    $academicYear = $student?->academicYear?->year ?: ($card->academic_year ?: 'Not recorded');
+    $shift = strtolower((string) ($student?->shift ?? ''));
     $shiftLabel = $shift === 'morning' ? 'Day' : ($shift !== '' ? ucfirst($shift) : 'Not recorded');
-    $academicYearRecord = $card->student->academicYear ?? null;
-    $validUntil = $academicYearRecord && $academicYearRecord->expiry_date
-        ? \Carbon\Carbon::parse($academicYearRecord->expiry_date)->format('M d, Y')
-        : 'End of Academic Year';
-    $photoValue = $card->passport_photo ?: ($card->student->passport_photo ?? null);
+    $issuedOn = $card->issued_at?->format('M d, Y') ?? 'Not recorded';
+    $validUntil = $card->expires_at?->format('M d, Y') ?? 'Not recorded';
+    $photoValue = $student?->passport_photo ?: ($card->passport_photo ?? null);
     $studentPhotoUrl = null;
     if ($photoValue) {
         if (str_starts_with($photoValue, 'data:image/')) {
@@ -24,8 +23,8 @@
             $studentPhotoUrl = $photoValue;
         }
     }
-    $signatoryName = $schoolInfo->principal_name ?? 'Academic Registrar';
-    $signatureUrl = $schoolInfo->principal_signature_url ?? null;
+    $signatoryName = trim((string) ($schoolInfo?->principal_name ?? '')) ?: 'Name not recorded';
+    $signatureUrl = $schoolInfo?->principal_signature_url;
 @endphp
 
 @if($side === 'front')
@@ -33,9 +32,15 @@
     <div class="front-header">
         <div>
             <div class="school-title">{{ $schoolName }}</div>
-            <div class="school-address">{{ $schoolAddress }}</div>
+            @if($schoolAddress)<div class="school-address">{{ $schoolAddress }}</div>@endif
         </div>
-        <div class="logo-badge"><img src="{{ \App\Helpers\LogoHelper::getLogoUrl() }}" alt="Excellent Servant Academy logo"></div>
+        <div class="logo-badge">
+            @if($logoUrl)
+                <img src="{{ $logoUrl }}" alt="{{ $schoolName }} logo">
+            @else
+                <span>{{ strtoupper(substr($schoolName, 0, 1)) }}</span>
+            @endif
+        </div>
     </div>
     <div class="front-body">
         <div class="photo-column">
@@ -62,8 +67,9 @@
                 </div>
             </div>
             <div class="front-contact-strip">
-                <span><strong>Phone:</strong> {{ $card->student->phone ?: 'Not provided' }}</span>
-                <span><strong>Valid Until:</strong> {{ $validUntil }}</span>
+                <span><strong>Phone:</strong> {{ $student?->phone ?: 'Not recorded' }}</span>
+                <span><strong>Issued:</strong> {{ $issuedOn }}</span>
+                <span><strong>Valid until:</strong> {{ $validUntil }}</span>
             </div>
         </div>
     </div>
@@ -71,7 +77,7 @@
 @else
 <div id="{{ $idPrefix }}{{ $card->id }}" class="cr80-card cr80-back">
     <div class="back-header">
-        <div class="title">EXCELLENT SERVANT ACADEMY — STUDENT CARD</div>
+        <div class="title">{{ strtoupper($schoolName) }} — STUDENT CARD</div>
         <div class="sub">{{ $regNumber }}</div>
     </div>
     <div class="back-body">
@@ -98,9 +104,14 @@
         </div>
         <div class="back-footer">
             <div class="office-info">
-                <strong>{{ $schoolWebsite }}</strong><br>
-                {{ $schoolAddress }}<br>
-                {{ $schoolPhone }} • {{ $schoolEmail }}
+                @if($schoolWebsite)<strong>{{ $schoolWebsite }}</strong><br>@endif
+                @if($schoolAddress){{ $schoolAddress }}<br>@endif
+                @if($schoolPhone){{ $schoolPhone }}@endif
+                @if($schoolPhone && $schoolEmail) • @endif
+                @if($schoolEmail){{ $schoolEmail }}@endif
+                @unless($schoolWebsite || $schoolAddress || $schoolPhone || $schoolEmail)
+                    School contact details not recorded
+                @endunless
             </div>
             <div class="signature-block">
                 @if($signatureUrl)
@@ -109,7 +120,7 @@
                     <div class="signature-line"></div>
                 @endif
                 <div class="signature-label">{{ $signatoryName }}</div>
-                <div class="signature-role">Academic Registrar / Director<br>Authorized Signature</div>
+                <div class="signature-role">Authorized Signature</div>
             </div>
         </div>
     </div>
