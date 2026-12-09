@@ -163,8 +163,13 @@ class AnnouncementService
             return ['public', 'all'];
         }
 
-        // Only include 'all' if it's a specific audience, don't include 'public'
-        $values = [$audience, 'all'];
+        if ($audience === 'all') {
+            return ['all'];
+        }
+
+        // For specific audiences, only include that audience (not 'all' or 'public')
+        // This ensures teachers-only announcements don't show to staff
+        $values = [$audience];
 
         if (in_array($audience, ['dos', 'accountant'], true)) {
             $values[] = 'staff';
