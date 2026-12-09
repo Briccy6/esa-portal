@@ -408,6 +408,17 @@
                         @endforeach
                     </select>
                 </div>
+                @if(auth('admin')->check() && isset($admins))
+                <div class="col-md-3">
+                    <label class="form-label">Created By</label>
+                    <select name="created_by" class="form-select">
+                        <option value="">All Admins</option>
+                        @foreach($admins as $admin)
+                            <option value="{{ $admin->id }}" {{ request('created_by') == $admin->id ? 'selected' : '' }}>{{ $admin->first_name }} {{ $admin->last_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
                 <div class="col-md-3">
                     <label class="form-label">&nbsp;</label>
                     <div>
@@ -444,6 +455,10 @@
                                 <span><i class="fas fa-book"></i> {{ $exam->subject }}</span> •
                                 <span><i class="fas fa-layer-group"></i> {{ $exam->courses->pluck('course_name')->join(', ') }}</span> •
                                 <span><i class="fas fa-calendar"></i> {{ $exam->class_date->format('M d, Y') }}</span>
+                                @if($exam->createdBy)
+                                •
+                                <span><i class="fas fa-user"></i> Created by {{ $exam->createdBy->first_name }} {{ $exam->createdBy->last_name }}</span>
+                                @endif
                             </div>
                         </div>
                         <div>

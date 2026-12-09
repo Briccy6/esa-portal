@@ -78,7 +78,26 @@ class ExamController extends Controller
                 $exams = Exam::with(['courses', 'lessons'])->latest()->paginate(10);
             }
         } elseif (auth('admin')->check()) {
-            $exams = Exam::with(['courses', 'lessons'])->latest()->paginate(10);
+            $examQuery = Exam::with(['courses', 'lessons', 'createdBy']);
+
+            // Filter by creator if specified
+            if (request()->has('created_by') && request()->created_by) {
+                $examQuery->where('created_by', request()->created_by);
+            }
+
+            // Search by title or subject
+            if (request()->has('search') && request()->search) {
+                $examQuery->where(function($q) {
+                    $q->where('title', 'like', '%' . request()->search . '%')
+                      ->orWhere('subject', 'like', '%' . request()->search . '%');
+                });
+            }
+
+            $exams = $examQuery->latest()->paginate(10);
+            $courses = Course::all();
+            $admins = \App\Models\Admin::orderBy('first_name')->get();
+
+            return view('exams.index', compact('exams', 'courses', 'admins'));
         } else {
             $exams = Exam::with(['courses', 'lessons'])->latest()->paginate(10);
         }
