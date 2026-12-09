@@ -281,8 +281,13 @@ public function index()
         $students = [];
         
         foreach ($marks as $mark) {
+            // Skip marks with missing relationships (orphaned records)
+            if (!$mark->student || !$mark->course || !$mark->branch || !$mark->lesson) {
+                continue;
+            }
+
             $termId = $mark->term_id ?: 'no-term';
-            
+
             // Handle term_id = 0 as no-term as well
             if ($mark->term_id == 0 || $mark->term_id === null) {
                 $termId = 'no-term';
@@ -300,7 +305,7 @@ public function index()
                 $assessment['id'],
             ]);
             $studentId = $mark->student_id;
-            
+
             // Collect unique students
             if (!isset($students[$studentId])) {
                 $students[$studentId] = [
