@@ -23,7 +23,13 @@ class Course extends Model
     'practical_fee',
     'trip_fee',
     'discount_fee',
+    'created_by',
 ];
+    public function createdBy()
+    {
+        return $this->belongsTo(\App\Models\Admin::class, 'created_by');
+    }
+
      public function lessons()
     {
         return $this->hasMany(Lesson::class, 'course_id');

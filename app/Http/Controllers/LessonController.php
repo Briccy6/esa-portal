@@ -193,6 +193,7 @@ class LessonController extends Controller
         $lesson->max_exam_marks = $validated['max_exam_marks'] ?? 100;
         $lesson->lesson_weight = $validated['lesson_weight']; // <-- add this line
         $lesson->academic_year_id = $validated['academic_year_id'];
+        $lesson->created_by = auth('admin')->check() ? auth('admin')->id() : null;
         $lesson->save();
 
         // Attach terms
@@ -245,6 +246,7 @@ class LessonController extends Controller
             $lesson->max_exam_marks = $validated['max_exam_marks'] ?? 100;
             $lesson->lesson_weight = $validated['lesson_weight'];
             $lesson->academic_year_id = $validated['academic_year_id'];
+            $lesson->created_by = auth('admin')->check() ? auth('admin')->id() : null;
             $lesson->save();
 
             // Attach terms to the lesson

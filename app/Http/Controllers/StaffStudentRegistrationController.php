@@ -206,6 +206,7 @@ class StaffStudentRegistrationController extends Controller
                 'shift' => $validated['shift'],
                 'reg_number' => $this->registrationService->generateUniqueRegNumber($course->abbreviation, $academicYear->year),
                 'password' => Hash::make($plainPassword),
+                'created_by' => auth('admin')->check() ? auth('admin')->id() : null,
             ]);
 
             $student->initializeTokens(10);

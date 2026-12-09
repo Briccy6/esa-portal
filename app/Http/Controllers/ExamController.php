@@ -275,6 +275,7 @@ class ExamController extends Controller
                 'exam_password' => $request->exam_password,
                 'is_active' => true, // Default to active
                 'subject' => '', // Default subject - can be derived from lesson_branch_course
+                'created_by' => auth('admin')->check() ? auth('admin')->id() : null,
             ];
             
             // Add optional fields if they exist in the database

@@ -16,6 +16,7 @@ class CourseTermFee extends Model
         'student_card_fee',
         'is_active',
         'notes',
+        'created_by',
     ];
 
     protected $casts = [
@@ -26,6 +27,11 @@ class CourseTermFee extends Model
         'student_card_fee' => 'decimal:2',
         'is_active' => 'boolean',
     ];
+
+    public function createdBy()
+    {
+        return $this->belongsTo(\App\Models\Admin::class, 'created_by');
+    }
 
     public function course()
     {

@@ -142,6 +142,7 @@ class CourseController extends Controller
             'practical_fee'    => $request->input('practical_fee', 0),
             'trip_fee'         => $request->input('trip_fee', 0),
             'discount_fee'     => $request->input('discount_fee', 0),
+            'created_by'       => auth('admin')->check() ? auth('admin')->id() : null,
         ]);
 
         $randomNumber = rand(100, 999);
@@ -162,6 +163,7 @@ class CourseController extends Controller
                     'trip_fee' => $termFeeData['trip_fee'],
                     'student_card_fee' => 2000, // Fixed fee per term
                     'is_active' => true,
+                    'created_by' => auth('admin')->check() ? auth('admin')->id() : null,
                 ]);
             }
         }
@@ -489,6 +491,7 @@ public function copyFeeStructures(Request $request)
                 'notify_students' => $sourceFee->notify_students,
                 'valid_from' => $sourceFee->valid_from,
                 'valid_until' => $sourceFee->valid_until,
+                'created_by' => auth('admin')->check() ? auth('admin')->id() : null,
             ]);
 
             $copiedCount++;

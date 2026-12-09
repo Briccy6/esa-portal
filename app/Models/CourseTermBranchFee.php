@@ -13,7 +13,7 @@ class CourseTermBranchFee extends Model
         'course_id', 'term_id', 'branch_id',
         'registration_fee', 'tuition_fee', 'practical_fee', 'trip_fee', 'student_card_fee', 'is_active',
         'is_practical_mandatory', 'is_trip_mandatory', 'practical_due_date', 'trip_due_date',
-        'notify_students', 'valid_from', 'valid_until'
+        'notify_students', 'valid_from', 'valid_until', 'created_by'
     ];
 
     protected $casts = [
@@ -31,6 +31,11 @@ class CourseTermBranchFee extends Model
         'valid_from' => 'date',
         'valid_until' => 'date',
     ];
+
+    public function createdBy()
+    {
+        return $this->belongsTo(\App\Models\Admin::class, 'created_by');
+    }
 
     public function course()
     {

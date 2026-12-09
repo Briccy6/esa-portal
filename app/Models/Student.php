@@ -59,6 +59,7 @@ class Student extends Authenticatable
         'google_token',
         'google_refresh_token',
         'google_avatar',
+        'created_by',
     ];
 
     protected $casts = [
@@ -141,6 +142,11 @@ class Student extends Authenticatable
     /**
      * Relationships
      */
+
+    public function createdBy()
+    {
+        return $this->belongsTo(\App\Models\Admin::class, 'created_by');
+    }
 
     public function academicYear()
     {

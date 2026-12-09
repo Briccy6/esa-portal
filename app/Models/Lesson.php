@@ -21,7 +21,13 @@ class Lesson extends Model
         'academic_year_id',
         'status',
         'ended_at',
+        'created_by',
     ];
+
+    public function createdBy()
+    {
+        return $this->belongsTo(\App\Models\Admin::class, 'created_by');
+    }
 
     public function teacher()
     {
