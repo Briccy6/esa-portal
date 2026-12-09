@@ -166,7 +166,7 @@
                     </div>
                 @else
                     <p class="text-muted">No questions added yet</p>
-                    <a href="{{ route('dos.exams.questions.index', $exam->id) }}" class="btn btn-primary btn-sm">
+                    <a href="{{ route('dos.exams.questions', $exam->id) }}" class="btn btn-primary btn-sm">
                         <i class="bi bi-plus-circle me-1"></i> Add Questions
                     </a>
                 @endif
