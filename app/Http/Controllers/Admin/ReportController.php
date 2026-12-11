@@ -170,6 +170,17 @@ class ReportController extends Controller
             ->orderBy('lesson_id')
             ->get();
 
+        // Filter by term if selected - lessons belong to terms through lesson_term pivot
+        if ($termId) {
+            $lessonAssignments = $lessonAssignments->filter(function ($assignment) use ($termId) {
+                // Check if this lesson is assigned to the selected term
+                return \DB::table('lesson_term')
+                    ->where('lesson_id', $assignment->lesson_id)
+                    ->where('term_id', $termId)
+                    ->exists();
+            });
+        }
+
         // Get all teacher IDs
         $teacherIds = $lessonAssignments->pluck('teacher_id')->filter()->unique();
         $teachers = Teacher::whereIn('id', $teacherIds)->get()->keyBy('id');
