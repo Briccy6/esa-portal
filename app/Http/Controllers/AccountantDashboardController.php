@@ -6,6 +6,10 @@ use App\Services\AccountantDashboardService;
 use App\Services\OptionalFeeResponseAnalytics;
 use Illuminate\Http\Request;
 use App\Services\AcademicYearContext;
+use App\Models\Student;
+use App\Models\StudentTransaction;
+use App\Models\StudentTermTransfer;
+use Illuminate\Support\Facades\DB;
 
 class AccountantDashboardController extends Controller
 {
@@ -112,6 +116,138 @@ class AccountantDashboardController extends Controller
             'count' => $studentsWithFees->count(),
             'students' => $studentsWithFees,
         ]);
+    }
+
+    /**
+     * Display student term transfer page
+     */
+    public function studentTermTransfer(Request $request)
+    {
+        $academicYears = \App\Models\AcademicYear::orderBy('year', 'desc')->get();
+        $branches = auth()->guard('staff')->user()->branches;
+        $terms = \App\Models\Term::with('academicYear')->orderBy('start_date', 'desc')->get();
+
+        return view('accountant.student-term-transfer', compact(
+            'academicYears',
+            'branches',
+            'terms'
+        ));
+    }
+
+    /**
+     * Get students for term transfer (AJAX)
+     */
+    public function getStudentsForTransfer(Request $request)
+    {
+        $branchId = $request->get('branch_id');
+        $termId = $request->get('term_id');
+        $academicYearId = $request->get('academic_year_id');
+
+        $query = Student::with(['branch', 'course', 'academicYear'])
+            ->whereIn('branch_id', auth()->guard('staff')->user()->branches->pluck('id'));
+
+        if ($branchId) {
+            $query->where('branch_id', $branchId);
+        }
+
+        if ($termId) {
+            $query->where('academic_year_id', \App\Models\Term::find($termId)->academic_year_id);
+        }
+
+        if ($academicYearId) {
+            $query->where('academic_year_id', $academicYearId);
+        }
+
+        $students = $query->get();
+
+        return response()->json([
+            'success' => true,
+            'students' => $students->map(function($student) {
+                return [
+                    'id' => $student->id,
+                    'reg_number' => $student->reg_number,
+                    'full_name' => $student->full_name,
+                    'email' => $student->email,
+                    'phone' => $student->phone,
+                    'branch_name' => $student->branch->name ?? 'N/A',
+                    'course_name' => $student->course->course_name ?? 'N/A',
+                    'academic_year' => $student->academicYear->year ?? 'N/A',
+                ];
+            }),
+        ]);
+    }
+
+    /**
+     * Execute student term transfer
+     */
+    public function executeTermTransfer(Request $request)
+    {
+        $request->validate([
+            'student_id' => 'required|exists:students,id',
+            'to_term_id' => 'required|exists:terms,id',
+            'payment_action' => 'required|in:keep,delete,transfer',
+            'notes' => 'nullable|string',
+        ]);
+
+        $student = Student::findOrFail($request->student_id);
+        $toTerm = \App\Models\Term::findOrFail($request->to_term_id);
+        $paymentAction = $request->payment_action;
+        $notes = $request->notes;
+
+        // Get current term
+        $fromTerm = \App\Models\Term::where('academic_year_id', $student->academic_year_id)
+            ->where('start_date', '<=', now())
+            ->where('end_date', '>=', now())
+            ->first();
+
+        if (!$fromTerm) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not determine current term for student.',
+            ], 400);
+        }
+
+        DB::beginTransaction();
+        try {
+            // Update student's academic year to match the new term
+            $student->academic_year_id = $toTerm->academic_year_id;
+            $student->save();
+
+            // Handle payments based on action
+            if ($paymentAction === 'delete') {
+                // Delete all transactions for the student
+                StudentTransaction::where('student_id', $student->id)->delete();
+            } elseif ($paymentAction === 'transfer') {
+                // Update term_id on all transactions to the new term
+                StudentTransaction::where('student_id', $student->id)
+                    ->update(['term_id' => $toTerm->id]);
+            }
+            // If 'keep', do nothing with payments
+
+            // Record the transfer
+            StudentTermTransfer::create([
+                'student_id' => $student->id,
+                'from_term_id' => $fromTerm->id,
+                'to_term_id' => $toTerm->id,
+                'transferred_by' => auth()->guard('staff')->id(),
+                'payment_action' => $paymentAction,
+                'notes' => $notes,
+                'transferred_at' => now(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Student transferred successfully.',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to transfer student: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
