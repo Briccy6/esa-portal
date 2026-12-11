@@ -182,23 +182,36 @@ class AccountantDashboardController extends Controller
      */
     public function getStudentPaymentTranscript($studentId)
     {
-        $student = Student::with(['branch', 'course', 'academicYear'])->findOrFail($studentId);
-        
-        // Use StudentPaymentTranscript to get payment data
-        $transcript = new \App\Support\StudentPaymentTranscript($student);
-        $data = $transcript->getData();
-        
-        return response()->json([
-            'success' => true,
-            'student' => [
-                'full_name' => $student->full_name,
-                'reg_number' => $student->reg_number,
-            ],
-            'total_expected' => $data['total_expected'] ?? 0,
-            'total_paid' => $data['total_paid'] ?? 0,
-            'remaining' => $data['remaining'] ?? 0,
-            'rows' => $data['rows'] ?? [],
-        ]);
+        try {
+            $student = Student::with(['branch', 'course', 'academicYear'])->findOrFail($studentId);
+            
+            // Use StudentPaymentTranscript to get payment data
+            $transcript = new \App\Support\StudentPaymentTranscript($student);
+            $data = $transcript->getData();
+            
+            return response()->json([
+                'success' => true,
+                'student' => [
+                    'full_name' => $student->full_name,
+                    'reg_number' => $student->reg_number,
+                ],
+                'total_expected' => $data['total_expected'] ?? 0,
+                'total_paid' => $data['total_paid'] ?? 0,
+                'remaining' => $data['remaining'] ?? 0,
+                'rows' => $data['rows'] ?? [],
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Error loading student payment transcript', [
+                'student_id' => $studentId,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to load student details: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
