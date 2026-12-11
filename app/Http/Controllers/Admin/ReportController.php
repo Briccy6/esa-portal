@@ -162,13 +162,17 @@ class ReportController extends Controller
         $academicYears = AcademicYear::orderBy('year', 'desc')->get();
 
         // Get all lesson assignments (course-branch-lesson combinations)
-        $lessonAssignments = LessonBranchCourse::with(['lesson', 'course', 'branch', 'teacher'])
+        $lessonAssignments = LessonBranchCourse::with(['lesson', 'course', 'branch'])
             ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
             ->when($courseId, fn($q) => $q->where('course_id', $courseId))
             ->orderBy('branch_id')
             ->orderBy('course_id')
             ->orderBy('lesson_id')
             ->get();
+
+        // Get all teacher IDs
+        $teacherIds = $lessonAssignments->pluck('teacher_id')->filter()->unique();
+        $teachers = Teacher::whereIn('id', $teacherIds)->get()->keyBy('id');
 
         // Group assignments by lesson+course+branch and collect all teachers
         $groupedAssignments = [];
@@ -180,8 +184,9 @@ class ReportController extends Controller
                     'teachers' => []
                 ];
             }
-            if ($assignment->teacher) {
-                $groupedAssignments[$key]['teachers'][] = $assignment->teacher;
+            // Add teacher if exists
+            if ($assignment->teacher_id && isset($teachers[$assignment->teacher_id])) {
+                $groupedAssignments[$key]['teachers'][] = $teachers[$assignment->teacher_id];
             }
         }
 
@@ -199,16 +204,6 @@ class ReportController extends Controller
             if (!$lesson || !$course || !$branch) {
                 continue;
             }
-
-            // Log for debugging
-            \Log::info('Processing lesson assignment', [
-                'lesson_id' => $lesson->id,
-                'lesson_title' => $lesson->title,
-                'course_id' => $course->id,
-                'branch_id' => $branch->id,
-                'teacher_count' => count($teachers),
-                'teacher_names' => collect($teachers)->pluck('name')->implode(', '),
-            ]);
 
             // For each term, check if marks exist
             $termsToCheck = $termId ? [$termId] : $terms->pluck('id')->toArray();
