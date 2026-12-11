@@ -103,6 +103,7 @@
                                     $course = $assignment->course;
                                     $teacher = $assignment->teacher;
                                 @endphp
+                                @if($lesson && $branch && $course)
                                 <tr>
                                     <td><strong>{{ $lesson->title }}</strong></td>
                                     <td>{{ $branch->name }}</td>
@@ -130,6 +131,7 @@
                                         </button>
                                     </td>
                                 </tr>
+                                @endif
                             @empty
                                 <tr>
                                     <td colspan="6" class="text-center py-4">
