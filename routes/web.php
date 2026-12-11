@@ -435,6 +435,8 @@ Route::middleware(['auth:admin', 'admin.academic_year'])->prefix('admin')->name(
     // Lessons Management Routes
     Route::resource('lessons', \App\Http\Controllers\Admin\LessonsController::class);
     Route::get('/lessons/course/{course}', [\App\Http\Controllers\Admin\LessonsController::class, 'getLessonsForCourse'])->name('lessons.get-by-course');
+    Route::get('/lessons/term-assignments', [\App\Http\Controllers\Admin\LessonsController::class, 'termAssignments'])->name('lessons.term-assignments');
+    Route::post('/lessons/update-term-assignments', [\App\Http\Controllers\Admin\LessonsController::class, 'updateTermAssignments'])->name('lessons.update-term-assignments');
 
     // Teacher assignment
     Route::get('teachers/{teacher}/assign-course', [TeacherController::class, 'assignCourse'])->name('teachers.assignCourse');

@@ -2397,6 +2397,13 @@
                     </div>
                     
                     <div class="nav-item">
+                        <a href="{{ route('admin.lessons.term-assignments') }}" class="nav-link {{ request()->routeIs('admin.lessons.term-assignments') ? 'active' : '' }}">
+                            <i class="fas fa-calendar-check"></i>
+                            <span class="nav-text">Lesson Terms</span>
+                        </a>
+                    </div>
+                    
+                    <div class="nav-item">
                         <a href="{{ route('admin.terms.index') }}" class="nav-link {{ request()->routeIs('admin.terms.*') ? 'active' : '' }}">
                             <i class="fas fa-calendar-alt"></i>
                             <span class="nav-text">Terms</span>

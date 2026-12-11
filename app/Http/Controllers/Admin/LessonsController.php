@@ -9,6 +9,8 @@ use App\Models\Lesson;
 use App\Models\Branch;
 use App\Models\Course;
 use App\Models\Teacher;
+use App\Models\Term;
+use App\Models\AcademicYear;
 
 class LessonsController extends Controller
 {
@@ -198,5 +200,98 @@ class LessonsController extends Controller
     {
         $teachers = Teacher::all();
         return response()->json($teachers);
+    }
+
+    /**
+     * Show lesson-term assignments for shifting lessons between terms
+     */
+    public function termAssignments(Request $request)
+    {
+        $branchId = $request->get('branch_id');
+        $courseId = $request->get('course_id');
+        $academicYearId = $request->get('academic_year_id');
+
+        // Get filter options
+        $branches = Branch::orderBy('name')->get();
+        $courses = Course::orderBy('course_name')->get();
+        $academicYears = AcademicYear::orderBy('year', 'desc')->get();
+        $terms = Term::with('academicYear')->orderBy('start_date', 'desc')->get();
+
+        // Get lesson assignments
+        $query = LessonBranchCourse::with(['lesson', 'branch', 'course', 'teacher'])
+            ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
+            ->when($courseId, fn($q) => $q->where('course_id', $courseId))
+            ->orderBy('branch_id')
+            ->orderBy('course_id')
+            ->orderBy('lesson_id')
+            ->get();
+
+        // Get current term assignments for each lesson
+        $lessonTermData = [];
+        foreach ($query as $assignment) {
+            $lessonId = $assignment->lesson_id;
+            $branchId = $assignment->branch_id;
+            $courseId = $assignment->course_id;
+            
+            // Get current terms for this lesson
+            $currentTerms = \DB::table('lesson_term')
+                ->where('lesson_id', $lessonId)
+                ->pluck('term_id')
+                ->toArray();
+
+            $lessonTermData[] = [
+                'assignment' => $assignment,
+                'current_terms' => $currentTerms,
+            ];
+        }
+
+        return view('admin.lessons.term-assignments', compact(
+            'lessonTermData',
+            'branches',
+            'courses',
+            'academicYears',
+            'terms',
+            'branchId',
+            'courseId',
+            'academicYearId'
+        ));
+    }
+
+    /**
+     * Update lesson-term assignments
+     */
+    public function updateTermAssignments(Request $request)
+    {
+        $validated = $request->validate([
+            'lesson_id' => 'required|exists:lessons,id',
+            'branch_id' => 'required|exists:branches,id',
+            'course_id' => 'required|exists:courses,id',
+            'term_ids' => 'array',
+            'term_ids.*' => 'exists:terms,id',
+        ]);
+
+        $lessonId = $validated['lesson_id'];
+        $branchId = $validated['branch_id'];
+        $courseId = $validated['course_id'];
+        $termIds = $validated['term_ids'] ?? [];
+
+        // Remove existing term assignments for this lesson
+        \DB::table('lesson_term')->where('lesson_id', $lessonId)->delete();
+
+        // Add new term assignments
+        foreach ($termIds as $termId) {
+            \DB::table('lesson_term')->insert([
+                'lesson_id' => $lessonId,
+                'term_id' => $termId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $lesson = Lesson::find($lessonId);
+        $termNames = Term::whereIn('id', $termIds)->pluck('name')->implode(', ');
+
+        return back()->with('success', 
+            "Lesson '{$lesson->title}' has been assigned to terms: {$termNames}");
     }
 }
