@@ -1,122 +1,70 @@
 @extends('admin.layout')
 
+@section('title', 'Generate Random Marks')
+
+@section('styles')
+@include('admin.modules._module-styles')
+@endsection
+
 @section('content')
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">
-                        <i class="bi bi-shuffle me-2"></i>Generate Random Test Marks
-                    </h3>
-                    <div class="card-tools">
-                        <a href="{{ route('admin.modules.index') }}" class="btn btn-secondary btn-sm">
-                            <i class="bi bi-arrow-left"></i> Back to Modules
-                        </a>
+<div class="module-page">
+    <header class="module-hero">
+        <div class="module-hero-copy">
+            <div class="module-eyebrow">Academic Management</div>
+            <h1>Generate Random Marks</h1>
+            <p>Create test marks for a selected lesson and student group</p>
+        </div>
+        <div class="module-actions"><a href="{{ route('admin.modules.index') }}" class="module-btn module-btn-outline"><i class="fas fa-arrow-left"></i>Back to Modules</a></div>
+    </header>
+
+    @if($errors->any())<div class="alert alert-danger"><strong>Please correct the following:</strong><ul class="mb-0 mt-2">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+
+    <section class="module-panel">
+        <div class="module-panel-header"><h2><i class="fas fa-shuffle me-2 text-success"></i>Mark Generation</h2></div>
+        <form method="POST" action="{{ route('admin.modules.generate-random-marks') }}">
+            @csrf
+            <div class="module-form-body">
+                <div class="module-warning"><i class="fas fa-triangle-exclamation"></i><span><strong>Important:</strong> Random marks are generated only for students who do not already have marks for the selected lesson. This action cannot be undone.</span></div>
+                <div class="module-random-grid">
+                    <div class="module-form-group">
+                        <label for="course_id">Course</label>
+                        <select class="form-select" id="course_id" name="course_id" required onchange="loadLessons()">
+                            <option value="">Select course</option>
+                            @foreach($courses as $course)<option value="{{ $course->id }}" @selected($courseId == $course->id)>{{ $course->course_name }}</option>@endforeach
+                        </select>
                     </div>
-                </div>
-
-                <div class="card-body">
-                    <div class="alert alert-warning">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
-                        <strong>Note:</strong> This will generate random test marks for students who don't already have marks for the selected lesson. The marks will be generated silently without notifying anyone.
+                    <div class="module-form-group">
+                        <label for="branch_id">Branch</label>
+                        <select class="form-select" id="branch_id" name="branch_id" required>
+                            <option value="">Select branch</option>
+                            @foreach($branches as $branch)<option value="{{ $branch->id }}" @selected($branchId == $branch->id)>{{ $branch->name }}</option>@endforeach
+                        </select>
                     </div>
-
-                    <form method="POST" action="{{ route('admin.modules.generate-random-marks') }}">
-                        @csrf
-
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="mb-3">
-                                    <label for="course_id" class="form-label">Course</label>
-                                    <select class="form-select" id="course_id" name="course_id" required onchange="loadLessons()">
-                                        <option value="">Select Course</option>
-                                        @foreach($courses as $course)
-                                            <option value="{{ $course->id }}" {{ $courseId == $course->id ? 'selected' : '' }}>
-                                                {{ $course->course_name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="mb-3">
-                                    <label for="branch_id" class="form-label">Branch</label>
-                                    <select class="form-select" id="branch_id" name="branch_id" required>
-                                        <option value="">Select Branch</option>
-                                        @foreach($branches as $branch)
-                                            <option value="{{ $branch->id }}" {{ $branchId == $branch->id ? 'selected' : '' }}>
-                                                {{ $branch->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="mb-3">
-                                    <label for="term_id" class="form-label">Term</label>
-                                    <select class="form-select" id="term_id" name="term_id" required>
-                                        <option value="">Select Term</option>
-                                        @foreach($terms as $term)
-                                            <option value="{{ $term->id }}" {{ $termId == $term->id ? 'selected' : '' }}>
-                                                {{ $term->name }} - {{ $term->academicYear->year ?? '' }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="mb-3">
-                                    <label for="lesson_id" class="form-label">Lesson</label>
-                                    <select class="form-select" id="lesson_id" name="lesson_id" required>
-                                        <option value="">Select Course First</option>
-                                        @foreach($lessons as $lesson)
-                                            <option value="{{ $lesson->id }}">{{ $lesson->title }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="mb-3">
-                                    <label for="min_mark" class="form-label">Minimum Mark</label>
-                                    <input type="number" class="form-control" id="min_mark" name="min_mark" min="0" required>
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="mb-3">
-                                    <label for="max_mark" class="form-label">Maximum Mark</label>
-                                    <input type="number" class="form-control" id="max_mark" name="max_mark" min="0" required>
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="mb-3">
-                                    <label for="marks_out_of" class="form-label">Marks Out Of</label>
-                                    <input type="number" class="form-control" id="marks_out_of" name="marks_out_of" min="1" required>
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="mb-3">
-                                    <label class="form-label">&nbsp;</label>
-                                    <button type="submit" class="btn btn-warning w-100" onclick="return confirm('Are you sure you want to generate random marks? This cannot be undone.')">
-                                        <i class="bi bi-shuffle"></i> Generate Marks
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </form>
+                    <div class="module-form-group">
+                        <label for="term_id">Term</label>
+                        <select class="form-select" id="term_id" name="term_id" required>
+                            <option value="">Select term</option>
+                            @foreach($terms as $term)<option value="{{ $term->id }}" @selected($termId == $term->id)>{{ $term->name }} - {{ $term->academicYear->year ?? '' }}</option>@endforeach
+                        </select>
+                    </div>
+                    <div class="module-form-group wide">
+                        <label for="lesson_id">Lesson</label>
+                        <select class="form-select" id="lesson_id" name="lesson_id" required>
+                            <option value="">Select a course first</option>
+                            @foreach($lessons as $lesson)<option value="{{ $lesson->id }}" @selected(old('lesson_id') == $lesson->id)>{{ $lesson->title }}</option>@endforeach
+                        </select>
+                    </div>
+                    <div class="module-form-group"><label for="min_mark">Minimum Mark</label><input type="number" class="form-control" id="min_mark" name="min_mark" min="0" value="{{ old('min_mark') }}" required></div>
+                    <div class="module-form-group"><label for="max_mark">Maximum Mark</label><input type="number" class="form-control" id="max_mark" name="max_mark" min="0" value="{{ old('max_mark') }}" required></div>
+                    <div class="module-form-group"><label for="marks_out_of">Marks Out Of</label><input type="number" class="form-control" id="marks_out_of" name="marks_out_of" min="1" value="{{ old('marks_out_of') }}" required></div>
                 </div>
             </div>
-        </div>
-    </div>
+            <div class="module-form-footer">
+                <a href="{{ route('admin.modules.index') }}" class="module-btn module-btn-ghost">Cancel</a>
+                <button type="submit" class="module-btn module-btn-green" onclick="return confirm('Generate random marks? This cannot be undone.')"><i class="fas fa-shuffle"></i>Generate Marks</button>
+            </div>
+        </form>
+    </section>
 </div>
 
 <script>

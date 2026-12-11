@@ -420,10 +420,15 @@ class AccountantDashboardController extends Controller
             if (!$student->branch_id) {
                 return null;
             }
-            
+
             // Use FeePaymentService to get accurate payment status
             $paymentStatus = \App\Services\FeePaymentService::getPaymentStatus($student);
-            
+
+            // Skip fully sponsored students (100% scholarship with no trip fee)
+            if ($paymentStatus['is_fully_sponsored'] ?? false) {
+                return null;
+            }
+
             $totalFees = $paymentStatus['required_fees'];
             $paidAmount = $paymentStatus['total_paid'];
             $remainingAmount = $paymentStatus['outstanding'];

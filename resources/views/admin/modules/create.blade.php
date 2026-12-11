@@ -1,62 +1,59 @@
 @extends('admin.layout')
 
+@section('title', 'Create Module')
+
+@section('styles')
+@include('admin.modules._module-styles')
+@endsection
+
 @section('content')
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">
-                        <i class="bi bi-plus-circle me-2"></i>Create New Module
-                    </h3>
-                    <div class="card-tools">
-                        <a href="{{ route('admin.modules.index') }}" class="btn btn-secondary btn-sm">
-                            <i class="bi bi-arrow-left"></i> Back
-                        </a>
+<div class="module-page">
+    <header class="module-hero">
+        <div class="module-hero-copy">
+            <div class="module-eyebrow">Academic Management</div>
+            <h1>Create Module</h1>
+            <p>Add a new course module to the academic structure</p>
+        </div>
+        <div class="module-actions">
+            <a href="{{ route('admin.modules.index') }}" class="module-btn module-btn-outline"><i class="fas fa-arrow-left"></i>Back to Modules</a>
+        </div>
+    </header>
+
+    @if($errors->any())
+        <div class="alert alert-danger"><strong>Please correct the following:</strong><ul class="mb-0 mt-2">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+    @endif
+
+    <section class="module-panel">
+        <div class="module-panel-header"><h2><i class="fas fa-plus-circle me-2 text-success"></i>Module details</h2></div>
+        <form method="POST" action="{{ route('admin.modules.store') }}">
+            @csrf
+            <div class="module-form-body">
+                <div class="module-form-grid">
+                    <div class="module-form-group full">
+                        <label for="name">Module Name</label>
+                        <input type="text" class="form-control" id="name" name="name" value="{{ old('name') }}" placeholder="Enter module name" required>
+                    </div>
+                    <div class="module-form-group">
+                        <label for="course_id">Course</label>
+                        <select class="form-select" id="course_id" name="course_id" required>
+                            <option value="">Select course</option>
+                            @foreach($courses as $course)<option value="{{ $course->id }}" @selected(old('course_id') == $course->id)>{{ $course->course_name }}</option>@endforeach
+                        </select>
+                    </div>
+                    <div class="module-form-group">
+                        <label for="academic_year_id">Academic Year</label>
+                        <select class="form-select" id="academic_year_id" name="academic_year_id" required>
+                            <option value="">Select academic year</option>
+                            @foreach($academicYears as $year)<option value="{{ $year->id }}" @selected(old('academic_year_id') == $year->id)>{{ $year->year }}</option>@endforeach
+                        </select>
                     </div>
                 </div>
-
-                <div class="card-body">
-                    <form method="POST" action="{{ route('admin.modules.store') }}">
-                        @csrf
-
-                        <div class="mb-3">
-                            <label for="name" class="form-label">Module Name</label>
-                            <input type="text" class="form-control" id="name" name="name" required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="course_id" class="form-label">Course</label>
-                            <select class="form-select" id="course_id" name="course_id" required>
-                                <option value="">Select Course</option>
-                                @foreach($courses as $course)
-                                    <option value="{{ $course->id }}">{{ $course->course_name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="academic_year_id" class="form-label">Academic Year</label>
-                            <select class="form-select" id="academic_year_id" name="academic_year_id" required>
-                                <option value="">Select Academic Year</option>
-                                @foreach($academicYears as $year)
-                                    <option value="{{ $year->id }}">{{ $year->year }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="mb-3">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="bi bi-save"></i> Create Module
-                            </button>
-                            <a href="{{ route('admin.modules.index') }}" class="btn btn-secondary">
-                                Cancel
-                            </a>
-                        </div>
-                    </form>
-                </div>
             </div>
-        </div>
-    </div>
+            <div class="module-form-footer">
+                <a href="{{ route('admin.modules.index') }}" class="module-btn module-btn-ghost">Cancel</a>
+                <button type="submit" class="module-btn module-btn-green"><i class="fas fa-check"></i>Create Module</button>
+            </div>
+        </form>
+    </section>
 </div>
 @endsection
