@@ -432,11 +432,11 @@ Route::middleware(['auth:admin', 'admin.academic_year'])->prefix('admin')->name(
     Route::get('/course/copy-fees', [CourseController::class, 'showCopyFeeForm'])->name('course.copy-fees');
     Route::post('/course/copy-fees', [CourseController::class, 'copyFeeStructures'])->name('course.copy-fees.post');
 
-    // Lessons Management Routes
-    Route::resource('lessons', \App\Http\Controllers\Admin\LessonsController::class);
-    Route::get('/lessons/course/{course}', [\App\Http\Controllers\Admin\LessonsController::class, 'getLessonsForCourse'])->name('lessons.get-by-course');
+    // Lessons Management Routes - Custom routes MUST come before resource route
     Route::get('/lessons/term-assignments', [\App\Http\Controllers\Admin\LessonsController::class, 'termAssignments'])->name('lessons.term-assignments');
     Route::post('/lessons/update-term-assignments', [\App\Http\Controllers\Admin\LessonsController::class, 'updateTermAssignments'])->name('lessons.update-term-assignments');
+    Route::get('/lessons/course/{course}', [\App\Http\Controllers\Admin\LessonsController::class, 'getLessonsForCourse'])->name('lessons.get-by-course');
+    Route::resource('lessons', \App\Http\Controllers\Admin\LessonsController::class);
 
     // Teacher assignment
     Route::get('teachers/{teacher}/assign-course', [TeacherController::class, 'assignCourse'])->name('teachers.assignCourse');
