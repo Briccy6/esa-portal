@@ -415,10 +415,8 @@ class AccountantDashboardController extends Controller
         // Get accountant's assigned branches
         $accountantBranches = $staffBranches->pluck('id')->toArray();
 
+        // Get all students (not filtering by transactions first)
         $query = \App\Models\Student::with(['branch', 'course', 'transactions'])
-            ->whereDoesntHave('transactions', function($query) use ($academicYearId) {
-                $query->where('status', 'successful');
-            })
             ->whereIn('branch_id', $accountantBranches);
 
         if ($academicYearId) {
@@ -449,6 +447,11 @@ class AccountantDashboardController extends Controller
             $totalFees = $paymentStatus['required_fees'];
             $paidAmount = $paymentStatus['total_paid'];
             $remainingAmount = $paymentStatus['outstanding'];
+
+            // Only include students who have outstanding balance (not fully paid)
+            if ($remainingAmount <= 0) {
+                return null;
+            }
 
             return [
                 'id' => $student->id,
