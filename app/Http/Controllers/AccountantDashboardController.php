@@ -954,7 +954,7 @@ class AccountantDashboardController extends Controller
                     'transactions_count' => $transactionsCount,
                     'marks_count' => $marksCount,
                     'attendance_count' => $attendanceCount,
-                    'deleted_by' => auth('staff') ? auth('staff')->user()->id : auth('accountant') ? auth('accountant')->user()->id : null,
+                    'deleted_by' => auth('staff') ? auth('staff')->user()->id : (auth('accountant') ? auth('accountant')->user()->id : null),
                 ]);
 
                 // Delete payment transactions
