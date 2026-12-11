@@ -16,13 +16,22 @@ class AccountantDashboardController extends Controller
      */
     public function index(Request $request)
     {
+        $staff = auth()->guard('staff')->user();
+        $staffBranches = $staff->branches;
+
+        // Auto-select the accountant's first assigned branch if no branch filter is provided
+        $branchId = $request->get('branch_id');
+        if (!$branchId && $staffBranches && $staffBranches->count() > 0) {
+            $branchId = $staffBranches->first()->id;
+        }
+
         $filters = [
             'academic_year_id' => $request->get('academic_year_id') ?? AcademicYearContext::selectedId(),
-            'branch_id' => $request->get('branch_id'),
+            'branch_id' => $branchId,
             'term_id' => $request->get('term_id'),
             'start_date' => $request->get('start_date'),
             'end_date' => $request->get('end_date'),
-            'staff_id' => auth()->guard('staff')->id(),
+            'staff_id' => $staff->id,
         ];
 
         $this->service = new AccountantDashboardService($filters);
@@ -33,9 +42,9 @@ class AccountantDashboardController extends Controller
         $topOutstanding = $this->service->getTopOutstandingBalances(10);
         $recentExpenses = $this->service->getRecentExpenses(10);
 
-        // Get filter options
+        // Get filter options - only show accountant's assigned branches
         $academicYears = \App\Models\AcademicYear::orderBy('year', 'desc')->get();
-        $branches = auth()->guard('staff')->user()->branches;
+        $branches = $staffBranches; // Only show assigned branches
         $terms = \App\Models\Term::with('academicYear')->orderBy('start_date', 'desc')->get();
         $selectedAcademicYear = AcademicYearContext::selected();
 
@@ -392,11 +401,19 @@ class AccountantDashboardController extends Controller
      */
     public function noPaymentStudents(Request $request)
     {
+        $staff = auth()->guard('staff')->user();
+        $staffBranches = $staff->branches;
+
+        // Auto-select the accountant's first assigned branch if no branch filter is provided
         $branchId = $request->get('branch_id');
+        if (!$branchId && $staffBranches && $staffBranches->count() > 0) {
+            $branchId = $staffBranches->first()->id;
+        }
+
         $academicYearId = AcademicYearContext::selectedId();
 
         // Get accountant's assigned branches
-        $accountantBranches = auth()->guard('staff')->user()->branches->pluck('id')->toArray();
+        $accountantBranches = $staffBranches->pluck('id')->toArray();
 
         $query = \App\Models\Student::with(['branch', 'course', 'transactions'])
             ->whereDoesntHave('transactions', function($query) use ($academicYearId) {
@@ -460,11 +477,19 @@ class AccountantDashboardController extends Controller
      */
     public function exportNoPaymentStudents(Request $request)
     {
+        $staff = auth()->guard('staff')->user();
+        $staffBranches = $staff->branches;
+
+        // Auto-select the accountant's first assigned branch if no branch filter is provided
         $branchId = $request->get('branch_id');
+        if (!$branchId && $staffBranches && $staffBranches->count() > 0) {
+            $branchId = $staffBranches->first()->id;
+        }
+
         $academicYearId = AcademicYearContext::selectedId();
 
         // Get accountant's assigned branches
-        $accountantBranches = auth()->guard('staff')->user()->branches->pluck('id')->toArray();
+        $accountantBranches = $staffBranches->pluck('id')->toArray();
 
         $query = \App\Models\Student::with(['branch', 'course', 'transactions'])
             ->whereDoesntHave('transactions', function($query) use ($academicYearId) {
@@ -563,12 +588,20 @@ class AccountantDashboardController extends Controller
      */
     public function studentsBelowPaymentPercentage(Request $request)
     {
-        $percentage = $request->get('percentage', 50);
+        $staff = auth()->guard('staff')->user();
+        $staffBranches = $staff->branches;
+
+        // Auto-select the accountant's first assigned branch if no branch filter is provided
         $branchId = $request->get('branch_id');
+        if (!$branchId && $staffBranches && $staffBranches->count() > 0) {
+            $branchId = $staffBranches->first()->id;
+        }
+
+        $percentage = $request->get('percentage', 50);
         $academicYearId = AcademicYearContext::selectedId();
 
         // Get accountant's assigned branches
-        $accountantBranches = auth()->guard('staff')->user()->branches->pluck('id')->toArray();
+        $accountantBranches = $staffBranches->pluck('id')->toArray();
 
         $query = \App\Models\Student::with(['branch', 'course', 'transactions'])
             ->whereIn('branch_id', $accountantBranches);

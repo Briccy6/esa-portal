@@ -24,7 +24,22 @@ class AccountantDashboardService
     public function __construct($filters = [])
     {
         $this->academicYearId = $filters['academic_year_id'] ?? AcademicYearContext::selectedId();
-        $this->branchId = $filters['branch_id'] ?? null;
+
+        // If branch_id is not provided, use the accountant's assigned branch
+        if (isset($filters['branch_id']) && $filters['branch_id']) {
+            $this->branchId = $filters['branch_id'];
+        } else {
+            // Get the accountant's assigned branches
+            $staff = \App\Models\Staff::find($filters['staff_id'] ?? auth()->guard('staff')?->id());
+            if ($staff && $staff->branches && $staff->branches->count() > 0) {
+                // If accountant has assigned branches, use the first one (or we could use all)
+                // For now, let's use the first assigned branch
+                $this->branchId = $staff->branches->first()->id;
+            } else {
+                $this->branchId = null;
+            }
+        }
+
         $this->termId = $filters['term_id'] ?? null;
         $this->startDate = $filters['start_date'] ? Carbon::parse($filters['start_date']) : null;
         $this->endDate = $filters['end_date'] ? Carbon::parse($filters['end_date']) : null;
