@@ -98,17 +98,17 @@
                                 @php
                                     $assignment = $data['assignment'];
                                     $currentTerms = $data['current_terms'];
+                                    $teacherName = $data['teacher_name'];
                                     $lesson = $assignment->lesson;
                                     $branch = $assignment->branch;
                                     $course = $assignment->course;
-                                    $teacher = $assignment->teacher;
                                 @endphp
                                 @if($lesson && $branch && $course)
                                 <tr>
                                     <td><strong>{{ $lesson->title }}</strong></td>
                                     <td>{{ $branch->name }}</td>
                                     <td>{{ $course->course_name }}</td>
-                                    <td>{{ $teacher->name ?? 'Unassigned' }}</td>
+                                    <td>{{ $teacherName ?? 'Unassigned' }}</td>
                                     <td>
                                         @if(!empty($currentTerms))
                                             @php

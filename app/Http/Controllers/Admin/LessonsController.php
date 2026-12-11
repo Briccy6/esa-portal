@@ -218,13 +218,17 @@ class LessonsController extends Controller
         $terms = Term::with('academicYear')->orderBy('start_date', 'desc')->get();
 
         // Get lesson assignments
-        $query = LessonBranchCourse::with(['lesson', 'branch', 'course', 'teacher'])
+        $query = LessonBranchCourse::with(['lesson', 'branch', 'course'])
             ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
             ->when($courseId, fn($q) => $q->where('course_id', $courseId))
             ->orderBy('branch_id')
             ->orderBy('course_id')
             ->orderBy('lesson_id')
             ->get();
+
+        // Load teachers separately and map them
+        $teacherIds = $query->pluck('teacher_id')->filter()->unique();
+        $teachers = Teacher::whereIn('id', $teacherIds)->get()->keyBy('id');
 
         // Get current term assignments for each lesson
         $lessonTermData = [];
@@ -239,9 +243,16 @@ class LessonsController extends Controller
                 ->pluck('term_id')
                 ->toArray();
 
+            // Get teacher name directly from teachers table if teacher_id exists
+            $teacherName = null;
+            if ($assignment->teacher_id && isset($teachers[$assignment->teacher_id])) {
+                $teacherName = $teachers[$assignment->teacher_id]->teacher_name;
+            }
+
             $lessonTermData[] = [
                 'assignment' => $assignment,
                 'current_terms' => $currentTerms,
+                'teacher_name' => $teacherName,
             ];
         }
 
