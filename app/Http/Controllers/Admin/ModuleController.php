@@ -224,7 +224,7 @@ class ModuleController extends Controller
                         'branch_id' => $branchId,
                         'term_id' => $termId,
                         'assessment_type' => 'test',
-                        'marks_obtained' => $randomMark,
+                        'value' => $randomMark,
                         'marks_out_of' => $marksOutOf,
                         'test_date' => now(),
                     ]);
