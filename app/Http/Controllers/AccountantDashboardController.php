@@ -178,6 +178,30 @@ class AccountantDashboardController extends Controller
     }
 
     /**
+     * Get student payment transcript for details modal
+     */
+    public function getStudentPaymentTranscript($studentId)
+    {
+        $student = Student::with(['branch', 'course', 'academicYear'])->findOrFail($studentId);
+        
+        // Use StudentPaymentTranscript to get payment data
+        $transcript = new \App\Support\StudentPaymentTranscript($student);
+        $data = $transcript->getData();
+        
+        return response()->json([
+            'success' => true,
+            'student' => [
+                'full_name' => $student->full_name,
+                'reg_number' => $student->reg_number,
+            ],
+            'total_expected' => $data['total_expected'] ?? 0,
+            'total_paid' => $data['total_paid'] ?? 0,
+            'remaining' => $data['remaining'] ?? 0,
+            'rows' => $data['rows'] ?? [],
+        ]);
+    }
+
+    /**
      * Execute student term transfer
      */
     public function executeTermTransfer(Request $request)
