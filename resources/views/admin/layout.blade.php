@@ -2402,7 +2402,14 @@
                             <span class="nav-text">Lesson Terms</span>
                         </a>
                     </div>
-                    
+
+                    <div class="nav-item">
+                        <a href="{{ route('admin.modules.index') }}" class="nav-link {{ request()->routeIs('admin.modules.*') ? 'active' : '' }}">
+                            <i class="fas fa-layer-group"></i>
+                            <span class="nav-text">Modules</span>
+                        </a>
+                    </div>
+
                     <div class="nav-item">
                         <a href="{{ route('admin.terms.index') }}" class="nav-link {{ request()->routeIs('admin.terms.*') ? 'active' : '' }}">
                             <i class="fas fa-calendar-alt"></i>

@@ -81,4 +81,9 @@ public function teachers()
         ->withPivot('branch_id', 'course_id');
 }
 
+public function modules()
+{
+    return $this->belongsToMany(Module::class, 'lesson_module');
+}
+
 }
