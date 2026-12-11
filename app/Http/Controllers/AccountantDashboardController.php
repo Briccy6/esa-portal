@@ -927,7 +927,7 @@ class AccountantDashboardController extends Controller
     }
 
     /**
-     * Delete a student record
+     * Delete a student record and all related data
      */
     public function deleteStudent(Request $request)
     {
@@ -938,23 +938,67 @@ class AccountantDashboardController extends Controller
 
             $student = \App\Models\Student::findOrFail($request->student_id);
 
-            // Check if student has transactions
-            $hasTransactions = \App\Models\StudentTransaction::where('student_id', $student->id)->exists();
+            // Use database transaction for safe deletion
+            \DB::beginTransaction();
 
-            if ($hasTransactions) {
+            try {
+                // Log what we're about to delete
+                $transactionsCount = \App\Models\StudentTransaction::where('student_id', $student->id)->count();
+                $marksCount = \App\Models\Mark::where('student_id', $student->id)->count();
+                $attendanceCount = \App\Models\Attendance::where('student_id', $student->id)->count();
+
+                \Log::info('Deleting student with related records', [
+                    'student_id' => $student->id,
+                    'student_name' => $student->full_name,
+                    'reg_number' => $student->reg_number,
+                    'transactions_count' => $transactionsCount,
+                    'marks_count' => $marksCount,
+                    'attendance_count' => $attendanceCount,
+                    'deleted_by' => auth('staff') ? auth('staff')->user()->id : auth('accountant') ? auth('accountant')->user()->id : null,
+                ]);
+
+                // Delete payment transactions
+                \App\Models\StudentTransaction::where('student_id', $student->id)->delete();
+
+                // Delete marks
+                \App\Models\Mark::where('student_id', $student->id)->delete();
+
+                // Delete attendance records
+                \App\Models\Attendance::where('student_id', $student->id)->delete();
+
+                // Delete report cards
+                \App\Models\ReportCard::where('student_id', $student->id)->delete();
+
+                // Delete student card
+                if ($student->studentCard) {
+                    $student->studentCard->delete();
+                }
+
+                // Delete the student
+                $student->delete();
+
+                \DB::commit();
+
+                $message = "Student deleted successfully. ";
+                if ($transactionsCount > 0) {
+                    $message .= "Removed {$transactionsCount} payment transaction(s). ";
+                }
+                if ($marksCount > 0) {
+                    $message .= "Removed {$marksCount} mark(s). ";
+                }
+                if ($attendanceCount > 0) {
+                    $message .= "Removed {$attendanceCount} attendance record(s). ";
+                }
+
                 return response()->json([
-                    'success' => false,
-                    'message' => 'Cannot delete student: This student has payment transactions. Please contact an administrator.',
-                ], 400);
+                    'success' => true,
+                    'message' => $message,
+                ]);
+
+            } catch (\Exception $e) {
+                \DB::rollBack();
+                throw $e;
             }
-
-            // Delete related records
-            $student->delete();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Student record deleted successfully.',
-            ]);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([

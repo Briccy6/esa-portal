@@ -1602,7 +1602,7 @@ function loadDuplicateStudents() {
                                 <td class="text-end fw-semibold ${student.total_paid > 0 ? 'text-success' : 'text-muted'}">${number_format(student.total_paid)}</td>
                                 <td>${student.created_at ? new Date(student.created_at).toLocaleDateString() : 'N/A'}</td>
                                 <td>
-                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteStudent(${student.id})" title="Delete this record">
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteStudent(${student.id}, '${student.full_name.replace(/'/g, "\\'")}', ${student.total_paid})" title="Delete this record">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </td>
@@ -1645,8 +1645,14 @@ function loadDuplicateStudents() {
 }
 
 // Delete Student
-function deleteStudent(studentId) {
-    if (!confirm('Are you sure you want to delete this student record? This action cannot be undone.')) {
+function deleteStudent(studentId, studentName, totalPaid) {
+    let message = `Are you sure you want to delete the student record for "${studentName}"?`;
+    if (totalPaid > 0) {
+        message += `\n\nThis student has payment transactions totaling ${number_format(totalPaid)} RWF. These will also be deleted.`;
+    }
+    message += `\n\nThis action cannot be undone.`;
+
+    if (!confirm(message)) {
         return;
     }
 
@@ -1691,7 +1697,26 @@ function mergeDuplicateGroup(groupIndex) {
         return;
     }
 
-    if (!confirm(`Are you sure you want to keep student ID ${selectedStudentId} and delete all other duplicates in this group? This action cannot be undone.`)) {
+    // Calculate total payments that will be deleted
+    let totalPaymentsToDelete = 0;
+    radioButtons.forEach(radio => {
+        if (radio.value != selectedStudentId) {
+            const row = radio.closest('tr');
+            const paidCell = row.querySelector('td:nth-child(9)');
+            if (paidCell) {
+                const paidText = paidCell.textContent.replace(/,/g, '').replace(/\s/g, '');
+                totalPaymentsToDelete += parseFloat(paidText) || 0;
+            }
+        }
+    });
+
+    let message = `Are you sure you want to keep student ID ${selectedStudentId} and delete all other duplicates in this group?`;
+    if (totalPaymentsToDelete > 0) {
+        message += `\n\nTotal payment transactions to be deleted: ${number_format(totalPaymentsToDelete)} RWF`;
+    }
+    message += `\n\nThis action cannot be undone.`;
+
+    if (!confirm(message)) {
         return;
     }
 
