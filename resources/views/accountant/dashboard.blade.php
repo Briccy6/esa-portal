@@ -1013,7 +1013,13 @@ function loadNoPaymentStudents() {
 
     tableDiv.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Loading...</p></div>';
 
-    fetch('/staff/accountant/no-payment-students?branch_id=' + branchId, {
+    // Build URL with branch_id parameter (only if not empty)
+    let url = '/staff/accountant/no-payment-students';
+    if (branchId) {
+        url += '?branch_id=' + branchId;
+    }
+
+    fetch(url, {
         headers: {
             'Accept': 'application/json',
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
