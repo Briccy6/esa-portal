@@ -297,6 +297,11 @@
                 </h1>
                 <p class="text-muted">Generate and analyze comprehensive business reports</p>
             </div>
+            <div class="col-auto">
+                <a href="{{ route('admin.marks-coverage') }}" class="btn btn-info">
+                    <i class="bi bi-bar-chart-line me-2"></i>Marks Coverage Report
+                </a>
+            </div>
         </div>
 
         <!-- Filter Form -->

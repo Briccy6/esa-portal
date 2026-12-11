@@ -1021,6 +1021,7 @@ Route::middleware(['auth:admin,staff'])->group(function () {
 });
 
 Route::get('/admin/report', [App\Http\Controllers\Admin\ReportController::class, 'index'])->name('admin.report');
+Route::get('/admin/marks-coverage', [App\Http\Controllers\Admin\ReportController::class, 'marksCoverage'])->name('admin.marks-coverage');
 Route::get('/teacher/photo/{id}', [\App\Http\Controllers\TeacherController::class, 'photo'])->name('teacher.photo');
 Route::get('marks', [\App\Http\Controllers\MarksController::class, 'index'])->name('marks.index');
 

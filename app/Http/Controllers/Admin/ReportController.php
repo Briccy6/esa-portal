@@ -13,6 +13,10 @@ use App\Models\Attendance;
 use App\Models\Lesson;
 use App\Models\Term;
 use App\Models\AcademicYear;
+use App\Models\Course;
+use App\Models\Branch;
+use App\Models\Mark;
+use App\Models\LessonBranchCourse;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Facades\Excel;
@@ -139,5 +143,163 @@ class ReportController extends Controller
         }
         
         return Excel::download(new ExpensesExport($from, $to), 'expenses-report.xlsx');
+    }
+
+    /**
+     * Marks Coverage Report - Shows which lessons have marks recorded and which are missing
+     */
+    public function marksCoverage(Request $request)
+    {
+        $branchId = $request->get('branch_id');
+        $courseId = $request->get('course_id');
+        $termId = $request->get('term_id');
+        $academicYearId = $request->get('academic_year_id');
+
+        // Get filters
+        $branches = Branch::orderBy('name')->get();
+        $courses = Course::orderBy('course_name')->get();
+        $terms = Term::with('academicYear')->orderBy('start_date', 'desc')->get();
+        $academicYears = AcademicYear::orderBy('year', 'desc')->get();
+
+        // Get all lesson assignments (course-branch-lesson combinations)
+        $lessonAssignments = LessonBranchCourse::with(['lesson', 'course', 'branch', 'teacher'])
+            ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
+            ->when($courseId, fn($q) => $q->where('course_id', $courseId))
+            ->orderBy('branch_id')
+            ->orderBy('course_id')
+            ->orderBy('lesson_id')
+            ->get();
+
+        // Group by term, then by course, then by branch, then by lesson
+        $coverageData = [];
+
+        foreach ($lessonAssignments as $assignment) {
+            $lesson = $assignment->lesson;
+            $course = $assignment->course;
+            $branch = $assignment->branch;
+
+            if (!$lesson || !$course || !$branch) {
+                continue;
+            }
+
+            // For each term, check if marks exist
+            $termsToCheck = $termId ? [$termId] : $terms->pluck('id')->toArray();
+
+            foreach ($termsToCheck as $currentTermId) {
+                $term = $terms->firstWhere('id', $currentTermId);
+                if (!$term) continue;
+
+                // Skip if academic year filter is set and doesn't match
+                if ($academicYearId && $term->academic_year_id != $academicYearId) {
+                    continue;
+                }
+
+                $termKey = $term->academic_year_id . '-' . $currentTermId;
+                $courseKey = $course->id;
+                $branchKey = $branch->id;
+                $lessonKey = $lesson->id;
+
+                // Check for marks in this term for this lesson/course/branch
+                $testMarks = Mark::where('lesson_id', $lesson->id)
+                    ->where('course_id', $course->id)
+                    ->where('branch_id', $branch->id)
+                    ->where('term_id', $currentTermId)
+                    ->where('assessment_type', 'test')
+                    ->whereNull('requested_deletion_at') // Exclude pending deletions
+                    ->exists();
+
+                $examMarks = Mark::where('lesson_id', $lesson->id)
+                    ->where('course_id', $course->id)
+                    ->where('branch_id', $branch->id)
+                    ->where('term_id', $currentTermId)
+                    ->where('assessment_type', 'exam')
+                    ->whereNull('requested_deletion_at')
+                    ->exists();
+
+                $assignmentMarks = Mark::where('lesson_id', $lesson->id)
+                    ->where('course_id', $course->id)
+                    ->where('branch_id', $branch->id)
+                    ->where('term_id', $currentTermId)
+                    ->where('assessment_type', 'assignment')
+                    ->whereNull('requested_deletion_at')
+                    ->exists();
+
+                // Count students in this course/branch/term
+                $studentCount = Student::where('course_id', $course->id)
+                    ->where('branch_id', $branch->id)
+                    ->where('academic_year_id', $term->academic_year_id)
+                    ->count();
+
+                // Build the data structure
+                if (!isset($coverageData[$termKey])) {
+                    $coverageData[$termKey] = [
+                        'term' => $term,
+                        'courses' => []
+                    ];
+                }
+
+                if (!isset($coverageData[$termKey]['courses'][$courseKey])) {
+                    $coverageData[$termKey]['courses'][$courseKey] = [
+                        'course' => $course,
+                        'branches' => []
+                    ];
+                }
+
+                if (!isset($coverageData[$termKey]['courses'][$courseKey]['branches'][$branchKey])) {
+                    $coverageData[$termKey]['courses'][$courseKey]['branches'][$branchKey] = [
+                        'branch' => $branch,
+                        'lessons' => []
+                    ];
+                }
+
+                $coverageData[$termKey]['courses'][$courseKey]['branches'][$branchKey]['lessons'][$lessonKey] = [
+                    'lesson' => $lesson,
+                    'teacher' => $assignment->teacher,
+                    'has_test_marks' => $testMarks,
+                    'has_exam_marks' => $examMarks,
+                    'has_assignment_marks' => $assignmentMarks,
+                    'student_count' => $studentCount,
+                    'status' => ($testMarks || $examMarks || $assignmentMarks) ? 'recorded' : 'missing'
+                ];
+            }
+        }
+
+        // Calculate statistics
+        $totalLessons = 0;
+        $lessonsWithMarks = 0;
+        $lessonsMissingMarks = 0;
+
+        foreach ($coverageData as $termData) {
+            foreach ($termData['courses'] as $courseData) {
+                foreach ($courseData['branches'] as $branchData) {
+                    foreach ($branchData['lessons'] as $lessonData) {
+                        $totalLessons++;
+                        if ($lessonData['status'] === 'recorded') {
+                            $lessonsWithMarks++;
+                        } else {
+                            $lessonsMissingMarks++;
+                        }
+                    }
+                }
+            }
+        }
+
+        $coveragePercentage = $totalLessons > 0 ? round(($lessonsWithMarks / $totalLessons) * 100, 1) : 0;
+
+        return view('admin.marks-coverage', compact(
+            'coverageData',
+            'branches',
+            'courses',
+            'terms',
+            'academicYears',
+            'branchId',
+            'courseId',
+            'termId',
+            'academicYearId',
+            'totalLessons',
+            'lessonsWithMarks',
+            'lessonsMissingMarks',
+            'coveragePercentage'
+        ));
     }
 }
