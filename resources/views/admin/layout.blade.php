@@ -2585,6 +2585,13 @@
                     </div>
                     
                     <div class="nav-item">
+                        <a href="{{ route('admin.marks-coverage') }}" class="nav-link {{ request()->routeIs('admin.marks-coverage') ? 'active' : '' }}">
+                            <i class="fas fa-bar-chart"></i>
+                            <span class="nav-text">Marks Coverage</span>
+                        </a>
+                    </div>
+                    
+                    <div class="nav-item">
                         <a href="{{ route('admin.report-cards.index') }}" class="nav-link {{ request()->routeIs('admin.report-cards.*') ? 'active' : '' }}">
                             <i class="fas fa-file-alt"></i>
                             <span class="nav-text">Report Cards</span>
