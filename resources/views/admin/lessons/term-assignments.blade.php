@@ -111,7 +111,7 @@
                                     <td>
                                         @if(!empty($currentTerms))
                                             @php
-                                                $termNames = Term::whereIn('id', $currentTerms)->pluck('name')->implode(', ');
+                                                $termNames = \App\Models\Term::whereIn('id', $currentTerms)->pluck('name')->implode(', ');
                                             @endphp
                                             <span class="badge bg-info">{{ $termNames }}</span>
                                         @else
