@@ -67,28 +67,36 @@ class StudentPaymentTranscript
         $discountPct    = (float) ($student->discount ?? 0);
 
         // New discount logic:
-        // - 100% discount: Tuition = 0, Practical = 0, Trip = full amount (not discounted)
+        // - 100% discount: Tuition = 0, Practical = 0, Registration = 0, Student card = 0
+        //   Trip = 0 if not assigned, or full amount if assigned
         // - Partial discount (<100%): Tuition discounted by percentage, Practical = full, Trip = full
+        //   Registration and student card are always full for partial scholarship
         if ($discountPct >= 100) {
             $netTuition   = 0;
             $netPractical = 0;
+            $netRegistration = 0; // Registration fee covered for full scholarship
+            $netStudentCard = 0; // Student card fee covered for full scholarship
             $netTrip      = $trip; // Trip fee not discounted for 100% scholarship
         } else if ($discountPct > 0) {
             $netTuition   = $tuition - ($tuition * ($discountPct / 100));
             $netPractical = $practical; // Practical not discounted for partial scholarship
+            $netRegistration = $registration; // Registration not discounted for partial scholarship
+            $netStudentCard = (float) self::STUDENT_CARD_FEE; // Student card not discounted for partial scholarship
             $netTrip      = $trip; // Trip not discounted for partial scholarship
         } else {
             $netTuition   = $tuition;
             $netPractical = $practical;
+            $netRegistration = $registration;
+            $netStudentCard = (float) self::STUDENT_CARD_FEE;
             $netTrip      = $trip;
         }
 
         $feeTypes = [
-            ['label' => 'Registration fee', 'type' => 'registration', 'expected' => $registration],
+            ['label' => 'Registration fee', 'type' => 'registration', 'expected' => $netRegistration],
             ['label' => 'Tuition (school fee)', 'type' => 'school_fee', 'expected' => $netTuition],
             ['label' => 'Practical fee', 'type' => 'practical_fee', 'expected' => $netPractical],
             ['label' => 'Trip fee', 'type' => 'trip_fee', 'expected' => $netTrip],
-            ['label' => 'Student card', 'type' => 'student_card', 'expected' => (float) self::STUDENT_CARD_FEE],
+            ['label' => 'Student card', 'type' => 'student_card', 'expected' => $netStudentCard],
         ];
 
         $rows = [];

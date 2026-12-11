@@ -105,7 +105,57 @@ class FeePaymentService
         $outstanding = 0;
         $requiredFees = 0;
         $totalPaid = 0;
-        
+
+        // Check if student has 100% scholarship (fully sponsored)
+        // Fully sponsored students don't pay anything except trip fee if assigned
+        $discountPct = (float) ($student->discount ?? 0);
+        if ($discountPct >= 100) {
+            // Check if student has trip fee assigned
+            $hasTripFee = false;
+            if ($student->course_id && $student->branch_id && $student->academic_year_id) {
+                $useBranchFees = false;
+                $branchFeeExists = CourseTermBranchFee::where('course_id', $student->course_id)
+                    ->where('branch_id', $student->branch_id)
+                    ->where('is_active', true)
+                    ->exists();
+                $useBranchFees = $branchFeeExists;
+
+                if ($useBranchFees) {
+                    $tripFee = CourseTermBranchFee::where('course_id', $student->course_id)
+                        ->where('branch_id', $student->branch_id)
+                        ->where('is_active', true)
+                        ->whereHas('term', function ($q) use ($student) {
+                            $q->where('academic_year_id', $student->academic_year_id);
+                        })
+                        ->where('trip_fee', '>', 0)
+                        ->exists();
+                } else {
+                    $tripFee = CourseTermFee::where('course_id', $student->course_id)
+                        ->where('is_active', true)
+                        ->whereHas('term', function ($q) use ($student) {
+                            $q->where('academic_year_id', $student->academic_year_id);
+                        })
+                        ->where('trip_fee', '>', 0)
+                        ->exists();
+                }
+                $hasTripFee = $tripFee;
+            }
+
+            // If no trip fee assigned, student is fully sponsored (0 required fees)
+            if (!$hasTripFee) {
+                return [
+                    'has_subscription' => false,
+                    'subscription_terms' => null,
+                    'required_fees' => 0,
+                    'total_paid' => 0,
+                    'outstanding' => 0,
+                    'is_fully_paid' => true,
+                    'payment_percentage' => 100,
+                    'is_fully_sponsored' => true
+                ];
+            }
+        }
+
         // First check if student has outstanding_amount field set
         if (isset($student->outstanding_amount) && is_numeric($student->outstanding_amount)) {
             return [
@@ -115,7 +165,8 @@ class FeePaymentService
                 'total_paid' => 0,
                 'outstanding' => (float) $student->outstanding_amount,
                 'is_fully_paid' => $student->outstanding_amount <= 0,
-                'payment_percentage' => 0
+                'payment_percentage' => 0,
+                'is_fully_sponsored' => false
             ];
         }
         
@@ -363,7 +414,8 @@ class FeePaymentService
             'total_paid' => $totalPaid,
             'outstanding' => $outstanding,
             'is_fully_paid' => $outstanding <= 0,
-            'payment_percentage' => $requiredFees > 0 ? ($totalPaid / $requiredFees) * 100 : 100
+            'payment_percentage' => $requiredFees > 0 ? ($totalPaid / $requiredFees) * 100 : 100,
+            'is_fully_sponsored' => false
         ];
     }
     

@@ -232,6 +232,10 @@ class LessonsController extends Controller
 
         // Get current term assignments for each lesson
         $lessonTermData = [];
+        $academicYearTermIds = $academicYearId
+            ? Term::where('academic_year_id', $academicYearId)->pluck('id')->map(fn ($id) => (int) $id)->all()
+            : [];
+
         foreach ($query as $assignment) {
             $lessonId = $assignment->lesson_id;
             $branchId = $assignment->branch_id;
@@ -242,6 +246,10 @@ class LessonsController extends Controller
                 ->where('lesson_id', $lessonId)
                 ->pluck('term_id')
                 ->toArray();
+
+            if ($academicYearTermIds && !array_intersect($academicYearTermIds, $currentTerms)) {
+                continue;
+            }
 
             // Get teacher name directly from teachers table if teacher_id exists
             $teacherName = null;

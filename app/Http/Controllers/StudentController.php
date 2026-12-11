@@ -5435,11 +5435,15 @@ class StudentController extends Controller
             $isFullySponsored = false;
 
             // New discount logic:
-            // - 100% discount: Tuition = 0, Practical = 0, Trip = full amount (not discounted)
+            // - 100% discount: Tuition = 0, Practical = 0, Registration = 0, Student card = 0
+            //   Trip = 0 if not assigned, or full amount if assigned
             // - Partial discount (<100%): Tuition discounted by percentage, Practical = full, Trip = full
+            //   Registration and student card are always full for partial scholarship
             if ($discountPct >= 100) {
                 $schoolFee = 0;
                 $practicalFee = 0;
+                $registrationFee = 0; // Registration fee covered for full scholarship
+                $studentCardFee = 0; // Student card fee covered for full scholarship
                 // Trip fee stays at full amount
                 // If no trip fee, student is fully sponsored
                 if ($tripFee == 0) {
@@ -5447,7 +5451,7 @@ class StudentController extends Controller
                 }
             } else if ($discountPct > 0) {
                 $schoolFee = $schoolFee - ($schoolFee * ($discountPct / 100));
-                // Practical and Trip not discounted for partial scholarship
+                // Practical, Trip, Registration, and Student card not discounted for partial scholarship
             }
 
             // Build fees array - show all fees with their payment status
