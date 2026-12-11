@@ -169,7 +169,7 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('staff.outstanding-fees') ? 'active' : '' }}" href="{{ route('staff.outstanding-fees') }}">
+                        <a class="nav-link {{ request()->routeIs('staff.accountant.outstanding-fees') ? 'active' : '' }}" href="{{ route('staff.accountant.outstanding-fees') }}">
                             <span class="nav-icon"><i class="fas fa-money-bill-wave"></i></span>
                             <span class="nav-text">Outstanding Fees</span>
                         </a>
