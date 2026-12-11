@@ -468,7 +468,7 @@ class AccountantDashboardController extends Controller
         return response()->json([
             'success' => true,
             'count' => $studentsWithFees->count(),
-            'students' => $studentsWithFees,
+            'students' => $studentsWithFees->values(), // Ensure it's a proper array
         ]);
     }
 
