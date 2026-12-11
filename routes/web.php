@@ -866,6 +866,8 @@ Route::prefix('staff')->name('staff.')->group(function () {
             Route::post('/student-cards/{student}/generate', [\App\Http\Controllers\AccountantStudentCardController::class, 'generate'])->name('student-cards.generate');
             Route::post('/student-cards/{student}/notify', [\App\Http\Controllers\AccountantStudentCardController::class, 'notify'])->name('student-cards.notify');
             Route::get('/dashboard', [AccountantDashboardController::class, 'index'])->name('dashboard');
+            Route::get('/outstanding-fees', [AccountantDashboardController::class, 'outstandingFees'])->name('outstanding-fees');
+            Route::get('/outstanding-fees/data', [AccountantDashboardController::class, 'getOutstandingFees'])->name('outstanding-fees.data');
             Route::post('/dashboard/filter-payment-percentage', [AccountantDashboardController::class, 'filterByPaymentPercentage'])->name('dashboard.filter-payment-percentage');
             Route::get('/no-payment-students', [AccountantDashboardController::class, 'noPaymentStudents'])->name('no-payment-students');
             Route::get('/no-payment-students/export', [AccountantDashboardController::class, 'exportNoPaymentStudents'])->name('no-payment-students.export');

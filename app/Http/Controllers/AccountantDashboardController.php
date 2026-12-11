@@ -12,6 +12,109 @@ class AccountantDashboardController extends Controller
     protected $service;
 
     /**
+     * Display outstanding fees page
+     */
+    public function outstandingFees(Request $request)
+    {
+        $staff = auth()->guard('staff')->user();
+        $staffBranches = $staff->branches;
+
+        $academicYears = \App\Models\AcademicYear::orderBy('year', 'desc')->get();
+        $branches = $staffBranches;
+        $courses = \App\Models\Course::orderBy('course_name')->get();
+        $terms = \App\Models\Term::with('academicYear')->orderBy('start_date', 'desc')->get();
+
+        $selectedAcademicYear = AcademicYearContext::selected();
+        $academicYearId = $selectedAcademicYear?->id;
+
+        return view('accountant.outstanding-fees', compact(
+            'academicYears',
+            'branches',
+            'courses',
+            'terms',
+            'academicYearId'
+        ));
+    }
+
+    /**
+     * Get outstanding fees data (AJAX)
+     */
+    public function getOutstandingFees(Request $request)
+    {
+        $staff = auth()->guard('staff')->user();
+        $staffBranches = $staff->branches;
+
+        $branchId = $request->get('branch_id');
+        $courseId = $request->get('course_id');
+        $termId = $request->get('term_id');
+        $academicYearId = $request->get('academic_year_id') ?? AcademicYearContext::selectedId();
+
+        // Get accountant's assigned branches
+        $accountantBranches = $staffBranches->pluck('id')->toArray();
+
+        $query = \App\Models\Student::with(['branch', 'course'])
+            ->whereIn('branch_id', $accountantBranches);
+
+        if ($academicYearId) {
+            $query->where('academic_year_id', $academicYearId);
+        }
+
+        if ($branchId) {
+            $query->where('branch_id', $branchId);
+        }
+
+        if ($courseId) {
+            $query->where('course_id', $courseId);
+        }
+
+        $students = $query->get();
+
+        // Calculate fees for each student
+        $studentsWithFees = $students->map(function($student) use ($termId) {
+            if (!$student->branch_id) {
+                return null;
+            }
+
+            $paymentStatus = \App\Services\FeePaymentService::getPaymentStatus($student, $termId ? [$termId] : null);
+
+            // Skip fully sponsored students
+            if ($paymentStatus['is_fully_sponsored'] ?? false) {
+                return null;
+            }
+
+            $totalFees = $paymentStatus['required_fees'];
+            $paidAmount = $paymentStatus['total_paid'];
+            $remainingAmount = $paymentStatus['outstanding'];
+
+            // Only include students with outstanding balance
+            if ($remainingAmount <= 0) {
+                return null;
+            }
+
+            return [
+                'id' => $student->id,
+                'reg_number' => $student->reg_number,
+                'full_name' => $student->full_name,
+                'email' => $student->email,
+                'phone' => $student->phone,
+                'branch_name' => $student->branch->name ?? 'N/A',
+                'course_name' => $student->course->course_name ?? 'N/A',
+                'shift' => $student->shift,
+                'total_fees' => $totalFees,
+                'paid_amount' => $paidAmount,
+                'remaining_amount' => $remainingAmount,
+                'payment_percentage' => $paymentStatus['payment_percentage'],
+            ];
+        })->filter()->values();
+
+        return response()->json([
+            'success' => true,
+            'count' => $studentsWithFees->count(),
+            'students' => $studentsWithFees,
+        ]);
+    }
+
+    /**
      * Display the accountant dashboard
      */
     public function index(Request $request)

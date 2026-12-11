@@ -169,6 +169,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('staff.outstanding-fees') ? 'active' : '' }}" href="{{ route('staff.outstanding-fees') }}">
+                            <span class="nav-icon"><i class="fas fa-money-bill-wave"></i></span>
+                            <span class="nav-text">Outstanding Fees</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <button type="button" class="nav-link w-100 text-start" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
                             <span class="nav-icon"><i class="fas fa-money-check-alt"></i></span>
                             <span class="nav-text">Add Expense</span>
