@@ -185,7 +185,13 @@
                                                             @foreach($branchData['lessons'] as $lessonKey => $lessonData)
                                                                 <tr>
                                                                     <td>{{ $lessonData['lesson']->title }}</td>
-                                                                    <td>{{ $lessonData['teacher']->name ?? 'Unassigned' }}</td>
+                                                                    <td>
+                                                                        @if(!empty($lessonData['teachers']))
+                                                                            {{ collect($lessonData['teachers'])->pluck('name')->implode(', ') }}
+                                                                        @else
+                                                                            <span class="text-muted">Unassigned</span>
+                                                                        @endif
+                                                                    </td>
                                                                     <td>{{ $lessonData['student_count'] }}</td>
                                                                     <td class="text-center">
                                                                         @if($lessonData['has_test_marks'])

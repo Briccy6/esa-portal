@@ -170,10 +170,28 @@ class ReportController extends Controller
             ->orderBy('lesson_id')
             ->get();
 
+        // Group assignments by lesson+course+branch and collect all teachers
+        $groupedAssignments = [];
+        foreach ($lessonAssignments as $assignment) {
+            $key = $assignment->lesson_id . '-' . $assignment->course_id . '-' . $assignment->branch_id;
+            if (!isset($groupedAssignments[$key])) {
+                $groupedAssignments[$key] = [
+                    'assignment' => $assignment,
+                    'teachers' => []
+                ];
+            }
+            if ($assignment->teacher) {
+                $groupedAssignments[$key]['teachers'][] = $assignment->teacher;
+            }
+        }
+
         // Group by term, then by course, then by branch, then by lesson
         $coverageData = [];
 
-        foreach ($lessonAssignments as $assignment) {
+        foreach ($groupedAssignments as $key => $data) {
+            $assignment = $data['assignment'];
+            $teachers = $data['teachers'];
+            
             $lesson = $assignment->lesson;
             $course = $assignment->course;
             $branch = $assignment->branch;
@@ -181,6 +199,16 @@ class ReportController extends Controller
             if (!$lesson || !$course || !$branch) {
                 continue;
             }
+
+            // Log for debugging
+            \Log::info('Processing lesson assignment', [
+                'lesson_id' => $lesson->id,
+                'lesson_title' => $lesson->title,
+                'course_id' => $course->id,
+                'branch_id' => $branch->id,
+                'teacher_count' => count($teachers),
+                'teacher_names' => collect($teachers)->pluck('name')->implode(', '),
+            ]);
 
             // For each term, check if marks exist
             $termsToCheck = $termId ? [$termId] : $terms->pluck('id')->toArray();
@@ -254,7 +282,7 @@ class ReportController extends Controller
 
                 $coverageData[$termKey]['courses'][$courseKey]['branches'][$branchKey]['lessons'][$lessonKey] = [
                     'lesson' => $lesson,
-                    'teacher' => $assignment->teacher,
+                    'teachers' => $teachers,
                     'has_test_marks' => $testMarks,
                     'has_exam_marks' => $examMarks,
                     'has_assignment_marks' => $assignmentMarks,
