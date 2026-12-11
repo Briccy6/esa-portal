@@ -34,6 +34,15 @@
                             <p><strong>Course Code:</strong><br>{{ $student->course->course_code ?? 'N/A' }}</p>
                         </div>
                     </div>
+                    @if($student->discount > 0)
+                    <div class="alert alert-warning mt-3 mb-0">
+                        <i class="fas fa-percent me-2"></i>
+                        <strong>Discount:</strong> {{ number_format($student->discount, 2) }}%
+                        @if($student->discount >= 100)
+                            <span class="badge bg-success ms-2">Full Scholarship</span>
+                        @endif
+                    </div>
+                    @endif
                 </div>
             </div>
 
@@ -186,6 +195,11 @@ async function loadTermFees() {
         document.getElementById('amountContainer').classList.add('d-none');
         document.getElementById('notesContainer').classList.add('d-none');
         document.getElementById('submitBtn').disabled = true;
+
+        // Remove any discount alerts
+        const discountAlerts = document.querySelectorAll('#termSummary .alert.alert-info');
+        discountAlerts.forEach(alert => alert.remove());
+
         return;
     }
 
@@ -207,6 +221,36 @@ async function loadTermFees() {
         const data = await response.json();
 
         if (data.success) {
+            // Handle fully sponsored students
+            if (data.discount && data.discount.is_fully_sponsored) {
+                document.getElementById('termSummary').classList.add('d-none');
+                document.getElementById('paymentSummary').classList.add('d-none');
+                document.getElementById('feeTypeContainer').classList.add('d-none');
+                document.getElementById('amountContainer').classList.add('d-none');
+                document.getElementById('notesContainer').classList.add('d-none');
+                document.getElementById('submitBtn').disabled = true;
+
+                // Show fully sponsored message
+                const feeSelect = document.getElementById('feeTypeSelect');
+                feeSelect.innerHTML = '<option disabled>This student is fully sponsored by the school. No fees to pay.</option>';
+                document.getElementById('feeTypeContainer').classList.remove('d-none');
+                return;
+            }
+
+            // Show discount info if applicable
+            if (data.discount && data.discount.percentage > 0) {
+                let discountMsg = `<div class="alert alert-info mb-2">
+                    <i class="fas fa-percent me-2"></i>
+                    <strong>Discount Applied:</strong> ${data.discount.percentage}%`;
+                if (data.discount.percentage >= 100) {
+                    discountMsg += ` <span class="badge bg-success">Full Scholarship</span> - Only trip fee applies if assigned`;
+                } else {
+                    discountMsg += ` - Applied to tuition fee only`;
+                }
+                discountMsg += `</div>`;
+                document.getElementById('termSummary').insertAdjacentHTML('afterbegin', discountMsg);
+            }
+
             // Update summary
             document.getElementById('totalTermFees').textContent =
                 new Intl.NumberFormat('en-US').format(Math.round(data.summary.total_fees));
@@ -234,12 +278,12 @@ async function loadTermFees() {
             summaryContent.innerHTML = summaryHtml;
             document.getElementById('paymentSummary').classList.remove('d-none');
 
-            // Populate fee dropdown - exclude fully paid fees
+            // Populate fee dropdown - exclude fully paid fees and zero fees
             const feeSelect = document.getElementById('feeTypeSelect');
             feeSelect.innerHTML = '<option value="">-- Select a Fee --</option>';
 
-            // Filter out fees that are fully paid (remaining = 0)
-            const unpaidFees = data.fees.filter(fee => fee.remaining > 0);
+            // Filter out fees that are fully paid (remaining = 0) or have zero total
+            const unpaidFees = data.fees.filter(fee => fee.remaining > 0 && fee.total > 0);
 
             if (unpaidFees.length === 0) {
                 feeSelect.innerHTML += '<option disabled>No outstanding fees for this term or academic year!</option>';

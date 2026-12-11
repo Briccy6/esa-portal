@@ -23,6 +23,9 @@
                         <button type="button" class="btn btn-success btn-lg me-2" data-bs-toggle="modal" data-bs-target="#nesaRegistrationModal">
                             <i class="bi bi-award me-2"></i>Register NESA
                         </button>
+                        <a href="{{ route('admin.scholarship-students') }}" class="btn btn-warning btn-lg me-2">
+                            <i class="bi bi-percent me-2"></i>Scholarship Students
+                        </a>
                         <form action="{{ route('admin.students.sendBulkInformationEmails') }}" method="POST" onsubmit="return confirm('Are you sure you want to send information emails to ALL students? This may take several minutes.')" class="d-inline">
                             @csrf
                             <button type="submit" class="btn btn-info btn-lg" id="sendBulkEmailBtn">

@@ -794,4 +794,408 @@ class AccountantDashboardController extends Controller
 
         return response()->stream($callback, 200, $headers);
     }
+
+    /**
+     * Find duplicate students based on name, phone, email, or registration number
+     */
+    public function findDuplicateStudents(Request $request)
+    {
+        try {
+            $branchId = $request->get('branch_id');
+            $query = \App\Models\Student::with(['branch', 'course']);
+
+            if ($branchId) {
+                $query->where('branch_id', $branchId);
+            }
+
+            $allStudents = $query->get();
+
+            // Group students by potential duplicate criteria
+            $duplicates = [];
+
+            // Group by name (case-insensitive)
+            $byName = $allStudents->groupBy(function ($student) {
+                return strtolower(trim($student->full_name));
+            });
+            foreach ($byName as $name => $students) {
+                if ($students->count() > 1) {
+                    $studentsData = $this->formatStudentsWithPaymentInfo($students);
+                    $duplicates[] = [
+                        'match_criteria' => 'Name: ' . $name,
+                        'students' => $studentsData,
+                    ];
+                }
+            }
+
+            // Group by phone
+            $byPhone = $allStudents->whereNotNull('phone')->where('phone', '!=', '')
+                ->groupBy(function ($student) {
+                    return preg_replace('/[^0-9]/', '', $student->phone);
+                });
+            foreach ($byPhone as $phone => $students) {
+                if ($students->count() > 1) {
+                    // Check if this group is already in duplicates (to avoid duplicates in results)
+                    $existingIds = collect($duplicates)->pluck('students')->flatten()->pluck('id')->toArray();
+                    $newStudents = $students->whereNotIn('id', $existingIds);
+                    if ($newStudents->count() > 1) {
+                        $studentsData = $this->formatStudentsWithPaymentInfo($newStudents);
+                        $duplicates[] = [
+                            'match_criteria' => 'Phone: ' . $phone,
+                            'students' => $studentsData,
+                        ];
+                    }
+                }
+            }
+
+            // Group by email
+            $byEmail = $allStudents->whereNotNull('email')->where('email', '!=', '')
+                ->groupBy(function ($student) {
+                    return strtolower(trim($student->email));
+                });
+            foreach ($byEmail as $email => $students) {
+                if ($students->count() > 1) {
+                    $existingIds = collect($duplicates)->pluck('students')->flatten()->pluck('id')->toArray();
+                    $newStudents = $students->whereNotIn('id', $existingIds);
+                    if ($newStudents->count() > 1) {
+                        $studentsData = $this->formatStudentsWithPaymentInfo($newStudents);
+                        $duplicates[] = [
+                            'match_criteria' => 'Email: ' . $email,
+                            'students' => $studentsData,
+                        ];
+                    }
+                }
+            }
+
+            // Group by registration number
+            $byRegNumber = $allStudents->whereNotNull('reg_number')->where('reg_number', '!=', '')
+                ->groupBy(function ($student) {
+                    return strtolower(trim($student->reg_number));
+                });
+            foreach ($byRegNumber as $regNumber => $students) {
+                if ($students->count() > 1) {
+                    $existingIds = collect($duplicates)->pluck('students')->flatten()->pluck('id')->toArray();
+                    $newStudents = $students->whereNotIn('id', $existingIds);
+                    if ($newStudents->count() > 1) {
+                        $studentsData = $this->formatStudentsWithPaymentInfo($newStudents);
+                        $duplicates[] = [
+                            'match_criteria' => 'Reg Number: ' . $regNumber,
+                            'students' => $studentsData,
+                        ];
+                    }
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'duplicates' => $duplicates,
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('findDuplicateStudents error', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Format students with payment information
+     */
+    private function formatStudentsWithPaymentInfo($students)
+    {
+        return $students->map(function ($student) {
+            $totalPaid = \App\Models\StudentTransaction::where('student_id', $student->id)
+                ->whereIn('status', ['successful', 'paid', 'completed'])
+                ->sum('amount');
+
+            return [
+                'id' => $student->id,
+                'reg_number' => $student->reg_number,
+                'full_name' => $student->full_name,
+                'email' => $student->email,
+                'phone' => $student->phone,
+                'branch' => $student->branch ? ['id' => $student->branch->id, 'name' => $student->branch->name] : null,
+                'course' => $student->course ? ['id' => $student->course->id, 'course_name' => $student->course->course_name] : null,
+                'total_paid' => (float) $totalPaid,
+                'created_at' => $student->created_at ? $student->created_at->format('Y-m-d H:i:s') : null,
+            ];
+        })->values()->toArray();
+    }
+
+    /**
+     * Delete a student record
+     */
+    public function deleteStudent(Request $request)
+    {
+        try {
+            $request->validate([
+                'student_id' => 'required|exists:students,id',
+            ]);
+
+            $student = \App\Models\Student::findOrFail($request->student_id);
+
+            // Check if student has transactions
+            $hasTransactions = \App\Models\StudentTransaction::where('student_id', $student->id)->exists();
+
+            if ($hasTransactions) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot delete student: This student has payment transactions. Please contact an administrator.',
+                ], 400);
+            }
+
+            // Delete related records
+            $student->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Student record deleted successfully.',
+            ]);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation error',
+                'errors' => $e->errors(),
+            ], 422);
+
+        } catch (\Exception $e) {
+            \Log::error('deleteStudent error', [
+                'student_id' => $request->student_id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Get scholarship students (students with discount > 0)
+     */
+    public function scholarshipStudents(Request $request)
+    {
+        try {
+            $branchId = $request->get('branch_id');
+            $academicYearId = $request->get('academic_year_id');
+            $discountFilter = $request->get('discount_filter'); // 'all', 'partial', 'full'
+
+            $query = \App\Models\Student::with(['branch', 'course', 'academicYear'])
+                ->where('discount', '>', 0);
+
+            if ($branchId) {
+                $query->where('branch_id', $branchId);
+            }
+
+            if ($academicYearId) {
+                $query->where('academic_year_id', $academicYearId);
+            }
+
+            if ($discountFilter === 'partial') {
+                $query->where('discount', '>', 0)->where('discount', '<', 100);
+            } elseif ($discountFilter === 'full') {
+                $query->where('discount', '>=', 100);
+            }
+
+            $students = $query->orderBy('discount', 'desc')->get();
+
+            // Calculate payment info for each student
+            $studentsWithInfo = $students->map(function ($student) {
+                $totalPaid = \App\Models\StudentTransaction::where('student_id', $student->id)
+                    ->whereIn('status', ['successful', 'paid', 'completed'])
+                    ->sum('amount');
+
+                // Get expected fees based on discount
+                $course = $student->course;
+                $expectedFees = 0;
+                if ($course) {
+                    $term = \App\Models\Term::where('academic_year_id', $student->academic_year_id)
+                        ->where('start_date', '<=', now())
+                        ->where('end_date', '>=', now())
+                        ->first();
+
+                    if ($term) {
+                        $termFees = $course->getFeesForTermAndBranch($term->id, $student->branch_id);
+                        if ($termFees) {
+                            $discountPct = (float) ($student->discount ?? 0);
+                            $tuition = (float) ($termFees->tuition_fee ?? 0);
+                            $practical = (float) ($termFees->practical_fee ?? 0);
+                            $trip = (float) ($termFees->trip_fee ?? 0);
+                            $registration = (float) ($termFees->registration_fee ?? 0);
+
+                            if ($discountPct >= 100) {
+                                $netTuition = 0;
+                                $netPractical = 0;
+                                $netTrip = $trip;
+                            } elseif ($discountPct > 0) {
+                                $netTuition = $tuition - ($tuition * ($discountPct / 100));
+                                $netPractical = $practical;
+                                $netTrip = $trip;
+                            } else {
+                                $netTuition = $tuition;
+                                $netPractical = $practical;
+                                $netTrip = $trip;
+                            }
+
+                            $expectedFees = $registration + $netTuition + $netPractical + $netTrip + 2000; // + student card fee
+                        }
+                    }
+                }
+
+                return [
+                    'id' => $student->id,
+                    'reg_number' => $student->reg_number,
+                    'full_name' => $student->full_name,
+                    'email' => $student->email,
+                    'phone' => $student->phone,
+                    'discount' => (float) $student->discount,
+                    'branch' => $student->branch ? ['id' => $student->branch->id, 'name' => $student->branch->name] : null,
+                    'course' => $student->course ? ['id' => $student->course->id, 'course_name' => $student->course->course_name] : null,
+                    'academic_year' => $student->academicYear ? ['id' => $student->academicYear->id, 'year' => $student->academicYear->year] : null,
+                    'total_paid' => (float) $totalPaid,
+                    'expected_fees' => $expectedFees,
+                    'remaining' => max(0, $expectedFees - $totalPaid),
+                    'discount_type' => $student->discount >= 100 ? 'Full Scholarship' : 'Partial Scholarship',
+                    'shift' => $student->shift,
+                    'created_at' => $student->created_at ? $student->created_at->format('Y-m-d') : null,
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'students' => $studentsWithInfo,
+                'count' => $studentsWithInfo->count(),
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('scholarshipStudents error', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Export scholarship students to CSV
+     */
+    public function exportScholarshipStudents(Request $request)
+    {
+        try {
+            $branchId = $request->get('branch_id');
+            $academicYearId = $request->get('academic_year_id');
+            $discountFilter = $request->get('discount_filter');
+
+            $query = \App\Models\Student::with(['branch', 'course', 'academicYear'])
+                ->where('discount', '>', 0);
+
+            if ($branchId) {
+                $query->where('branch_id', $branchId);
+            }
+
+            if ($academicYearId) {
+                $query->where('academic_year_id', $academicYearId);
+            }
+
+            if ($discountFilter === 'partial') {
+                $query->where('discount', '>', 0)->where('discount', '<', 100);
+            } elseif ($discountFilter === 'full') {
+                $query->where('discount', '>=', 100);
+            }
+
+            $students = $query->orderBy('discount', 'desc')->get();
+
+            $filename = 'scholarship_students_' . date('Y-m-d') . '.csv';
+            $headers = [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            ];
+
+            $callback = function() use ($students) {
+                $file = fopen('php://output', 'w');
+                fputcsv($file, ['Reg Number', 'Full Name', 'Email', 'Phone', 'Branch', 'Course', 'Discount %', 'Type', 'Expected Fees (RWF)', 'Paid (RWF)', 'Remaining (RWF)', 'Shift', 'Created At']);
+
+                foreach ($students as $student) {
+                    $totalPaid = \App\Models\StudentTransaction::where('student_id', $student->id)
+                        ->whereIn('status', ['successful', 'paid', 'completed'])
+                        ->sum('amount');
+
+                    $course = $student->course;
+                    $expectedFees = 0;
+                    if ($course) {
+                        $term = \App\Models\Term::where('academic_year_id', $student->academic_year_id)
+                            ->where('start_date', '<=', now())
+                            ->where('end_date', '>=', now())
+                            ->first();
+
+                        if ($term) {
+                            $termFees = $course->getFeesForTermAndBranch($term->id, $student->branch_id);
+                            if ($termFees) {
+                                $discountPct = (float) ($student->discount ?? 0);
+                                $tuition = (float) ($termFees->tuition_fee ?? 0);
+                                $practical = (float) ($termFees->practical_fee ?? 0);
+                                $trip = (float) ($termFees->trip_fee ?? 0);
+                                $registration = (float) ($termFees->registration_fee ?? 0);
+
+                                if ($discountPct >= 100) {
+                                    $netTuition = 0;
+                                    $netPractical = 0;
+                                    $netTrip = $trip;
+                                } elseif ($discountPct > 0) {
+                                    $netTuition = $tuition - ($tuition * ($discountPct / 100));
+                                    $netPractical = $practical;
+                                    $netTrip = $trip;
+                                } else {
+                                    $netTuition = $tuition;
+                                    $netPractical = $practical;
+                                    $netTrip = $trip;
+                                }
+
+                                $expectedFees = $registration + $netTuition + $netPractical + $netTrip + 2000;
+                            }
+                        }
+                    }
+
+                    $discountType = $student->discount >= 100 ? 'Full Scholarship' : 'Partial Scholarship';
+                    $remaining = max(0, $expectedFees - $totalPaid);
+
+                    fputcsv($file, [
+                        $student->reg_number ?? 'N/A',
+                        $student->full_name,
+                        $student->email ?? 'N/A',
+                        $student->phone ?? 'N/A',
+                        $student->branch->name ?? 'N/A',
+                        $student->course->course_name ?? 'N/A',
+                        number_format($student->discount, 2),
+                        $discountType,
+                        number_format($expectedFees, 0),
+                        number_format($totalPaid, 0),
+                        number_format($remaining, 0),
+                        $student->shift ?? 'N/A',
+                        $student->created_at ? $student->created_at->format('Y-m-d') : 'N/A',
+                    ]);
+                }
+
+                fclose($file);
+            };
+
+            return response()->stream($callback, 200, $headers);
+
+        } catch (\Exception $e) {
+            \Log::error('exportScholarshipStudents error', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Failed to export scholarship students: ' . $e->getMessage());
+        }
+    }
 }

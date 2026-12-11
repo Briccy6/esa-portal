@@ -713,6 +713,72 @@
         </div>
     </div>
 
+    <!-- Duplicate Students Management -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center py-3">
+            <div>
+                <h2 class="h6 fw-semibold mb-0">Duplicate Students Management</h2>
+                <p class="text-muted small mb-0">Identify and remove duplicate student records based on name, phone, email, or registration number.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <select id="duplicateBranchFilter" class="form-select form-select-sm" style="width: 200px;">
+                    <option value="">All Branches</option>
+                    @foreach($branches as $branch)
+                        <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                    @endforeach
+                </select>
+                <button class="btn btn-sm btn-outline-primary" onclick="loadDuplicateStudents()">
+                    <i class="fas fa-search me-1"></i>Find Duplicates
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div id="duplicateStudentsTable">
+                <div class="text-center text-muted py-4">
+                    <i class="fas fa-users fa-2x mb-2"></i>
+                    <p>Select a branch and click "Find Duplicates" to identify duplicate student records.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scholarship Students -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center py-3">
+            <div>
+                <h2 class="h6 fw-semibold mb-0">Scholarship Students</h2>
+                <p class="text-muted small mb-0">View students with discounts/scholarships and their payment status.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <select id="scholarshipBranchFilter" class="form-select form-select-sm" style="width: 200px;">
+                    <option value="">All Branches</option>
+                    @foreach($branches as $branch)
+                        <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                    @endforeach
+                </select>
+                <select id="scholarshipDiscountFilter" class="form-select form-select-sm" style="width: 150px;">
+                    <option value="all">All Discounts</option>
+                    <option value="partial">Partial</option>
+                    <option value="full">Full (100%)</option>
+                </select>
+                <button class="btn btn-sm btn-outline-primary" onclick="loadScholarshipStudents()">
+                    <i class="fas fa-search me-1"></i>View
+                </button>
+                <button class="btn btn-sm btn-success" onclick="exportScholarshipStudents()">
+                    <i class="fas fa-file-csv me-1"></i>Export CSV
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div id="scholarshipStudentsTable">
+                <div class="text-center text-muted py-4">
+                    <i class="fas fa-graduation-cap fa-2x mb-2"></i>
+                    <p>Select filters and click "View" to see scholarship students.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Payment Percentage Filter Card -->
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center py-3">
@@ -1463,5 +1529,322 @@ function showPendingPaymentsNotification(payments) {
 document.addEventListener('DOMContentLoaded', function() {
     loadPendingTeacherPayments();
 });
+
+// Load Duplicate Students
+function loadDuplicateStudents() {
+    const branchId = document.getElementById('duplicateBranchFilter').value;
+    const tableDiv = document.getElementById('duplicateStudentsTable');
+
+    tableDiv.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Searching for duplicates...</p></div>';
+
+    fetch('/staff/accountant/duplicate-students?branch_id=' + branchId, {
+        headers: {
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            if (data.duplicates.length === 0) {
+                tableDiv.innerHTML = `
+                    <div class="alert alert-success">
+                        <i class="fas fa-check-circle me-2"></i>
+                        No duplicate students found for the selected branch.
+                    </div>
+                `;
+            } else {
+                let tableHtml = `
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Found ${data.duplicates.length} group(s) of duplicate students. Review the payment information to decide which record to keep.
+                    </div>
+                `;
+                data.duplicates.forEach((group, groupIndex) => {
+                    tableHtml += `
+                        <div class="card mb-3 border-warning">
+                            <div class="card-header bg-warning bg-opacity-10">
+                                <strong>Duplicate Group #${groupIndex + 1} - Matched by: ${group.match_criteria}</strong>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-hover table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Keep</th>
+                                                <th>ID</th>
+                                                <th>Reg Number</th>
+                                                <th>Full Name</th>
+                                                <th>Email</th>
+                                                <th>Phone</th>
+                                                <th>Branch</th>
+                                                <th>Course</th>
+                                                <th>Total Paid (RWF)</th>
+                                                <th>Created</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                    `;
+                    group.students.forEach(student => {
+                        tableHtml += `
+                            <tr>
+                                <td>
+                                    <input type="radio" name="keep_student_${groupIndex}" value="${student.id}" data-group="${groupIndex}">
+                                </td>
+                                <td>${student.id}</td>
+                                <td><strong>${student.reg_number || 'N/A'}</strong></td>
+                                <td>${student.full_name}</td>
+                                <td>${student.email || 'N/A'}</td>
+                                <td>${student.phone || 'N/A'}</td>
+                                <td>${student.branch ? student.branch.name : 'N/A'}</td>
+                                <td>${student.course ? student.course.course_name : 'N/A'}</td>
+                                <td class="text-end fw-semibold ${student.total_paid > 0 ? 'text-success' : 'text-muted'}">${number_format(student.total_paid)}</td>
+                                <td>${student.created_at ? new Date(student.created_at).toLocaleDateString() : 'N/A'}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteStudent(${student.id})" title="Delete this record">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tableHtml += `
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="mt-3">
+                                    <button class="btn btn-sm btn-success" onclick="mergeDuplicateGroup(${groupIndex})">
+                                        <i class="fas fa-compress-alt me-1"></i>Keep Selected & Delete Others
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                tableDiv.innerHTML = tableHtml;
+            }
+        } else {
+            tableDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    Error: ${data.message || 'Failed to load duplicate students'}
+                </div>
+            `;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        tableDiv.innerHTML = `
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-circle me-2"></i>
+                Error: Failed to fetch data. Please try again.
+            </div>
+        `;
+    });
+}
+
+// Delete Student
+function deleteStudent(studentId) {
+    if (!confirm('Are you sure you want to delete this student record? This action cannot be undone.')) {
+        return;
+    }
+
+    fetch('/staff/accountant/delete-student', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        },
+        body: JSON.stringify({
+            student_id: studentId
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            loadDuplicateStudents(); // Reload the table
+        } else {
+            alert('Failed to delete student: ' + (data.message || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Failed to delete student. Please try again.');
+    });
+}
+
+// Merge Duplicate Group - Keep selected student and delete others
+function mergeDuplicateGroup(groupIndex) {
+    const radioButtons = document.querySelectorAll(`input[name="keep_student_${groupIndex}"]`);
+    let selectedStudentId = null;
+
+    radioButtons.forEach(radio => {
+        if (radio.checked) {
+            selectedStudentId = radio.value;
+        }
+    });
+
+    if (!selectedStudentId) {
+        alert('Please select which student record to keep by clicking the radio button.');
+        return;
+    }
+
+    if (!confirm(`Are you sure you want to keep student ID ${selectedStudentId} and delete all other duplicates in this group? This action cannot be undone.`)) {
+        return;
+    }
+
+    // Get all student IDs in this group
+    const allStudentIds = [];
+    radioButtons.forEach(radio => {
+        if (radio.value != selectedStudentId) {
+            allStudentIds.push(radio.value);
+        }
+    });
+
+    // Delete all other students
+    let deletedCount = 0;
+    let failedCount = 0;
+
+    const deletePromises = allStudentIds.map(id => 
+        fetch('/staff/accountant/delete-student', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+            },
+            body: JSON.stringify({ student_id: id })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                deletedCount++;
+            } else {
+                failedCount++;
+            }
+        })
+        .catch(() => {
+            failedCount++;
+        })
+    );
+
+    Promise.all(deletePromises).then(() => {
+        if (failedCount === 0) {
+            alert(`Successfully deleted ${deletedCount} duplicate student(s). Kept student ID ${selectedStudentId}.`);
+        } else {
+            alert(`Deleted ${deletedCount} student(s), but ${failedCount} deletion(s) failed. Please refresh and try again.`);
+        }
+        loadDuplicateStudents();
+    });
+}
+
+// Load Scholarship Students
+function loadScholarshipStudents() {
+    const branchId = document.getElementById('scholarshipBranchFilter').value;
+    const discountFilter = document.getElementById('scholarshipDiscountFilter').value;
+    const tableDiv = document.getElementById('scholarshipStudentsTable');
+
+    tableDiv.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Loading...</p></div>';
+
+    const url = '/staff/accountant/scholarship-students?branch_id=' + branchId + '&discount_filter=' + discountFilter;
+
+    fetch(url, {
+        headers: {
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            if (data.students.length === 0) {
+                tableDiv.innerHTML = `
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        No scholarship students found for the selected filters.
+                    </div>
+                `;
+            } else {
+                let tableHtml = `
+                    <div class="alert alert-success">
+                        <i class="fas fa-check-circle me-2"></i>
+                        Found ${data.count} scholarship students.
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Reg Number</th>
+                                    <th>Full Name</th>
+                                    <th>Email</th>
+                                    <th>Phone</th>
+                                    <th>Branch</th>
+                                    <th>Course</th>
+                                    <th>Discount %</th>
+                                    <th>Type</th>
+                                    <th>Expected Fees (RWF)</th>
+                                    <th>Paid (RWF)</th>
+                                    <th>Remaining (RWF)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+                data.students.forEach(student => {
+                    const discountBadge = student.discount >= 100 
+                        ? '<span class="badge bg-success">Full Scholarship</span>' 
+                        : '<span class="badge bg-warning text-dark">Partial</span>';
+                    
+                    tableHtml += `
+                        <tr>
+                            <td><strong>${student.reg_number || 'N/A'}</strong></td>
+                            <td>${student.full_name}</td>
+                            <td>${student.email || 'N/A'}</td>
+                            <td>${student.phone || 'N/A'}</td>
+                            <td>${student.branch ? student.branch.name : 'N/A'}</td>
+                            <td>${student.course ? student.course.course_name : 'N/A'}</td>
+                            <td class="text-end fw-semibold">${number_format(student.discount)}%</td>
+                            <td>${discountBadge}</td>
+                            <td class="text-end">${number_format(student.expected_fees)}</td>
+                            <td class="text-end text-success">${number_format(student.total_paid)}</td>
+                            <td class="text-end text-danger fw-semibold">${number_format(student.remaining)}</td>
+                        </tr>
+                    `;
+                });
+                tableHtml += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                tableDiv.innerHTML = tableHtml;
+            }
+        } else {
+            tableDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    Error: ${data.message || 'Failed to load scholarship students'}
+                </div>
+            `;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        tableDiv.innerHTML = `
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-circle me-2"></i>
+                Error: Failed to fetch data. Please try again.
+            </div>
+        `;
+    });
+}
+
+// Export Scholarship Students to CSV
+function exportScholarshipStudents() {
+    const branchId = document.getElementById('scholarshipBranchFilter').value;
+    const discountFilter = document.getElementById('scholarshipDiscountFilter').value;
+    const url = '/staff/accountant/scholarship-students/export?branch_id=' + branchId + '&discount_filter=' + discountFilter;
+    window.location.href = url;
+}
+
 </script>
 @endpush

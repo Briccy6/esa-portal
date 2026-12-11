@@ -376,6 +376,8 @@ Route::middleware(['auth:admin', 'admin.academic_year'])->prefix('admin')->name(
     Route::post('/students/{student}/generate-card', [StudentController::class, 'generateStudentCard'])->name('students.generate_card');
     Route::put('/students/{student}/update-passport-verification', [StudentController::class, 'updatePassportVerification'])->name('students.update-passport-verification');
     Route::post('/admin/students/{student}/send-passport-rejection-email', [StudentController::class, 'sendPassportRejectionEmail'])->name('students.send-passport-rejection-email');
+    Route::get('/admin/scholarship-students', [StudentController::class, 'scholarshipStudents'])->name('admin.scholarship-students');
+    Route::get('/admin/scholarship-students/export', [StudentController::class, 'exportScholarshipStudents'])->name('admin.scholarship-students.export');
     // NESA student endpoints removed
 
     Route::resource('academic_year', AcademicYearController::class)->except(['show']);
@@ -862,6 +864,10 @@ Route::prefix('staff')->name('staff.')->group(function () {
             Route::get('/students-below-percentage/export', [AccountantDashboardController::class, 'exportStudentsBelowPercentage'])->name('students-below-percentage.export');
             Route::post('/block-student', [AccountantDashboardController::class, 'blockStudent'])->name('block-student');
             Route::post('/unblock-student', [AccountantDashboardController::class, 'unblockStudent'])->name('unblock-student');
+            Route::get('/duplicate-students', [AccountantDashboardController::class, 'findDuplicateStudents'])->name('duplicate-students');
+            Route::post('/delete-student', [AccountantDashboardController::class, 'deleteStudent'])->name('delete-student');
+            Route::get('/scholarship-students', [AccountantDashboardController::class, 'scholarshipStudents'])->name('scholarship-students');
+            Route::get('/scholarship-students/export', [AccountantDashboardController::class, 'exportScholarshipStudents'])->name('scholarship-students.export');
             Route::get('/chart-data', [AccountantDashboardController::class, 'chartData'])->name('chart-data');
             Route::get('/optional-fee-response-data', [AccountantDashboardController::class, 'optionalFeeResponseData'])->name('optional-fee-response-data');
             Route::get('/kpi-data', [AccountantDashboardController::class, 'kpiData'])->name('kpi-data');
@@ -1102,6 +1108,7 @@ Route::middleware('auth:teacher')->prefix('teacher')->name('teacher.')->group(fu
     Route::get('marks/download-template', [\App\Http\Controllers\Teacher\MarksController::class, 'downloadTemplate'])->name('marks.download-template');
     Route::post('marks/upload', [\App\Http\Controllers\Teacher\MarksController::class, 'uploadMarks'])->name('marks.upload');
     Route::post('marks/confirm-upload', [\App\Http\Controllers\Teacher\MarksController::class, 'confirmUpload'])->name('marks.confirm-upload');
+    Route::post('marks/request-deletion', [\App\Http\Controllers\Teacher\MarksController::class, 'requestDeletion'])->name('marks.request-deletion');
 });
 
 // Lesson Units
@@ -1581,6 +1588,9 @@ Route::middleware(['auth:staff'])->prefix('dos/marks')->name('dos.marks.')->grou
     Route::post('/bulk-delete', [App\Http\Controllers\DOS\MarksController::class, 'bulkDelete'])->name('bulk-delete');
     Route::match(['get', 'post'], '/student-report', [App\Http\Controllers\DOS\MarksController::class, 'studentReport'])->name('student-report');
     Route::post('/class-report', [App\Http\Controllers\DOS\MarksController::class, 'classReport'])->name('class-report');
+    Route::get('/deletion-requests', [App\Http\Controllers\DOS\MarksController::class, 'deletionRequests'])->name('deletion-requests');
+    Route::post('/approve-deletion', [App\Http\Controllers\DOS\MarksController::class, 'approveDeletion'])->name('approve-deletion');
+    Route::post('/reject-deletion', [App\Http\Controllers\DOS\MarksController::class, 'rejectDeletion'])->name('reject-deletion');
 });
 
 // Staff Timetable Routes

@@ -66,14 +66,22 @@ class StudentPaymentTranscript
         }
         $discountPct    = (float) ($student->discount ?? 0);
 
-        $discountable = $tuition + $practical + $trip;
-        $discountAmt  = ($discountPct > 0 && $discountable > 0)
-            ? $discountable * ($discountPct / 100)
-            : 0.0;
-
-        $netTuition   = $discountable > 0 ? $tuition - ($tuition / $discountable * $discountAmt) : $tuition;
-        $netPractical = $discountable > 0 ? $practical - ($practical / $discountable * $discountAmt) : $practical;
-        $netTrip      = $discountable > 0 ? $trip - ($trip / $discountable * $discountAmt) : $trip;
+        // New discount logic:
+        // - 100% discount: Tuition = 0, Practical = 0, Trip = full amount (not discounted)
+        // - Partial discount (<100%): Tuition discounted by percentage, Practical = full, Trip = full
+        if ($discountPct >= 100) {
+            $netTuition   = 0;
+            $netPractical = 0;
+            $netTrip      = $trip; // Trip fee not discounted for 100% scholarship
+        } else if ($discountPct > 0) {
+            $netTuition   = $tuition - ($tuition * ($discountPct / 100));
+            $netPractical = $practical; // Practical not discounted for partial scholarship
+            $netTrip      = $trip; // Trip not discounted for partial scholarship
+        } else {
+            $netTuition   = $tuition;
+            $netPractical = $practical;
+            $netTrip      = $trip;
+        }
 
         $feeTypes = [
             ['label' => 'Registration fee', 'type' => 'registration', 'expected' => $registration],
@@ -204,14 +212,22 @@ class StudentPaymentTranscript
         }
         $discountPct    = (float) ($student->discount ?? 0);
 
-        $discountable = $tuition + $practical + $trip;
-        $discountAmt  = ($discountPct > 0 && $discountable > 0)
-            ? $discountable * ($discountPct / 100)
-            : 0.0;
-
-        $netTuition   = $discountable > 0 ? $tuition - ($tuition / $discountable * $discountAmt) : $tuition;
-        $netPractical = $discountable > 0 ? $practical - ($practical / $discountable * $discountAmt) : $practical;
-        $netTrip      = $discountable > 0 ? $trip - ($trip / $discountable * $discountAmt) : $trip;
+        // New discount logic:
+        // - 100% discount: Tuition = 0, Practical = 0, Trip = full amount (not discounted)
+        // - Partial discount (<100%): Tuition discounted by percentage, Practical = full, Trip = full
+        if ($discountPct >= 100) {
+            $netTuition   = 0;
+            $netPractical = 0;
+            $netTrip      = $trip; // Trip fee not discounted for 100% scholarship
+        } else if ($discountPct > 0) {
+            $netTuition   = $tuition - ($tuition * ($discountPct / 100));
+            $netPractical = $practical; // Practical not discounted for partial scholarship
+            $netTrip      = $trip; // Trip not discounted for partial scholarship
+        } else {
+            $netTuition   = $tuition;
+            $netPractical = $practical;
+            $netTrip      = $trip;
+        }
 
         $types = [
             ['label' => 'Registration fee', 'type' => 'registration', 'expected' => $registration],
@@ -370,9 +386,14 @@ class StudentPaymentTranscript
             }
         }
 
-        $discountable = $termFees
-            ? (float) $termFees->tuition_fee + (float) $termFees->practical_fee + (float) $termFees->trip_fee
-            : 0.0;
+        // Calculate discount amount based on new logic:
+        // - 100% discount: Tuition + Practical discounted
+        // - Partial discount: Only Tuition discounted
+        if ($discountPct >= 100) {
+            $discountable = (float) ($termFees->tuition_fee ?? 0) + (float) ($termFees->practical_fee ?? 0);
+        } else {
+            $discountable = (float) ($termFees->tuition_fee ?? 0);
+        }
         $discountAmount = ($discountPct > 0 && $discountable > 0)
             ? round($discountable * ($discountPct / 100), 2)
             : 0.0;

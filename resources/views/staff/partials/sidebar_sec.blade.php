@@ -224,6 +224,18 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('staff.accountant.dashboard') ? 'active' : '' }}" href="{{ route('staff.accountant.dashboard') }}">
+                            <span class="nav-icon"><i class="fas fa-copy"></i></span>
+                            <span class="nav-text">Duplicate Students</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('staff.accountant.dashboard') ? 'active' : '' }}" href="{{ route('staff.accountant.dashboard') }}#scholarship">
+                            <span class="nav-icon"><i class="fas fa-percent"></i></span>
+                            <span class="nav-text">Scholarship Students</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('to-whom.*') ? 'active' : '' }}" href="{{ route('to-whom.index') }}">
                             <span class="nav-icon"><i class="fas fa-file-alt"></i></span>
                             <span class="nav-text">Official Documents</span>

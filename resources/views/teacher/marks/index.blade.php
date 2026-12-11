@@ -317,19 +317,22 @@ body { background: var(--surface-2); }
                         <div class="row g-4 mt-2" id="examSelectRow">
                             <div class="col-md-3">
                                 <label for="exam_id" class="form-label">
-                                    <i class="bi bi-file-earmark-text me-1" style="color: var(--accent);"></i>Select Exam
+                                    <i class="bi bi-file-earmark-text me-1" style="color: var(--accent);"></i>Select Exam (Optional)
                                 </label>
                                 <select name="exam_id" id="exam_id" class="form-select">
-                                    <option value="">Select Exam</option>
+                                    <option value="">-- Optional: Select Exam --</option>
                                 </select>
+                                <small class="form-text mt-1" style="color: var(--ink-faint);">
+                                    <i class="bi bi-info-circle me-1"></i>Leave blank to record exam marks without a formal exam
+                                </small>
                             </div>
                             <div class="col-md-3">
                                 <label for="exam_date" class="form-label">
                                     <i class="bi bi-calendar-event me-1" style="color: var(--accent);"></i>Exam Date
                                 </label>
-                                <input type="date" name="exam_date" id="exam_date" class="form-control" readonly style="background-color: #f8f9fa; cursor: not-allowed;">
-                                <small class="form-text mt-1" style="color: var(--accent);">
-                                    <i class="bi bi-info-circle me-1"></i>Auto-populated from exam details
+                                <input type="date" name="exam_date" id="exam_date" class="form-control">
+                                <small class="form-text mt-1" style="color: var(--ink-faint);">
+                                    <i class="bi bi-info-circle me-1"></i>Enter exam date manually or select exam to auto-populate
                                 </small>
                             </div>
                         </div>
@@ -654,8 +657,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 examRow.style.display = 'flex';
                 examRow.style.visibility = 'visible';
                 examRow.style.opacity = '1';
-                // Set required attribute (exam_date is auto-populated, not required)
-                document.getElementById('exam_id').required = true;
+                // exam_id is now optional, exam_date is now optional
+                document.getElementById('exam_id').required = false;
                 document.getElementById('exam_date').required = false;
                 console.log('Showing exam fields');
             } else {
@@ -754,22 +757,22 @@ document.addEventListener('DOMContentLoaded', function () {
         var selectedOption = this.options[this.selectedIndex];
         var examDate = selectedOption.getAttribute('data-date');
         var examTitle = selectedOption.textContent;
-        
-        if (examDate) {
+
+        if (examDate && this.value !== '') {
             // Convert ISO datetime (e.g., "2026-01-05T00:00:00.000000Z") to date format (YYYY-MM-DD)
             var dateObj = new Date(examDate);
             var year = dateObj.getFullYear();
             var month = String(dateObj.getMonth() + 1).padStart(2, '0');
             var day = String(dateObj.getDate()).padStart(2, '0');
             var formattedDate = year + '-' + month + '-' + day;
-            
+
             document.getElementById('exam_date').value = formattedDate;
             console.log('Auto-populated exam_date for "' + examTitle + '":', formattedDate);
         } else {
-            document.getElementById('exam_date').value = '';
-            console.log('Cleared exam_date - no exam selected');
+            // Don't clear exam_date if user manually entered it
+            console.log('No exam selected or no date - keeping existing exam_date');
         }
-        
+
         updateBtn();
     });
 
@@ -796,16 +799,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Validate required fields based on assessment type
         var missingFields = [];
-        
+
         if (!branchId) missingFields.push('Branch');
         if (!courseId) missingFields.push('Course');
         if (!lessonId) missingFields.push('Lesson');
         if (!termId) missingFields.push('Term');
         if (!assessmentType) missingFields.push('Assessment Type (Test/Exam)');
-        
+
         if (assessmentType === 'exam') {
-            if (!examId) missingFields.push('Exam');
-            // Exam date is auto-populated, no need to validate
+            // exam_id is now optional - teacher can record exam marks without a formal exam
+            // exam_date is also optional
         } else if (assessmentType === 'test') {
             if (!marksOutOf) missingFields.push('Marks Out Of');
             if (!testDate) missingFields.push('Test Date');

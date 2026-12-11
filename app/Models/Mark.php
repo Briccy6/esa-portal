@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Mark extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'student_id',
         'course_id',
@@ -21,6 +24,12 @@ class Mark extends Model
         'marks_out_of',
         'test_date',
         'exam_date',
+        'requested_deletion_at',
+        'requested_deletion_by',
+        'deletion_approved_at',
+        'deletion_approved_by',
+        'deletion_reason',
+        'deletion_rejection_reason',
     ];
 
     public function grade()
@@ -61,6 +70,85 @@ class Mark extends Model
     public function term()
     {
         return $this->belongsTo(\App\Models\Term::class);
+    }
+
+    public function requestedByTeacher()
+    {
+        return $this->belongsTo(\App\Models\Teacher::class, 'requested_deletion_by');
+    }
+
+    public function approvedByStaff()
+    {
+        return $this->belongsTo(\App\Models\Staff::class, 'deletion_approved_by');
+    }
+
+    // Scopes
+    public function scopeWithPendingDeletion($query)
+    {
+        return $query->whereNotNull('requested_deletion_at')
+            ->whereNull('deletion_approved_at');
+    }
+
+    public function scopeWithApprovedDeletion($query)
+    {
+        return $query->whereNotNull('requested_deletion_at')
+            ->whereNotNull('deletion_approved_at');
+    }
+
+    public function scopeWithRejectedDeletion($query)
+    {
+        return $query->whereNotNull('requested_deletion_at')
+            ->whereNotNull('deletion_approved_at')
+            ->whereNotNull('deletion_rejection_reason');
+    }
+
+    // Accessors
+    public function getDeletionStatusAttribute()
+    {
+        if (!$this->requested_deletion_at) {
+            return 'none';
+        }
+        if ($this->deletion_rejection_reason) {
+            return 'rejected';
+        }
+        if ($this->deletion_approved_at) {
+            return 'approved';
+        }
+        return 'pending';
+    }
+
+    // Methods for deletion workflow
+    public function requestDeletion($teacherId, $reason = null)
+    {
+        $this->update([
+            'requested_deletion_at' => now(),
+            'requested_deletion_by' => $teacherId,
+            'deletion_reason' => $reason,
+        ]);
+    }
+
+    public function approveDeletion($staffId)
+    {
+        $this->update([
+            'deletion_approved_at' => now(),
+            'deletion_approved_by' => $staffId,
+            'deletion_rejection_reason' => null,
+        ]);
+        // Perform soft delete
+        $this->delete();
+    }
+
+    public function rejectDeletion($staffId, $rejectionReason)
+    {
+        $this->update([
+            'deletion_approved_at' => now(),
+            'deletion_approved_by' => $staffId,
+            'deletion_rejection_reason' => $rejectionReason,
+        ]);
+        // Restore if soft deleted
+        if ($this->trashed()) {
+            $this->restore();
+        }
     }
 
     // Optional accessors

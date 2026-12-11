@@ -54,10 +54,10 @@ public function index()
             'lesson_id'       => 'required|exists:lessons,id',
             'term_id'         => 'required|exists:terms,id',
             'assessment_type' => 'required|in:test,exam',
-            'exam_id'         => 'required_if:assessment_type,exam|exists:exams,id',
+            'exam_id'         => 'nullable|exists:exams,id', // Optional now
             'marks_out_of'    => 'required_if:assessment_type,test|numeric|min:1',
             'test_date'       => 'required_if:assessment_type,test|date',
-            'exam_date'       => 'required_if:assessment_type,exam|date',
+            'exam_date'       => 'nullable|date', // Optional for exam type
             'students'        => 'required|array',
             'students.*'      => 'exists:students,id',
             'marks'           => 'required|array',
@@ -148,9 +148,28 @@ public function index()
                     \Log::warning('Invalid term ID', ['student_id' => $studentId, 'term_id' => $request->term_id]);
                     continue;
                 }
-                
-                // Allow multiple test marks - don't check for duplicates
-                // Each test recording should be a separate entry with its own date
+
+                // Check for duplicate marks - only ONE mark per (student, course, lesson, term, assessment_type)
+                $existingMark = Mark::where('student_id', $studentId)
+                    ->where('course_id', $request->course_id)
+                    ->where('lesson_id', $request->lesson_id)
+                    ->where('term_id', $request->term_id)
+                    ->where('assessment_type', $request->assessment_type)
+                    ->first();
+
+                if ($existingMark) {
+                    $errorMsg = "Student ID {$studentId} - A mark already exists for this student in this course, lesson, term, and assessment type. Please edit the existing mark instead.";
+                    $marksFailed[] = $errorMsg;
+                    \Log::warning('Duplicate mark detected', [
+                        'student_id' => $studentId,
+                        'course_id' => $request->course_id,
+                        'lesson_id' => $request->lesson_id,
+                        'term_id' => $request->term_id,
+                        'assessment_type' => $request->assessment_type,
+                        'existing_mark_id' => $existingMark->id
+                    ]);
+                    continue;
+                }
                 $createData = [
                     'student_id' => $studentId,
                     'course_id'  => $request->course_id,
@@ -162,12 +181,16 @@ public function index()
                     'status' => 'recorded',
                 ];
 
-                // Only add exam_id and exam_date if assessment_type is exam
                 // For exams, always set marks_out_of to 100 (standard exam marks)
+                // exam_id and exam_date are now optional
                 if ($request->assessment_type === 'exam') {
-                    $createData['exam_id'] = $request->exam_id;
-                    $createData['exam_date'] = $request->exam_date;
                     $createData['marks_out_of'] = 100; // Exams are always out of 100
+                    if ($request->exam_id) {
+                        $createData['exam_id'] = $request->exam_id;
+                    }
+                    if ($request->exam_date) {
+                        $createData['exam_date'] = $request->exam_date;
+                    }
                 }
 
                 // Only add marks_out_of and test_date if assessment_type is test
@@ -268,6 +291,8 @@ public function index()
                   ->whereColumn('lbc.course_id', 'marks.course_id')
                   ->where('lbc.teacher_id', $teacher->id);
             })
+            // Exclude marks with pending or approved deletion requests (teacher shouldn't see them)
+            ->whereNull('requested_deletion_at')
             ->with(['student', 'course', 'branch', 'lesson', 'term', 'assignment', 'exam'])
             ->orderBy('term_id')
             ->orderBy('course_id')
@@ -1042,5 +1067,57 @@ public function index()
                 'term_id' => $termId
             ]);
         }
+    }
+
+    /**
+     * Request deletion of a mark (teacher action)
+     * This creates a deletion request that requires DOS approval
+     */
+    public function requestDeletion(Request $request)
+    {
+        $teacher = auth('teacher')->user();
+        
+        $validated = $request->validate([
+            'mark_id' => 'required|exists:marks,id',
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $mark = Mark::with(['lesson', 'lessonBranchCourses'])->findOrFail($validated['mark_id']);
+
+        // Verify the teacher has permission to delete this mark
+        $hasPermission = \App\Models\LessonBranchCourse::where('lesson_id', $mark->lesson_id)
+            ->where('branch_id', $mark->branch_id)
+            ->where('course_id', $mark->course_id)
+            ->where('teacher_id', $teacher->id)
+            ->exists();
+
+        if (!$hasPermission) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to delete this mark.',
+            ], 403);
+        }
+
+        // Check if deletion is already requested
+        if ($mark->requested_deletion_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Deletion has already been requested for this mark.',
+            ], 400);
+        }
+
+        // Request deletion (this will mark it as pending approval)
+        $mark->requestDeletion($teacher->id, $validated['reason']);
+
+        \Log::info('Mark deletion requested by teacher', [
+            'mark_id' => $mark->id,
+            'teacher_id' => $teacher->id,
+            'reason' => $validated['reason'],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Deletion request submitted. It will be reviewed by DOS.',
+        ]);
     }
 }

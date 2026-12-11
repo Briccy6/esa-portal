@@ -819,7 +819,118 @@ class MarksController extends Controller
         $courseAverages = $marks->groupBy('course_id')->map(function($courseMarks) {
             return $courseMarks->whereNotNull('value')->avg('value');
         });
-        
+
         return $courseAverages->min();
+    }
+
+    /**
+     * View pending mark deletion requests
+     */
+    public function deletionRequests(Request $request)
+    {
+        $staff = auth('staff')->user();
+        
+        $query = Mark::with(['student', 'course', 'branch', 'lesson', 'term', 'requestedByTeacher'])
+            ->withPendingDeletion()
+            ->orderBy('requested_deletion_at', 'desc');
+
+        // Filter by branch if staff is not admin
+        if ($staff->role !== 'admin' && $staff->branch_id) {
+            $query->where('branch_id', $staff->branch_id);
+        }
+
+        $pendingDeletions = $query->get();
+
+        return view('staff.marks.deletion-requests', compact('pendingDeletions'));
+    }
+
+    /**
+     * Approve a mark deletion request
+     */
+    public function approveDeletion(Request $request)
+    {
+        $staff = auth('staff')->user();
+        
+        $validated = $request->validate([
+            'mark_id' => 'required|exists:marks,id',
+        ]);
+
+        $mark = Mark::findOrFail($validated['mark_id']);
+
+        // Check if this is a pending deletion
+        if (!$mark->requested_deletion_at || $mark->deletion_approved_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This mark does not have a pending deletion request.',
+            ], 400);
+        }
+
+        // Check branch permission
+        if ($staff->role !== 'admin' && $staff->branch_id && $mark->branch_id !== $staff->branch_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to approve this deletion.',
+            ], 403);
+        }
+
+        // Approve and perform soft delete
+        $mark->approveDeletion($staff->id);
+
+        \Log::info('Mark deletion approved by DOS', [
+            'mark_id' => $mark->id,
+            'approved_by' => $staff->id,
+            'student_id' => $mark->student_id,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Mark deletion approved and removed from the system.',
+        ]);
+    }
+
+    /**
+     * Reject a mark deletion request
+     */
+    public function rejectDeletion(Request $request)
+    {
+        $staff = auth('staff')->user();
+        
+        $validated = $request->validate([
+            'mark_id' => 'required|exists:marks,id',
+            'rejection_reason' => 'required|string|max:500',
+        ]);
+
+        $mark = Mark::findOrFail($validated['mark_id']);
+
+        // Check if this is a pending deletion
+        if (!$mark->requested_deletion_at || $mark->deletion_approved_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This mark does not have a pending deletion request.',
+            ], 400);
+        }
+
+        // Check branch permission
+        if ($staff->role !== 'admin' && $staff->branch_id && $mark->branch_id !== $staff->branch_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to reject this deletion.',
+            ], 403);
+        }
+
+        // Reject and restore if soft deleted
+        $mark->rejectDeletion($staff->id, $validated['rejection_reason']);
+
+        \Log::info('Mark deletion rejected by DOS', [
+            'mark_id' => $mark->id,
+            'rejected_by' => $staff->id,
+            'rejection_reason' => $validated['rejection_reason'],
+            'student_id' => $mark->student_id,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Mark deletion rejected. The mark remains in the system.',
+        ]);
     }
 }

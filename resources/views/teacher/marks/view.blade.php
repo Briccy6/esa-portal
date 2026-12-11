@@ -476,6 +476,13 @@
                                                                         <i class="bi bi-pencil" aria-hidden="true"></i>
                                                                         <span>Edit</span>
                                                                     </a>
+                                                                    <button type="button"
+                                                                            class="mark-delete-link btn btn-link p-0 ms-2"
+                                                                            onclick="requestMarkDeletion({{ $assessmentMark->id }})"
+                                                                            aria-label="Request deletion of marks for {{ $lessonData['date_labels'][$assessmentKey] ?? 'assessment' }}">
+                                                                        <i class="bi bi-trash" aria-hidden="true"></i>
+                                                                        <span>Delete</span>
+                                                                    </button>
                                                                 @endif
                                                             </div>
                                                         </th>
@@ -590,6 +597,41 @@ document.addEventListener('DOMContentLoaded', function() {
     courseFilter.addEventListener('change', filterLessons);
     lessonFilter.addEventListener('change', filterLessons);
     termFilter.addEventListener('change', filterLessons);
+
+    function requestMarkDeletion(markId) {
+        if (!confirm('Are you sure you want to request deletion of this mark? This will require DOS approval before being permanently removed.')) {
+            return;
+        }
+
+        const reason = prompt('Please provide a reason for this deletion request (optional):');
+        
+        fetch('{{ route("teacher.marks.request-deletion") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                mark_id: markId,
+                reason: reason || null
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                // Reload the page to reflect the change
+                window.location.reload();
+            } else {
+                alert('Error: ' + (data.message || 'Failed to request deletion'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error: Failed to request deletion. Please try again.');
+        });
+    }
 });
 </script>
 @endsection

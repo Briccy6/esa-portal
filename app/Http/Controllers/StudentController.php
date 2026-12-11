@@ -5430,6 +5430,26 @@ class StudentController extends Controller
             $practicalFee = floatval($termFees->practical_fee ?? 0);
             $studentCardFee = floatval($termFees->student_card_fee ?? 2000);
 
+            // Apply student discount logic
+            $discountPct = (float) ($student->discount ?? 0);
+            $isFullySponsored = false;
+
+            // New discount logic:
+            // - 100% discount: Tuition = 0, Practical = 0, Trip = full amount (not discounted)
+            // - Partial discount (<100%): Tuition discounted by percentage, Practical = full, Trip = full
+            if ($discountPct >= 100) {
+                $schoolFee = 0;
+                $practicalFee = 0;
+                // Trip fee stays at full amount
+                // If no trip fee, student is fully sponsored
+                if ($tripFee == 0) {
+                    $isFullySponsored = true;
+                }
+            } else if ($discountPct > 0) {
+                $schoolFee = $schoolFee - ($schoolFee * ($discountPct / 100));
+                // Practical and Trip not discounted for partial scholarship
+            }
+
             // Build fees array - show all fees with their payment status
             $fees = [];
 
@@ -5552,6 +5572,10 @@ class StudentController extends Controller
                     'total_paid' => $totalTermPaid,
                     'total_remaining' => $totalTermRemaining,
                 ],
+                'discount' => [
+                    'percentage' => $discountPct,
+                    'is_fully_sponsored' => $isFullySponsored,
+                ],
             ]);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -5572,5 +5596,141 @@ class StudentController extends Controller
                 'message' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Scholarship students view for admin
+     */
+    public function scholarshipStudents(Request $request)
+    {
+        $branchId = $request->get('branch_id');
+        $academicYearId = $request->get('academic_year_id');
+        $discountFilter = $request->get('discount_filter');
+
+        $query = Student::with(['branch', 'course', 'academicYear'])
+            ->where('discount', '>', 0);
+
+        if ($branchId) {
+            $query->where('branch_id', $branchId);
+        }
+
+        if ($academicYearId) {
+            $query->where('academic_year_id', $academicYearId);
+        }
+
+        if ($discountFilter === 'partial') {
+            $query->where('discount', '>', 0)->where('discount', '<', 100);
+        } elseif ($discountFilter === 'full') {
+            $query->where('discount', '>=', 100);
+        }
+
+        $students = $query->orderBy('discount', 'desc')->paginate(50);
+
+        return view('admin.students.scholarship', compact('students'));
+    }
+
+    /**
+     * Export scholarship students to CSV
+     */
+    public function exportScholarshipStudents(Request $request)
+    {
+        $branchId = $request->get('branch_id');
+        $academicYearId = $request->get('academic_year_id');
+        $discountFilter = $request->get('discount_filter');
+
+        $query = Student::with(['branch', 'course', 'academicYear'])
+            ->where('discount', '>', 0);
+
+        if ($branchId) {
+            $query->where('branch_id', $branchId);
+        }
+
+        if ($academicYearId) {
+            $query->where('academic_year_id', $academicYearId);
+        }
+
+        if ($discountFilter === 'partial') {
+            $query->where('discount', '>', 0)->where('discount', '<', 100);
+        } elseif ($discountFilter === 'full') {
+            $query->where('discount', '>=', 100);
+        }
+
+        $students = $query->orderBy('discount', 'desc')->get();
+
+        $filename = 'scholarship_students_' . date('Y-m-d') . '.csv';
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ];
+
+        $callback = function() use ($students) {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, ['Reg Number', 'Full Name', 'Email', 'Phone', 'Branch', 'Course', 'Discount %', 'Type', 'Expected Fees (RWF)', 'Paid (RWF)', 'Remaining (RWF)', 'Shift', 'Created At']);
+
+            foreach ($students as $student) {
+                $totalPaid = \App\Models\StudentTransaction::where('student_id', $student->id)
+                    ->whereIn('status', ['successful', 'paid', 'completed'])
+                    ->sum('amount');
+
+                $course = $student->course;
+                $expectedFees = 0;
+                if ($course) {
+                    $term = \App\Models\Term::where('academic_year_id', $student->academic_year_id)
+                        ->where('start_date', '<=', now())
+                        ->where('end_date', '>=', now())
+                        ->first();
+
+                    if ($term) {
+                        $termFees = $course->getFeesForTermAndBranch($term->id, $student->branch_id);
+                        if ($termFees) {
+                            $discountPct = (float) ($student->discount ?? 0);
+                            $tuition = (float) ($termFees->tuition_fee ?? 0);
+                            $practical = (float) ($termFees->practical_fee ?? 0);
+                            $trip = (float) ($termFees->trip_fee ?? 0);
+                            $registration = (float) ($termFees->registration_fee ?? 0);
+
+                            if ($discountPct >= 100) {
+                                $netTuition = 0;
+                                $netPractical = 0;
+                                $netTrip = $trip;
+                            } elseif ($discountPct > 0) {
+                                $netTuition = $tuition - ($tuition * ($discountPct / 100));
+                                $netPractical = $practical;
+                                $netTrip = $trip;
+                            } else {
+                                $netTuition = $tuition;
+                                $netPractical = $practical;
+                                $netTrip = $trip;
+                            }
+
+                            $expectedFees = $registration + $netTuition + $netPractical + $netTrip + 2000;
+                        }
+                    }
+                }
+
+                $discountType = $student->discount >= 100 ? 'Full Scholarship' : 'Partial Scholarship';
+                $remaining = max(0, $expectedFees - $totalPaid);
+
+                fputcsv($file, [
+                    $student->reg_number ?? 'N/A',
+                    $student->full_name,
+                    $student->email ?? 'N/A',
+                    $student->phone ?? 'N/A',
+                    $student->branch->name ?? 'N/A',
+                    $student->course->course_name ?? 'N/A',
+                    number_format($student->discount, 2),
+                    $discountType,
+                    number_format($expectedFees, 0),
+                    number_format($totalPaid, 0),
+                    number_format($remaining, 0),
+                    $student->shift ?? 'N/A',
+                    $student->created_at ? $student->created_at->format('Y-m-d') : 'N/A',
+                ]);
+            }
+
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 }
