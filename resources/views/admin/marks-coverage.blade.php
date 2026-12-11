@@ -187,7 +187,7 @@
                                                                     <td>{{ $lessonData['lesson']->title }}</td>
                                                                     <td>
                                                                         @if(!empty($lessonData['teachers']))
-                                                                            {{ collect($lessonData['teachers'])->pluck('name')->implode(', ') }}
+                                                                            {{ collect($lessonData['teachers'])->pluck('teacher_name')->implode(', ') }}
                                                                         @else
                                                                             <span class="text-muted">Unassigned</span>
                                                                         @endif
