@@ -165,9 +165,9 @@ function openPaymentModal(studentId,studentName,remainingBalance){
 }
 function submitPayment(){
     const form=document.getElementById('recordPaymentForm');
-    fetch('/staff/accountant/record-cash-payment',{method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]').getAttribute('content')},body:new FormData(form)})
+    fetch('/fees/payments/store',{method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]').getAttribute('content')},body:new FormData(form)})
     .then(r=>r.json()).then(data=>{
-        if(data.success){bootstrap.Modal.getInstance(document.getElementById('recordPaymentModal')).hide();loadOutstandingFees();}
+        if(data.success||data.redirect){bootstrap.Modal.getInstance(document.getElementById('recordPaymentModal')).hide();loadOutstandingFees();}
         else alert('Error: '+(data.message||'Failed to record payment'));
     }).catch(()=>alert('Error: Failed to record payment'));
 }
