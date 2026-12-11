@@ -185,9 +185,24 @@ class AccountantDashboardController extends Controller
         try {
             $student = Student::with(['branch', 'course', 'academicYear'])->findOrFail($studentId);
             
-            // Use StudentPaymentTranscript to get payment data
-            $transcript = new \App\Support\StudentPaymentTranscript($student);
-            $data = $transcript->getData();
+            // Get payment status using FeePaymentService
+            $paymentStatus = \App\Services\FeePaymentService::getPaymentStatus($student);
+            
+            // Get transaction history
+            $transactions = StudentTransaction::where('student_id', $student->id)
+                ->whereIn('status', ['successful', 'paid', 'completed'])
+                ->with('term')
+                ->orderBy('paid_at', 'desc')
+                ->get();
+            
+            $rows = [];
+            foreach ($transactions as $transaction) {
+                $rows[] = [
+                    'date' => $transaction->paid_at ? $transaction->paid_at->format('Y-m-d') : 'N/A',
+                    'label' => $this->getTransactionLabel($transaction->type),
+                    'paid' => $transaction->amount,
+                ];
+            }
             
             return response()->json([
                 'success' => true,
@@ -195,10 +210,10 @@ class AccountantDashboardController extends Controller
                     'full_name' => $student->full_name,
                     'reg_number' => $student->reg_number,
                 ],
-                'total_expected' => $data['total_expected'] ?? 0,
-                'total_paid' => $data['total_paid'] ?? 0,
-                'remaining' => $data['remaining'] ?? 0,
-                'rows' => $data['rows'] ?? [],
+                'total_expected' => $paymentStatus['required_fees'] ?? 0,
+                'total_paid' => $paymentStatus['total_paid'] ?? 0,
+                'remaining' => $paymentStatus['outstanding'] ?? 0,
+                'rows' => $rows,
             ]);
         } catch (\Exception $e) {
             \Log::error('Error loading student payment transcript', [
@@ -212,6 +227,24 @@ class AccountantDashboardController extends Controller
                 'message' => 'Failed to load student details: ' . $e->getMessage(),
             ], 500);
         }
+    }
+    
+    /**
+     * Get user-friendly label for transaction type
+     */
+    private function getTransactionLabel($type)
+    {
+        $labels = [
+            'school_fee' => 'School / Tuition Fee',
+            'tuition_fee' => 'Tuition Fee',
+            'practical_fee' => 'Practical Fee',
+            'trip_fee' => 'Trip Fee',
+            'registration' => 'Registration Fee',
+            'registration_fee' => 'Registration Fee',
+            'student_card' => 'Student Card Fee',
+        ];
+        
+        return $labels[$type] ?? ucfirst(str_replace('_', ' ', $type));
     }
 
     /**
