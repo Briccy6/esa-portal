@@ -1658,6 +1658,12 @@ class ReportCardController extends Controller
             ->get()
             ->pluck('lesson');
 
+        // Filter lessons by term - only include lessons assigned to the report card's term
+        $termId = $reportCard->term_id;
+        $lessons = $lessons->filter(function($lesson) use ($termId) {
+            return $lesson->terms()->where('id', $termId)->exists();
+        });
+
         \Log::info('Processing report card: ' . json_encode([
             'report_card_id' => $reportCard->id,
             'course_id' => $reportCard->course_id,
