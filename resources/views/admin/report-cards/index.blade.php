@@ -168,6 +168,12 @@
         </div>
         <div class="rc-card__body p-0">
             <div class="p-3 border-bottom bg-light d-flex gap-2 flex-wrap align-items-center">
+                <select id="reportBranchFilter" class="form-select" style="max-width: 200px;">
+                    <option value="">All Branches</option>
+                    @foreach(\App\Models\Branch::orderBy('name')->get() as $branch)
+                        <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                    @endforeach
+                </select>
                 <input type="text" id="reportSearchInput" class="form-control" style="max-width: 360px;" placeholder="Live search student, course, branch, year, term...">
                 <select id="reportSortSelect" class="form-select" style="max-width: 280px;">
                     <option value="newest">Newest generated first</option>
@@ -1587,8 +1593,9 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('DOMContentLoaded', function () {
     const searchInput = document.getElementById('reportSearchInput');
     const sortSelect = document.getElementById('reportSortSelect');
+    const branchFilter = document.getElementById('reportBranchFilter');
     
-    if (!searchInput || !sortSelect) return;
+    if (!searchInput || !sortSelect || !branchFilter) return;
 
     // Update the sort select options
     sortSelect.innerHTML = `
@@ -1626,9 +1633,13 @@ document.addEventListener('DOMContentLoaded', function () {
     async function fetchAndRender(page = 1) {
         const search = searchInput.value.trim();
         const sort = sortSelect.value;
+        const branchId = branchFilter.value;
         
         try {
-            const url = `{{ route('admin.report-cards.search-sort') }}?search=${encodeURIComponent(search)}&sort=${sort}&page=${page}`;
+            let url = `{{ route('admin.report-cards.search-sort') }}?search=${encodeURIComponent(search)}&sort=${sort}&page=${page}`;
+            if (branchId) {
+                url += `&branch_id=${branchId}`;
+            }
             console.log('🔍 Fetching from:', url);
             const response = await fetch(url);
             const data = await response.json();
@@ -2019,6 +2030,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     sortSelect.addEventListener('change', function () {
         console.log('📊 Sort changed to:', this.value);
+        fetchAndRender(1);
+    });
+
+    branchFilter.addEventListener('change', function () {
+        console.log('🏢 Branch changed to:', this.value);
         fetchAndRender(1);
     });
 

@@ -85,14 +85,23 @@ class ReportCardController extends Controller
     {
         $search = trim($request->get('search', ''));
         $sort = $request->get('sort', 'newest');
+        $branchId = $request->get('branch_id');
         $page = max(1, (int) $request->get('page', 1));
         $perPage = 20;
 
         // Get all report cards with relationships
-        $all = ReportCard::query()
+        $query = ReportCard::query()
             ->with(['student.branch', 'course', 'academicYear', 'term'])
-            ->orderByDesc('created_at')
-            ->get();
+            ->orderByDesc('created_at');
+
+        // Filter by branch if selected
+        if ($branchId) {
+            $query->whereHas('student', function($q) use ($branchId) {
+                $q->where('branch_id', $branchId);
+            });
+        }
+
+        $all = $query->get();
 
         // Group by student-course-year
         $groups = $all
