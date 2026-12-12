@@ -255,6 +255,8 @@ class ModuleController extends Controller
 
         DB::beginTransaction();
         try {
+            $validCombinations = 0;
+            
             foreach ($lessonIds as $index => $lessonId) {
                 // Generate a random past date within term range for each lesson
                 // Stagger dates by dividing the range and offsetting for each lesson
@@ -282,6 +284,19 @@ class ModuleController extends Controller
                 }
                 
                 foreach ($courseIds as $courseId) {
+                    // Check if this lesson is actually assigned to this course in this branch
+                    $lessonBranchCourse = \App\Models\LessonBranchCourse::where('lesson_id', $lessonId)
+                        ->where('course_id', $courseId)
+                        ->where('branch_id', $branchId)
+                        ->first();
+                    
+                    if (!$lessonBranchCourse) {
+                        // Skip this course-lesson combination if not assigned
+                        continue;
+                    }
+                    
+                    $validCombinations++;
+                    
                     // Get students in this course/branch/term
                     $students = Student::where('course_id', $courseId)
                         ->where('branch_id', $branchId)
@@ -322,6 +337,10 @@ class ModuleController extends Controller
             }
 
             DB::commit();
+
+            if ($validCombinations === 0) {
+                return back()->with('error', 'No valid lesson-course-branch combinations found. The selected lessons may not be assigned to the selected courses in the selected branch.');
+            }
 
             return back()->with('success', "Random marks generated for {$totalGenerated} students across " . count($courseIds) . " course(s) and " . count($lessonIds) . " lesson(s).");
         } catch (\Exception $e) {
