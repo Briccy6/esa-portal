@@ -242,8 +242,11 @@ class ModuleController extends Controller
 
         DB::beginTransaction();
         try {
-            foreach ($courseIds as $courseId) {
-                foreach ($lessonIds as $lessonId) {
+            foreach ($lessonIds as $index => $lessonId) {
+                // Generate a different date for each lesson (staggered by days)
+                $testDate = now()->addDays($index);
+                
+                foreach ($courseIds as $courseId) {
                     // Get students in this course/branch/term
                     $students = Student::where('course_id', $courseId)
                         ->where('branch_id', $branchId)
@@ -274,7 +277,7 @@ class ModuleController extends Controller
                                 'assessment_type' => 'test',
                                 'value' => $randomMark,
                                 'marks_out_of' => $marksOutOf,
-                                'test_date' => now(),
+                                'test_date' => $testDate,
                             ]);
 
                             $totalGenerated++;
@@ -285,7 +288,7 @@ class ModuleController extends Controller
 
             DB::commit();
 
-            return back()->with('success', "Random marks generated for {$totalGenerated} students across " . count($courseIds) . " course(s) and " . $lessons->count() . " lesson(s).");
+            return back()->with('success', "Random marks generated for {$totalGenerated} students across " . count($courseIds) . " course(s) and " . count($lessonIds) . " lesson(s).");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Failed to generate random marks: ' . $e->getMessage());
