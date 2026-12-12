@@ -1781,6 +1781,22 @@ document.addEventListener('DOMContentLoaded', function () {
         if (e.key === 'Escape') closePanel();
     });
 
+    // Form submission validation - ensure at least one term is selected
+    const quickGenForm = document.querySelector('#quickClassGeneration form');
+    if (quickGenForm) {
+        quickGenForm.addEventListener('submit', function(e) {
+            if (selected.size === 0) {
+                e.preventDefault();
+                alert('Please select at least one term before generating report cards.');
+                openPanel();
+                return false;
+            }
+            console.log('✅ Form submission validated -', selected.size, 'term(s) selected');
+            // Ensure native select is synced before submission
+            syncNative();
+        });
+    }
+
     // Init
     renderAll();
 });

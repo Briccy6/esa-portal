@@ -1255,6 +1255,17 @@ class ReportCardController extends Controller
                 ->withErrors(['term_ids' => 'Select at least one term.']);
         }
 
+        // Log total students in database for each criterion
+        $totalInCourse = Student::where('course_id', $request->course_id)->count();
+        $totalInBranch = Student::where('branch_id', $request->branch_id)->count();
+        $totalInYear = Student::where('academic_year_id', $request->academic_year_id)->count();
+        
+        \Log::info('Database student counts:', [
+            'total_in_course' => $totalInCourse,
+            'total_in_branch' => $totalInBranch,
+            'total_in_year' => $totalInYear,
+        ]);
+
         $students = Student::where('course_id', $request->course_id)
             ->where('branch_id', $request->branch_id)
             ->where('academic_year_id', $request->academic_year_id)
