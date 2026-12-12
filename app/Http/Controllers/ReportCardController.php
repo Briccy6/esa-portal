@@ -1619,6 +1619,54 @@ class ReportCardController extends Controller
     }
 
     /**
+     * Debug endpoint to check which students would be selected for report card generation
+     */
+    public function debugStudentSelection(Request $request)
+    {
+        $branchId = $request->get('branch_id');
+        $courseId = $request->get('course_id');
+        $academicYearId = $request->get('academic_year_id');
+
+        $query = Student::with(['branch', 'course', 'academicYear', 'enrollmentTerm']);
+
+        if ($branchId) {
+            $query->where('branch_id', $branchId);
+        }
+        if ($courseId) {
+            $query->where('course_id', $courseId);
+        }
+        if ($academicYearId) {
+            $query->where('academic_year_id', $academicYearId);
+        }
+
+        $students = $query->get();
+
+        return response()->json([
+            'total_found' => $students->count(),
+            'filters' => [
+                'branch_id' => $branchId,
+                'course_id' => $courseId,
+                'academic_year_id' => $academicYearId,
+            ],
+            'students' => $students->map(function ($student) {
+                return [
+                    'id' => $student->id,
+                    'full_name' => $student->full_name,
+                    'reg_number' => $student->reg_number,
+                    'branch_id' => $student->branch_id,
+                    'branch_name' => $student->branch->name ?? 'N/A',
+                    'course_id' => $student->course_id,
+                    'course_name' => $student->course->course_name ?? 'N/A',
+                    'academic_year_id' => $student->academic_year_id,
+                    'academic_year' => $student->academicYear->year ?? 'N/A',
+                    'enrollment_term_id' => $student->enrollment_term_id,
+                    'enrollment_term' => $student->enrollmentTerm ? $student->enrollmentTerm->name : 'Not set',
+                ];
+            }),
+        ]);
+    }
+
+    /**
      * Calculate positions efficiently for all report cards in bulk.
      * Avoids O(n²) complexity by grouping by term and calculating once per term.
      * 
