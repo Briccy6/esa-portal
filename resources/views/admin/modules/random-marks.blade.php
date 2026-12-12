@@ -26,12 +26,13 @@
             <div class="module-form-body">
                 <div class="module-warning"><i class="fas fa-triangle-exclamation"></i><span><strong>Important:</strong> Random marks are generated only for students who do not already have marks for the selected lesson. This action cannot be undone.</span></div>
                 <div class="module-random-grid">
-                    <div class="module-form-group">
-                        <label for="course_id">Course</label>
-                        <select class="form-select" id="course_id" name="course_id" required onchange="loadLessons()">
-                            <option value="">Select course</option>
-                            @foreach($courses as $course)<option value="{{ $course->id }}" @selected($courseId == $course->id)>{{ $course->course_name }}</option>@endforeach
+                    <div class="module-form-group wide">
+                        <label for="course_id">Courses (select multiple)</label>
+                        <select class="form-select" id="course_id" name="course_id[]" multiple required onchange="loadLessons()">
+                            <option value="">Select courses</option>
+                            @foreach($courses as $course)<option value="{{ $course->id }}" @selected(in_array($course->id, (array)($courseId ?? [])))>{{ $course->course_name }}</option>@endforeach
                         </select>
+                        <small class="text-muted">Hold Ctrl/Cmd to select multiple courses</small>
                     </div>
                     <div class="module-form-group">
                         <label for="branch_id">Branch</label>
@@ -50,8 +51,7 @@
                     <div class="module-form-group wide">
                         <label for="lesson_id">Lesson</label>
                         <select class="form-select" id="lesson_id" name="lesson_id" required>
-                            <option value="">Select a course first</option>
-                            @foreach($lessons as $lesson)<option value="{{ $lesson->id }}" @selected(old('lesson_id') == $lesson->id)>{{ $lesson->title }}</option>@endforeach
+                            <option value="">Select courses first</option>
                         </select>
                     </div>
                     <div class="module-form-group"><label for="min_mark">Minimum Mark</label><input type="number" class="form-control" id="min_mark" name="min_mark" min="0" value="{{ old('min_mark') }}" required></div>
@@ -69,11 +69,40 @@
 
 <script>
 function loadLessons() {
-    const courseId = document.getElementById('course_id').value;
-    if (courseId) {
-        // Reload page with selected course
-        window.location.href = `{{ route('admin.modules.random-marks') }}?course_id=${courseId}`;
+    const courseSelect = document.getElementById('course_id');
+    const lessonSelect = document.getElementById('lesson_id');
+    const selectedCourses = Array.from(courseSelect.selectedOptions).map(option => option.value);
+    
+    lessonSelect.innerHTML = '<option value="">Select courses first</option>';
+    
+    if (selectedCourses.length === 0) {
+        return;
     }
+    
+    // Get lessons for selected courses via AJAX
+    const params = new URLSearchParams();
+    selectedCourses.forEach(courseId => params.append('course_ids[]', courseId));
+    
+    fetch(`/admin/modules/get-lessons-for-courses?${params.toString()}`, {
+        headers: {
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success && data.lessons) {
+            data.lessons.forEach(lesson => {
+                const option = document.createElement('option');
+                option.value = lesson.id;
+                option.textContent = lesson.title;
+                lessonSelect.appendChild(option);
+            });
+        }
+    })
+    .catch(error => {
+        console.error('Error loading lessons:', error);
+    });
 }
 </script>
 @endsection

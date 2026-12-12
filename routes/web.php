@@ -392,6 +392,7 @@ Route::middleware(['auth:admin', 'admin.academic_year'])->prefix('admin')->name(
 
     // Module Management Routes - Custom routes MUST come before resource route
     Route::get('/modules/random-marks', [\App\Http\Controllers\Admin\ModuleController::class, 'randomMarks'])->name('modules.random-marks');
+    Route::get('/modules/get-lessons-for-courses', [\App\Http\Controllers\Admin\ModuleController::class, 'getLessonsForCourses'])->name('modules.get-lessons-for-courses');
     Route::post('/modules/generate-random-marks', [\App\Http\Controllers\Admin\ModuleController::class, 'generateRandomMarks'])->name('modules.generate-random-marks');
     Route::post('/modules/{module}/add-lesson', [\App\Http\Controllers\Admin\ModuleController::class, 'addLesson'])->name('modules.add-lesson');
     Route::delete('/modules/{module}/remove-lesson/{lesson}', [\App\Http\Controllers\Admin\ModuleController::class, 'removeLesson'])->name('modules.remove-lesson');
