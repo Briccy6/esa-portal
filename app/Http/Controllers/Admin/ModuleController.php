@@ -184,9 +184,16 @@ class ModuleController extends Controller
             ]);
         }
 
+        // Get lessons that are associated with any of the selected courses
+        // through either direct course_id OR lesson_branch_course pivot table
         $lessons = Lesson::with('course:id,course_name')
-            ->whereIn('course_id', $courseIds)
-            ->orderBy('title')
+            ->where(function($query) use ($courseIds) {
+                // Check direct course_id
+                $query->whereIn('course_id', $courseIds);
+            })->orWhereHas('branchCourses', function($query) use ($courseIds) {
+                // Check lesson_branch_course pivot table
+                $query->whereIn('course_id', $courseIds);
+            })->orderBy('title')
             ->get()
             ->map(function($lesson) {
                 return [
@@ -228,16 +235,6 @@ class ModuleController extends Controller
         $maxMark = $request->max_mark;
         $marksOutOf = $request->input('marks_out_of');
 
-        $lessons = Lesson::whereIn('id', $lessonIds)
-            ->whereIn('course_id', $courseIds)
-            ->get();
-
-        if ($lessons->count() !== count($lessonIds)) {
-            return back()
-                ->withErrors(['lesson_id' => 'Select lessons that belong to the selected courses.'])
-                ->withInput();
-        }
-
         $term = \App\Models\Term::find($termId);
         $academicYearId = $term->academic_year_id;
 
@@ -245,37 +242,43 @@ class ModuleController extends Controller
 
         DB::beginTransaction();
         try {
-            foreach ($lessons as $lesson) {
-                $students = Student::where('course_id', $lesson->course_id)
-                    ->where('branch_id', $branchId)
-                    ->where('academic_year_id', $academicYearId)
-                    ->get();
-
-                foreach ($students as $student) {
-                    $existingMark = Mark::where('student_id', $student->id)
-                        ->where('lesson_id', $lesson->id)
-                        ->where('course_id', $lesson->course_id)
+            foreach ($courseIds as $courseId) {
+                foreach ($lessonIds as $lessonId) {
+                    // Get students in this course/branch/term
+                    $students = Student::where('course_id', $courseId)
                         ->where('branch_id', $branchId)
-                        ->where('term_id', $termId)
-                        ->where('assessment_type', 'test')
-                        ->first();
+                        ->where('academic_year_id', $academicYearId)
+                        ->get();
 
-                    if (!$existingMark) {
-                        $randomMark = rand($minMark, $maxMark);
+                    foreach ($students as $student) {
+                        // Check if student already has a test mark for this lesson/course/branch/term
+                        $existingMark = Mark::where('student_id', $student->id)
+                            ->where('lesson_id', $lessonId)
+                            ->where('course_id', $courseId)
+                            ->where('branch_id', $branchId)
+                            ->where('term_id', $termId)
+                            ->where('assessment_type', 'test')
+                            ->first();
 
-                        Mark::create([
-                            'student_id' => $student->id,
-                            'lesson_id' => $lesson->id,
-                            'course_id' => $lesson->course_id,
-                            'branch_id' => $branchId,
-                            'term_id' => $termId,
-                            'assessment_type' => 'test',
-                            'value' => $randomMark,
-                            'marks_out_of' => $marksOutOf,
-                            'test_date' => now(),
-                        ]);
+                        // Only generate if no existing mark
+                        if (!$existingMark) {
+                            // Generate random mark
+                            $randomMark = rand($minMark, $maxMark);
 
-                        $totalGenerated++;
+                            Mark::create([
+                                'student_id' => $student->id,
+                                'lesson_id' => $lessonId,
+                                'course_id' => $courseId,
+                                'branch_id' => $branchId,
+                                'term_id' => $termId,
+                                'assessment_type' => 'test',
+                                'value' => $randomMark,
+                                'marks_out_of' => $marksOutOf,
+                                'test_date' => now(),
+                            ]);
+
+                            $totalGenerated++;
+                        }
                     }
                 }
             }
