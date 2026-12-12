@@ -1664,6 +1664,9 @@ class ReportCardController extends Controller
             return $lesson->terms()->where('id', $termId)->exists();
         });
 
+        // Load module information for lessons
+        $lessons->load('modules');
+
         \Log::info('Processing report card: ' . json_encode([
             'report_card_id' => $reportCard->id,
             'course_id' => $reportCard->course_id,
@@ -1969,10 +1972,18 @@ class ReportCardController extends Controller
             ]));
 
             // Get ALL marks for this student and lesson for the specific term
+            // Also include module-based exam marks if the lesson belongs to a module
             $allMarks = Mark::where('student_id', $reportCard->student_id)
-                ->where('lesson_id', $lesson->id)
                 ->where('term_id', $reportCard->term_id)
-                ->with(['exam', 'assignment'])
+                ->where(function($query) use ($lesson) {
+                    $query->where('lesson_id', $lesson->id); // Lesson-based marks
+                    // Also include module-based exam marks if lesson belongs to a module
+                    if ($lesson->modules->isNotEmpty()) {
+                        $moduleIds = $lesson->modules->pluck('id');
+                        $query->orWhereIn('module_id', $moduleIds); // Module-based exam marks
+                    }
+                })
+                ->with(['exam', 'assignment', 'module'])
                 ->get();
 
             \Log::info('Found marks for lesson: ' . json_encode([
@@ -1992,8 +2003,15 @@ class ReportCardController extends Controller
             $examMarks = $allMarks->where('assessment_type', 'exam');
             $testMarks = $allMarks->whereIn('assessment_type', ['test', 'assignment']);
 
+            // For module-based exam marks, prioritize them over lesson-based exam marks
+            $moduleExamMarks = $examMarks->whereNotNull('module_id');
+            $lessonExamMarks = $examMarks->whereNull('module_id');
+
             // Exam: each row is on its own scale (typically /100); convert to % per row then average — avoids false 100% from sum/sum quirks
-            $examMark = AssessmentMarkMath::aggregatedExamPercentFromMarks($examMarks);
+            // Use module-based exam marks if available, otherwise use lesson-based exam marks
+            $examMark = $moduleExamMarks->isNotEmpty()
+                ? AssessmentMarkMath::aggregatedExamPercentFromMarks($moduleExamMarks)
+                : AssessmentMarkMath::aggregatedExamPercentFromMarks($lessonExamMarks);
 
             if ($examMarks->isNotEmpty()) {
                 \Log::info('Exam marks calculated: ' . json_encode([
@@ -2005,16 +2023,25 @@ class ReportCardController extends Controller
 
             // Create report card subject
             if ($lesson) {
+                // Check if lesson belongs to a module - use module name for display
+                $subjectName = $lesson->title ?? 'Unknown Subject';
+                $module = $lesson->modules->first(); // Get first module if lesson belongs to one
+                if ($module) {
+                    $subjectName = $module->name; // Use module name instead of lesson name
+                }
+
                 \Log::info('Creating report card subject: ' . json_encode([
                     'lesson_id' => $lesson->id,
                     'lesson_title' => $lesson->title,
+                    'module_name' => $module->name ?? null,
+                    'subject_name' => $subjectName,
                     'exam_mark' => $examMark
                 ]));
 
                 $reportCardSubject = ReportCardSubject::create([
                     'report_card_id' => $reportCard->id,
                     'lesson_id' => $lesson->id,
-                    'subject_name' => $lesson->title ?? 'Unknown Subject',
+                    'subject_name' => $subjectName,
                     'exam_mark' => $examMark,
                 ]);
 

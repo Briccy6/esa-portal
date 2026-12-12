@@ -335,6 +335,17 @@ body { background: var(--surface-2); }
                                     <i class="bi bi-info-circle me-1"></i>Enter exam date manually or select exam to auto-populate
                                 </small>
                             </div>
+                            <div class="col-md-3" id="moduleSelectRow" style="display:none;">
+                                <label for="module_id" class="form-label">
+                                    <i class="bi bi-layers me-1" style="color: var(--accent);"></i>Module (for RTB)
+                                </label>
+                                <select name="module_id" id="module_id" class="form-select">
+                                    <option value="">-- Select Module --</option>
+                                </select>
+                                <small class="form-text mt-1" style="color: var(--ink-faint);">
+                                    <i class="bi bi-info-circle me-1"></i>Select module for RTB courses (optional)
+                                </small>
+                            </div>
                         </div>
 
                         <div class="d-flex justify-content-between align-items-center mt-4 flex-wrap gap-2">
@@ -666,6 +677,17 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
+        // Show/hide module dropdown
+        var moduleRow = document.getElementById('moduleSelectRow');
+        if (moduleRow) {
+            if (type === 'exam') {
+                moduleRow.style.display = 'block';
+                loadModules(); // Load modules when exam is selected
+            } else {
+                moduleRow.style.display = 'none';
+            }
+        }
+
         // Show assessment type feedback
         if (typeInfo && typeLabel) {
             if (type === 'test') {
@@ -716,6 +738,34 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         updateBtn();
     });
+
+    // ─── Load Modules ───────────────────────────────────────────────────
+    function loadModules() {
+        var lessonId = document.getElementById('lesson_id').value;
+        var moduleSelect = document.getElementById('module_id');
+
+        if (!lessonId) {
+            moduleSelect.innerHTML = '<option value="">Select a lesson first</option>';
+            return;
+        }
+
+        fetch('/teacher/lessons/' + lessonId + '/modules')
+            .then(response => response.json())
+            .then(data => {
+                moduleSelect.innerHTML = '<option value="">-- Optional: Select Module (for RTB) --</option>';
+                if (data.success && data.modules && data.modules.length > 0) {
+                    data.modules.forEach(function(module) {
+                        moduleSelect.innerHTML += '<option value="' + module.id + '">' + module.name + '</option>';
+                    });
+                } else {
+                    moduleSelect.innerHTML += '<option value="">No modules available for this lesson</option>';
+                }
+            })
+            .catch(error => {
+                console.error('Error loading modules:', error);
+                moduleSelect.innerHTML = '<option value="">Error loading modules</option>';
+            });
+    }
 
     // ─── Load Exams ───────────────────────────────────────────────────
     function loadExams() {

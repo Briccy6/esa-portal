@@ -63,6 +63,7 @@ public function index()
             'term_id'         => 'required|exists:terms,id',
             'assessment_type' => 'required|in:test,exam',
             'exam_id'         => 'nullable|exists:exams,id', // Optional now
+            'module_id'       => 'nullable|exists:modules,id', // Optional for RTB courses
             'marks_out_of'    => 'required_if:assessment_type,test|numeric|min:1',
             'test_date'       => 'required_if:assessment_type,test|date',
             'exam_date'       => 'nullable|date', // Optional for exam type
@@ -158,12 +159,21 @@ public function index()
                 }
 
                 // Check for duplicate marks - only ONE mark per (student, course, lesson, term, assessment_type)
-                $existingMark = Mark::where('student_id', $studentId)
+                // For module-based exam marks, check if a mark already exists for the same module
+                $duplicateCheck = Mark::where('student_id', $studentId)
                     ->where('course_id', $request->course_id)
-                    ->where('lesson_id', $request->lesson_id)
                     ->where('term_id', $request->term_id)
-                    ->where('assessment_type', $request->assessment_type)
-                    ->first();
+                    ->where('assessment_type', $request->assessment_type);
+
+                if ($request->assessment_type === 'exam' && $request->module_id) {
+                    // For module-based exams, check if a mark already exists for this module
+                    $duplicateCheck->where('module_id', $request->module_id);
+                } else {
+                    // For lesson-based marks (test or lesson-based exam), check by lesson
+                    $duplicateCheck->where('lesson_id', $request->lesson_id);
+                }
+
+                $existingMark = $duplicateCheck->first();
 
                 if ($existingMark) {
                     $errorMsg = "Student ID {$studentId} - A mark already exists for this student in this course, lesson, term, and assessment type. Please edit the existing mark instead.";
@@ -198,6 +208,10 @@ public function index()
                     }
                     if ($request->exam_date) {
                         $createData['exam_date'] = $request->exam_date;
+                    }
+                    // Add module_id if provided (for RTB courses)
+                    if ($request->module_id) {
+                        $createData['module_id'] = $request->module_id;
                     }
                 }
 
@@ -1251,6 +1265,24 @@ public function index()
         return response()->json([
             'success' => true,
             'message' => 'Deletion request submitted. It will be reviewed by DOS.',
+        ]);
+    }
+
+    /**
+     * Get modules for a lesson (AJAX)
+     */
+    public function getModulesForLesson(Request $request, $lessonId)
+    {
+        $lesson = Lesson::with('modules')->findOrFail($lessonId);
+
+        return response()->json([
+            'success' => true,
+            'modules' => $lesson->modules->map(function($module) {
+                return [
+                    'id' => $module->id,
+                    'name' => $module->name,
+                ];
+            }),
         ]);
     }
 }

@@ -1127,6 +1127,7 @@ Route::middleware('auth:teacher')->prefix('teacher')->name('teacher.')->group(fu
     Route::post('marks/upload', [\App\Http\Controllers\Teacher\MarksController::class, 'uploadMarks'])->name('marks.upload');
     Route::post('marks/confirm-upload', [\App\Http\Controllers\Teacher\MarksController::class, 'confirmUpload'])->name('marks.confirm-upload');
     Route::post('marks/request-deletion', [\App\Http\Controllers\Teacher\MarksController::class, 'requestDeletion'])->name('marks.request-deletion');
+    Route::get('lessons/{lessonId}/modules', [\App\Http\Controllers\Teacher\MarksController::class, 'getModulesForLesson'])->name('lessons.modules');
     // Bulk mark management
     Route::get('marks/bulk', [\App\Http\Controllers\Teacher\MarksController::class, 'bulkMarks'])->name('marks.bulk');
     Route::get('marks/get-lessons-for-branch', [\App\Http\Controllers\Teacher\MarksController::class, 'getLessonsForBranch'])->name('marks.get-lessons-for-branch');

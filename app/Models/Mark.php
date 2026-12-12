@@ -30,6 +30,7 @@ class Mark extends Model
         'deletion_approved_by',
         'deletion_reason',
         'deletion_rejection_reason',
+        'module_id',
     ];
 
     public function grade()
@@ -60,6 +61,11 @@ class Mark extends Model
     public function lesson()
     {
         return $this->belongsTo(\App\Models\Lesson::class);
+    }
+
+    public function module()
+    {
+        return $this->belongsTo(\App\Models\Module::class);
     }
 
     public function assignment()
