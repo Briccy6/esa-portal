@@ -1281,8 +1281,14 @@ class ReportCardController extends Controller
             'count' => $students->count(),
             'student_ids' => $students->pluck('id')->toArray(),
             'student_names' => $students->pluck('full_name')->toArray(),
+            'student_branch_ids' => $students->pluck('branch_id')->toArray(),
+            'student_course_ids' => $students->pluck('course_id')->toArray(),
+            'student_academic_year_ids' => $students->pluck('academic_year_id')->toArray(),
             'enrollment_term_ids' => $students->pluck('enrollment_term_id')->toArray(),
             'requested_term_ids' => $termIds,
+            'request_course_id' => $request->course_id,
+            'request_branch_id' => $request->branch_id,
+            'request_academic_year_id' => $request->academic_year_id,
         ]);
 
         $generated = 0;
