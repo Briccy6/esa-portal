@@ -1259,8 +1259,12 @@ class ReportCardController extends Controller
             ->where('branch_id', $request->branch_id)
             ->where('academic_year_id', $request->academic_year_id)
             ->get();
-        
-        \Log::info('Students in class:', ['count' => $students->count()]);
+
+        \Log::info('Students in class:', [
+            'count' => $students->count(),
+            'student_ids' => $students->pluck('id')->toArray(),
+            'student_names' => $students->pluck('full_name')->toArray(),
+        ]);
 
         $generated = 0;
         $skipped = 0;
@@ -1798,6 +1802,9 @@ class ReportCardController extends Controller
                     $testName .= ' (' . date('M j', strtotime($mark->test_date)) . ')';
                 }
 
+                // Apply title case formatting
+                $testName = $this->toTitleCase($testName);
+
                 \Log::info('Creating course-level test mark: ' . json_encode([
                     'mark_id' => $mark->id,
                     'test_name' => $testName,
@@ -1917,6 +1924,9 @@ class ReportCardController extends Controller
                     $testName .= " - {$lessonName}";
                 }
 
+                // Apply title case formatting
+                $testName = $this->toTitleCase($testName);
+
                 \Log::info('Creating test mark for multi-lesson exam: ' . json_encode([
                     'mark_id' => $mark->id,
                     'test_name' => $testName,
@@ -2030,6 +2040,9 @@ class ReportCardController extends Controller
                     $subjectName = $module->name; // Use module name instead of lesson name
                 }
 
+                // Apply title case formatting
+                $subjectName = $this->toTitleCase($subjectName);
+
                 \Log::info('Creating report card subject: ' . json_encode([
                     'lesson_id' => $lesson->id,
                     'lesson_title' => $lesson->title,
@@ -2061,6 +2074,9 @@ class ReportCardController extends Controller
                     if ($mark->exam && $mark->exam->title) {
                         $testName = $mark->exam->title;
                     }
+
+                    // Apply title case formatting
+                    $testName = $this->toTitleCase($testName);
 
                     \Log::info('Creating test mark: ' . json_encode([
                         'mark_id' => $mark->id,
@@ -2485,7 +2501,7 @@ class ReportCardController extends Controller
     {
         try {
             $paymentStatus = FeePaymentService::getPaymentStatus($student);
-            
+
             return response()->json([
                 'success' => true,
                 'student_id' => $student->id,
@@ -2503,5 +2519,16 @@ class ReportCardController extends Controller
                 'error' => $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Convert text to title case (each word starts with capital letter)
+     */
+    protected function toTitleCase($text)
+    {
+        if (empty($text)) {
+            return $text;
+        }
+        return ucwords(strtolower($text));
     }
 }
