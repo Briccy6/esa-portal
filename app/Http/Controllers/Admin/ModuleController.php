@@ -240,11 +240,46 @@ class ModuleController extends Controller
 
         $totalGenerated = 0;
 
+        // Calculate valid date range for test dates (past dates within term)
+        $termStartDate = $term->start_date;
+        $termEndDate = $term->end_date;
+        $today = now()->startOfDay();
+        
+        // Use the earlier of: term end date or yesterday (to ensure past dates only)
+        $maxDate = $termEndDate->lt($today) ? $termEndDate : $today->copy()->subDay();
+        
+        // If term start is after max date, use term start as fallback
+        if ($termStartDate->gt($maxDate)) {
+            $maxDate = $termStartDate;
+        }
+
         DB::beginTransaction();
         try {
             foreach ($lessonIds as $index => $lessonId) {
-                // Generate a different date for each lesson (staggered by days)
-                $testDate = now()->addDays($index);
+                // Generate a random past date within term range for each lesson
+                // Stagger dates by dividing the range and offsetting for each lesson
+                $daysInRange = $maxDate->diffInDays($termStartDate);
+                
+                if ($daysInRange <= 0) {
+                    $testDate = $termStartDate;
+                } else {
+                    // Divide range by number of lessons to stagger dates
+                    $lessonCount = count($lessonIds);
+                    $segmentSize = max(1, floor($daysInRange / $lessonCount));
+                    
+                    // Calculate offset for this lesson's segment
+                    $segmentStart = $termStartDate->copy()->addDays($index * $segmentSize);
+                    $segmentEnd = $termStartDate->copy()->addDays(($index + 1) * $segmentSize);
+                    
+                    // Ensure segment end doesn't exceed max date
+                    if ($segmentEnd->gt($maxDate)) {
+                        $segmentEnd = $maxDate;
+                    }
+                    
+                    // Random date within this lesson's segment
+                    $randomDaysOffset = rand(0, $segmentEnd->diffInDays($segmentStart));
+                    $testDate = $segmentStart->copy()->addDays($randomDaysOffset);
+                }
                 
                 foreach ($courseIds as $courseId) {
                     // Get students in this course/branch/term
