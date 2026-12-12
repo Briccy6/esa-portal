@@ -1229,6 +1229,7 @@ class ReportCardController extends Controller
     public function generateForClass(Request $request)
     {
         $request->validate([
+            'branch_id' => 'required|exists:branches,id',
             'course_id' => 'required|exists:courses,id',
             'academic_year_id' => 'required|exists:academic_years,id',
             'term_ids' => 'nullable|array',
@@ -1240,6 +1241,7 @@ class ReportCardController extends Controller
         
         \Log::info('═══ generateForClass START ═══');
         \Log::info('Parameters:', [
+            'branch_id' => $request->branch_id,
             'course_id' => $request->course_id,
             'academic_year_id' => $request->academic_year_id,
             'term_ids_requested' => $termIds,
@@ -1253,6 +1255,7 @@ class ReportCardController extends Controller
         }
 
         $students = Student::where('course_id', $request->course_id)
+            ->where('branch_id', $request->branch_id)
             ->where('academic_year_id', $request->academic_year_id)
             ->get();
         

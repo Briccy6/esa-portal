@@ -43,12 +43,18 @@
                 @csrf
                 <div class="rc-gen-grid">
                     <div class="rc-field">
-                        <label class="rc-label">Course</label>
-                        <select name="course_id" class="rc-select" required>
-                            <option value="">Select Course</option>
-                            @foreach(\App\Models\Course::all() as $course)
-                                <option value="{{ $course->id }}">{{ $course->course_name }}</option>
+                        <label class="rc-label">Branch</label>
+                        <select name="branch_id" id="quickGenBranch" class="rc-select" required onchange="loadCoursesForBranch()">
+                            <option value="">Select Branch</option>
+                            @foreach(\App\Models\Branch::orderBy('name')->get() as $branch)
+                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
                             @endforeach
+                        </select>
+                    </div>
+                    <div class="rc-field">
+                        <label class="rc-label">Course</label>
+                        <select name="course_id" id="quickGenCourse" class="rc-select" required>
+                            <option value="">Select Branch First</option>
                         </select>
                     </div>
                     <div class="rc-field">
@@ -2094,20 +2100,61 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 <script>
+// Load courses for branch in Quick Class Generation
+function loadCoursesForBranch() {
+    const branchId = document.getElementById('quickGenBranch').value;
+    const courseSelect = document.getElementById('quickGenCourse');
+
+    if (!branchId) {
+        courseSelect.innerHTML = '<option value="">Select Branch First</option>';
+        return;
+    }
+
+    courseSelect.innerHTML = '<option value="">Loading...</option>';
+
+    fetch(`/admin/courses/by-branch/${branchId}`, {
+        headers: {
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success && data.courses) {
+            courseSelect.innerHTML = '<option value="">Select Course</option>';
+            data.courses.forEach(course => {
+                const option = document.createElement('option');
+                option.value = course.id;
+                option.textContent = course.course_name;
+                courseSelect.appendChild(option);
+            });
+        } else {
+            courseSelect.innerHTML = '<option value="">No courses found</option>';
+        }
+    })
+    .catch(error => {
+        console.error('Error loading courses:', error);
+        courseSelect.innerHTML = '<option value="">Error loading courses</option>';
+    });
+}
+</script>
+<script>
 // Delete functions
 function deleteByClass() {
     const form = document.querySelector('form[action*="generate-class"]');
     if (!form) return alert('Form not found');
 
+    const branchId = form.querySelector('[name="branch_id"]')?.value;
     const courseId = form.querySelector('[name="course_id"]')?.value;
     const yearId = form.querySelector('[name="academic_year_id"]')?.value;
     const termSelect = document.getElementById('termNativeSelect');
     const terms = termSelect ? Array.from(termSelect.selectedOptions).map(o => o.value) : [];
 
-    if (!courseId || !yearId || terms.length === 0) {
-        return alert('Select course, academic year, and at least one term.');
+    if (!branchId || !courseId || !yearId || terms.length === 0) {
+        return alert('Select branch, course, academic year, and at least one term.');
     }
 
+    const branch = form.querySelector('[name="branch_id"] option:checked')?.text;
     const course = form.querySelector('[name="course_id"] option:checked')?.text;
     const year = form.querySelector('[name="academic_year_id"] option:checked')?.text;
 
@@ -2260,20 +2307,61 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 <script>
+// Load courses for branch in Quick Class Generation
+function loadCoursesForBranch() {
+    const branchId = document.getElementById('quickGenBranch').value;
+    const courseSelect = document.getElementById('quickGenCourse');
+
+    if (!branchId) {
+        courseSelect.innerHTML = '<option value="">Select Branch First</option>';
+        return;
+    }
+
+    courseSelect.innerHTML = '<option value="">Loading...</option>';
+
+    fetch(`/admin/courses/by-branch/${branchId}`, {
+        headers: {
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success && data.courses) {
+            courseSelect.innerHTML = '<option value="">Select Course</option>';
+            data.courses.forEach(course => {
+                const option = document.createElement('option');
+                option.value = course.id;
+                option.textContent = course.course_name;
+                courseSelect.appendChild(option);
+            });
+        } else {
+            courseSelect.innerHTML = '<option value="">No courses found</option>';
+        }
+    })
+    .catch(error => {
+        console.error('Error loading courses:', error);
+        courseSelect.innerHTML = '<option value="">Error loading courses</option>';
+    });
+}
+</script>
+<script>
 // Delete functions
 function deleteByClass() {
     const form = document.querySelector('form[action*="generate-class"]');
     if (!form) return alert('Form not found');
 
+    const branchId = form.querySelector('[name="branch_id"]')?.value;
     const courseId = form.querySelector('[name="course_id"]')?.value;
     const yearId = form.querySelector('[name="academic_year_id"]')?.value;
     const termSelect = document.getElementById('termNativeSelect');
     const terms = termSelect ? Array.from(termSelect.selectedOptions).map(o => o.value) : [];
 
-    if (!courseId || !yearId || terms.length === 0) {
-        return alert('Select course, academic year, and at least one term.');
+    if (!branchId || !courseId || !yearId || terms.length === 0) {
+        return alert('Select branch, course, academic year, and at least one term.');
     }
 
+    const branch = form.querySelector('[name="branch_id"] option:checked')?.text;
     const course = form.querySelector('[name="course_id"] option:checked')?.text;
     const year = form.querySelector('[name="academic_year_id"] option:checked')?.text;
 
