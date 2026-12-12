@@ -1122,10 +1122,14 @@ Route::middleware('auth:teacher')->prefix('teacher')->name('teacher.')->group(fu
     Route::get('marks/view', [\App\Http\Controllers\Teacher\MarksController::class, 'viewMarks'])->name('marks.view');
     Route::get('marks/edit/{markId}', [\App\Http\Controllers\Teacher\MarksController::class, 'editMarks'])->name('marks.edit');
     Route::put('marks/update/{markId}', [\App\Http\Controllers\Teacher\MarksController::class, 'updateMarks'])->name('marks.update');
-    Route::get('marks/download-template', [\App\Http\Controllers\Teacher\MarksController::class, 'downloadTemplate'])->name('marks.download-template');
     Route::post('marks/upload', [\App\Http\Controllers\Teacher\MarksController::class, 'uploadMarks'])->name('marks.upload');
     Route::post('marks/confirm-upload', [\App\Http\Controllers\Teacher\MarksController::class, 'confirmUpload'])->name('marks.confirm-upload');
     Route::post('marks/request-deletion', [\App\Http\Controllers\Teacher\MarksController::class, 'requestDeletion'])->name('marks.request-deletion');
+    // Bulk mark management
+    Route::get('marks/bulk', [\App\Http\Controllers\Teacher\MarksController::class, 'bulkMarks'])->name('marks.bulk');
+    Route::get('marks/get-lessons-for-branch', [\App\Http\Controllers\Teacher\MarksController::class, 'getLessonsForBranch'])->name('marks.get-lessons-for-branch');
+    Route::get('marks/download-template', [\App\Http\Controllers\Teacher\MarksController::class, 'downloadTemplate'])->name('marks.download-template');
+    Route::post('marks/upload-bulk-marks', [\App\Http\Controllers\Teacher\MarksController::class, 'uploadBulkMarks'])->name('marks.upload-bulk-marks');
 });
 
 // Lesson Units

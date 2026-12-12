@@ -919,6 +919,12 @@
                 </a>
             </li>
             <li class="nav-item">
+                <a href="{{ route('teacher.marks.bulk') }}" class="nav-link {{ request()->routeIs('teacher.marks.bulk') ? 'active' : '' }}">
+                    <i class="bi bi-file-earmark-excel"></i>
+                    <span>Bulk Marks</span>
+                </a>
+            </li>
+            <li class="nav-item">
                 <a href="{{ route('teacher.live-classes.index') }}" class="nav-link {{ request()->routeIs('teacher.live-classes.*') ? 'active' : '' }}">
                     <i class="bi bi-camera-video"></i>
                     <span>Live Classes</span>

@@ -143,7 +143,7 @@ class ModuleController extends Controller
      */
     public function randomMarks(Request $request)
     {
-        $courseIds = $request->get('course_ids', []);
+        $courseIds = (array) $request->query('course_ids', $request->query('course_id', old('course_id', [])));
         $branchId = $request->get('branch_id');
         $termId = $request->get('term_id');
 
@@ -153,7 +153,8 @@ class ModuleController extends Controller
 
         $lessons = [];
         if (!empty($courseIds)) {
-            $lessons = Lesson::whereIn('course_id', $courseIds)
+            $lessons = Lesson::with('course:id,course_name')
+                ->whereIn('course_id', $courseIds)
                 ->orderBy('title')
                 ->get();
         }
@@ -183,7 +184,8 @@ class ModuleController extends Controller
             ]);
         }
 
-        $lessons = Lesson::whereIn('course_id', $courseIds)
+        $lessons = Lesson::with('course:id,course_name')
+            ->whereIn('course_id', $courseIds)
             ->orderBy('title')
             ->get()
             ->map(function($lesson) {
@@ -191,6 +193,7 @@ class ModuleController extends Controller
                     'id' => $lesson->id,
                     'title' => $lesson->title,
                     'course_id' => $lesson->course_id,
+                    'course_name' => $lesson->course->course_name ?? 'Course',
                 ];
             });
 
@@ -206,10 +209,12 @@ class ModuleController extends Controller
     public function generateRandomMarks(Request $request)
     {
         $request->validate([
-            'course_id' => 'required|array',
+            'course_id' => 'required|array|min:1',
+            'course_id.*' => 'required|integer|distinct|exists:courses,id',
             'branch_id' => 'required|exists:branches,id',
             'term_id' => 'required|exists:terms,id',
-            'lesson_id' => 'required|exists:lessons,id',
+            'lesson_id' => 'required|array|min:1',
+            'lesson_id.*' => 'required|integer|distinct|exists:lessons,id',
             'min_mark' => 'required|numeric|min:0',
             'max_mark' => 'required|numeric|min:0|gte:min_mark',
             'marks_out_of' => 'required|numeric|min:1',
@@ -218,10 +223,20 @@ class ModuleController extends Controller
         $courseIds = $request->course_id;
         $branchId = $request->branch_id;
         $termId = $request->term_id;
-        $lessonId = $request->lesson_id;
+        $lessonIds = $request->lesson_id;
         $minMark = $request->min_mark;
         $maxMark = $request->max_mark;
-        $marksOutOf = $request->marksOutOf;
+        $marksOutOf = $request->input('marks_out_of');
+
+        $lessons = Lesson::whereIn('id', $lessonIds)
+            ->whereIn('course_id', $courseIds)
+            ->get();
+
+        if ($lessons->count() !== count($lessonIds)) {
+            return back()
+                ->withErrors(['lesson_id' => 'Select lessons that belong to the selected courses.'])
+                ->withInput();
+        }
 
         $term = \App\Models\Term::find($termId);
         $academicYearId = $term->academic_year_id;
@@ -230,33 +245,28 @@ class ModuleController extends Controller
 
         DB::beginTransaction();
         try {
-            // Generate marks for each selected course
-            foreach ($courseIds as $courseId) {
-                // Get students in this course/branch/term
-                $students = Student::where('course_id', $courseId)
+            foreach ($lessons as $lesson) {
+                $students = Student::where('course_id', $lesson->course_id)
                     ->where('branch_id', $branchId)
                     ->where('academic_year_id', $academicYearId)
                     ->get();
 
                 foreach ($students as $student) {
-                    // Check if student already has a test mark for this lesson/course/branch/term
                     $existingMark = Mark::where('student_id', $student->id)
-                        ->where('lesson_id', $lessonId)
-                        ->where('course_id', $courseId)
+                        ->where('lesson_id', $lesson->id)
+                        ->where('course_id', $lesson->course_id)
                         ->where('branch_id', $branchId)
                         ->where('term_id', $termId)
                         ->where('assessment_type', 'test')
                         ->first();
 
-                    // Only generate if no existing mark
                     if (!$existingMark) {
-                        // Generate random mark
                         $randomMark = rand($minMark, $maxMark);
 
                         Mark::create([
                             'student_id' => $student->id,
-                            'lesson_id' => $lessonId,
-                            'course_id' => $courseId,
+                            'lesson_id' => $lesson->id,
+                            'course_id' => $lesson->course_id,
                             'branch_id' => $branchId,
                             'term_id' => $termId,
                             'assessment_type' => 'test',
@@ -272,7 +282,7 @@ class ModuleController extends Controller
 
             DB::commit();
 
-            return back()->with('success', "Random marks generated for {$totalGenerated} students across " . count($courseIds) . " course(s).");
+            return back()->with('success', "Random marks generated for {$totalGenerated} students across " . count($courseIds) . " course(s) and " . $lessons->count() . " lesson(s).");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Failed to generate random marks: ' . $e->getMessage());

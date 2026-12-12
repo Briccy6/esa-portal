@@ -6,6 +6,14 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Lesson;
 use App\Models\Mark;
+use App\Models\Student;
+use App\Models\Branch;
+use App\Models\Course;
+use App\Models\Term;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\StudentMarksTemplateExport;
+use App\Imports\BulkMarksImport;
+use Illuminate\Support\Facades\DB;
 
 class MarksController extends Controller
 {
@@ -271,6 +279,131 @@ public function index()
                 'errors' => ['server' => [$e->getMessage()]]
             ], 500);
         }
+    }
+
+    /**
+     * Show bulk mark management page
+     */
+    public function bulkMarks()
+    {
+        $teacher = auth('teacher')->user();
+        
+        // Get branches where this teacher has lesson assignments
+        $branches = Branch::whereHas('lessonBranchCourses', function($query) use ($teacher) {
+            $query->where('teacher_id', $teacher->id);
+        })->get();
+        
+        $terms = Term::with('academicYear')->orderBy('start_date', 'desc')->get();
+        
+        return view('teacher.marks.bulk', compact('branches', 'terms'));
+    }
+    
+    /**
+     * Download student marks template
+     */
+    public function downloadTemplate(Request $request)
+    {
+        $request->validate([
+            'branch_id' => 'required|exists:branches,id',
+            'lesson_id' => 'required|exists:lessons,id',
+            'term_id' => 'required|exists:terms,id',
+        ]);
+        
+        $branchId = $request->branch_id;
+        $lessonId = $request->lesson_id;
+        $termId = $request->term_id;
+        
+        $lesson = Lesson::with('branchCourses')->findOrFail($lessonId);
+        $term = Term::with('academicYear')->findOrFail($termId);
+        
+        // Get all course/branch combinations for this lesson
+        $lessonBranchCourses = $lesson->branchCourses()->where('branch_id', $branchId)->get();
+        
+        // Get students for each course/branch combination
+        $students = [];
+        foreach ($lessonBranchCourses as $lbc) {
+            $courseStudents = Student::where('course_id', $lbc->course_id)
+                ->where('branch_id', $branchId)
+                ->where('academic_year_id', $term->academic_year_id)
+                ->with(['course', 'branch'])
+                ->get();
+            
+            foreach ($courseStudents as $student) {
+                $students[] = [
+                    'student_id' => $student->id,
+                    'reg_number' => $student->reg_number,
+                    'full_name' => $student->full_name,
+                    'course_id' => $lbc->course_id,
+                    'course_name' => $student->course->course_name,
+                    'branch_id' => $branchId,
+                    'branch_name' => $student->branch->name,
+                    'lesson_id' => $lessonId,
+                    'lesson_title' => $lesson->title,
+                    'term_id' => $termId,
+                    'term_name' => $term->name,
+                ];
+            }
+        }
+        
+        return Excel::download(new \App\Exports\StudentMarksTemplateExport($students), 'student_marks_template.xlsx');
+    }
+    
+    /**
+     * Upload bulk marks from Excel
+     */
+    public function uploadBulkMarks(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv',
+        ]);
+        
+        DB::beginTransaction();
+        try {
+            $import = new \App\Imports\BulkMarksImport();
+            Excel::import($import, $request->file('file'));
+            
+            $result = $import->getResult();
+            
+            DB::commit();
+            
+            $message = "Bulk marks uploaded successfully! {$result['created']} marks created, {$result['skipped']} skipped (already exist), {$result['failed']} failed.";
+            
+            if (!empty($result['errors'])) {
+                $message .= " Errors: " . implode('; ', array_slice($result['errors'], 0, 5));
+                if (count($result['errors']) > 5) {
+                    $message .= "...";
+                }
+            }
+            
+            return back()->with('success', $message);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Failed to upload bulk marks: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Get lessons for branch (AJAX)
+     */
+    public function getLessonsForBranch(Request $request)
+    {
+        $branchId = $request->branch_id;
+        $teacher = auth('teacher')->user();
+        
+        $lessons = Lesson::whereHas('branchCourses', function($query) use ($branchId, $teacher) {
+            $query->where('branch_id', $branchId)
+                  ->where('teacher_id', $teacher->id);
+        })->orderBy('title')->get();
+        
+        return response()->json([
+            'success' => true,
+            'lessons' => $lessons->map(function($lesson) {
+                return [
+                    'id' => $lesson->id,
+                    'title' => $lesson->title,
+                ];
+            }),
+        ]);
     }
 
     public function viewMarks()
