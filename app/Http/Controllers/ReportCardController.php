@@ -1728,6 +1728,7 @@ class ReportCardController extends Controller
         $totalMarks = 0;
         $subjectCount = 0;
         $processedLessonIds = []; // Track lessons already processed as part of multi-lesson exams
+        $processedModuleIds = []; // Track modules already processed
 
         // Get course-level assessments (project exams, practice) - not tied to specific lessons
         $courseLevelMarks = Mark::where('student_id', $reportCard->student_id)
@@ -1981,47 +1982,91 @@ class ReportCardController extends Controller
                 'lesson_exists' => !is_null($lesson),
             ]));
 
-            // Get ALL marks for this student and lesson for the specific term
-            // Also include module-based exam marks if the lesson belongs to a module
-            $allMarks = Mark::where('student_id', $reportCard->student_id)
-                ->where('term_id', $reportCard->term_id)
-                ->where(function($query) use ($lesson) {
-                    $query->where('lesson_id', $lesson->id); // Lesson-based marks
-                    // Also include module-based exam marks if lesson belongs to a module
-                    if ($lesson->modules->isNotEmpty()) {
-                        $moduleIds = $lesson->modules->pluck('id');
-                        $query->orWhereIn('module_id', $moduleIds); // Module-based exam marks
-                    }
-                })
-                ->with(['exam', 'assignment', 'module'])
-                ->get();
+            // Check if lesson belongs to a module
+            $module = $lesson->modules->first();
 
-            \Log::info('Found marks for lesson: ' . json_encode([
-                'lesson_id' => $lesson->id,
-                'total_marks_count' => $allMarks->count(),
-                'marks' => $allMarks->map(function($mark) {
-                    return [
-                        'assessment_type' => $mark->assessment_type,
-                        'value' => $mark->value,
-                        'marks_out_of' => $mark->marks_out_of,
-                        'exam_id' => $mark->exam_id
-                    ];
-                })->toArray()
-            ]));
+            // If lesson belongs to a module, check if we've already processed this module
+            if ($module && in_array($module->id, $processedModuleIds)) {
+                \Log::info('Skipping lesson - module already processed: ' . $module->name);
+                continue;
+            }
 
-            // Separate exam marks and test marks
-            $examMarks = $allMarks->where('assessment_type', 'exam');
-            $testMarks = $allMarks->whereIn('assessment_type', ['test', 'assignment']);
+            // If lesson belongs to a module, get all lessons in that module for the selected term
+            if ($module) {
+                // Mark this module as processed
+                $processedModuleIds[] = $module->id;
 
-            // For module-based exam marks, prioritize them over lesson-based exam marks
-            $moduleExamMarks = $examMarks->whereNotNull('module_id');
-            $lessonExamMarks = $examMarks->whereNull('module_id');
+                // Get all lessons in this module that are assigned to the term
+                $moduleLessons = \App\Models\Lesson::whereHas('modules', function($query) use ($module) {
+                    $query->where('id', $module->id);
+                })->whereHas('terms', function($query) use ($reportCard) {
+                    $query->where('id', $reportCard->term_id);
+                })->get();
 
-            // Exam: each row is on its own scale (typically /100); convert to % per row then average — avoids false 100% from sum/sum quirks
-            // Use module-based exam marks if available, otherwise use lesson-based exam marks
-            $examMark = $moduleExamMarks->isNotEmpty()
-                ? AssessmentMarkMath::aggregatedExamPercentFromMarks($moduleExamMarks)
-                : AssessmentMarkMath::aggregatedExamPercentFromMarks($lessonExamMarks);
+                \Log::info('Module lessons found for term: ' . json_encode([
+                    'module_id' => $module->id,
+                    'module_name' => $module->name,
+                    'term_id' => $reportCard->term_id,
+                    'module_lessons_count' => $moduleLessons->count(),
+                    'module_lesson_ids' => $moduleLessons->pluck('id')->toArray(),
+                ]));
+
+                // Mark all module lessons as processed to avoid duplicates
+                foreach ($moduleLessons as $moduleLesson) {
+                    $processedLessonIds[] = $moduleLesson->id;
+                }
+
+                // Get test marks from all lessons in the module for this term
+                $allTestMarks = Mark::where('student_id', $reportCard->student_id)
+                    ->where('term_id', $reportCard->term_id)
+                    ->whereIn('lesson_id', $moduleLessons->pluck('id'))
+                    ->whereIn('assessment_type', ['test', 'assignment'])
+                    ->with(['exam', 'assignment'])
+                    ->get();
+
+                \Log::info('Test marks from module lessons: ' . json_encode([
+                    'module_id' => $module->id,
+                    'test_marks_count' => $allTestMarks->count(),
+                ]));
+
+                // Get exam marks for the module (module-based exam marks)
+                $moduleExamMarks = Mark::where('student_id', $reportCard->student_id)
+                    ->where('term_id', $reportCard->term_id)
+                    ->where('module_id', $module->id)
+                    ->where('assessment_type', 'exam')
+                    ->with(['exam', 'assignment'])
+                    ->get();
+
+                $testMarks = $allTestMarks;
+                $examMarks = $moduleExamMarks;
+            } else {
+                // Lesson doesn't belong to a module - get marks for this lesson only
+                $allMarks = Mark::where('student_id', $reportCard->student_id)
+                    ->where('term_id', $reportCard->term_id)
+                    ->where('lesson_id', $lesson->id)
+                    ->with(['exam', 'assignment', 'module'])
+                    ->get();
+
+                \Log::info('Found marks for lesson: ' . json_encode([
+                    'lesson_id' => $lesson->id,
+                    'total_marks_count' => $allMarks->count(),
+                    'marks' => $allMarks->map(function($mark) {
+                        return [
+                            'assessment_type' => $mark->assessment_type,
+                            'value' => $mark->value,
+                            'marks_out_of' => $mark->marks_out_of,
+                            'exam_id' => $mark->exam_id
+                        ];
+                    })->toArray()
+                ]));
+
+                // Separate exam marks and test marks
+                $examMarks = $allMarks->where('assessment_type', 'exam');
+                $testMarks = $allMarks->whereIn('assessment_type', ['test', 'assignment']);
+            }
+
+            // Exam: each row is on its own scale (typically /100); convert to % per row then average
+            $examMark = AssessmentMarkMath::aggregatedExamPercentFromMarks($examMarks);
 
             if ($examMarks->isNotEmpty()) {
                 \Log::info('Exam marks calculated: ' . json_encode([
@@ -2035,7 +2080,6 @@ class ReportCardController extends Controller
             if ($lesson) {
                 // Check if lesson belongs to a module - use module name for display
                 $subjectName = $lesson->title ?? 'Unknown Subject';
-                $module = $lesson->modules->first(); // Get first module if lesson belongs to one
                 if ($module) {
                     $subjectName = $module->name; // Use module name instead of lesson name
                 }
@@ -2048,7 +2092,8 @@ class ReportCardController extends Controller
                     'lesson_title' => $lesson->title,
                     'module_name' => $module->name ?? null,
                     'subject_name' => $subjectName,
-                    'exam_mark' => $examMark
+                    'exam_mark' => $examMark,
+                    'test_marks_count' => $testMarks->count(),
                 ]));
 
                 $reportCardSubject = ReportCardSubject::create([
@@ -2059,43 +2104,75 @@ class ReportCardController extends Controller
                 ]);
 
                 // Process test marks
-                foreach ($testMarks as $index => $mark) {
-                    $maxMark = $mark->marks_out_of ?? 100;
-                    $normalizedMark = $maxMark > 0 ? ($mark->value / $maxMark) * 100 : 0;
+                if ($module) {
+                    // For modules: group test marks by lesson and calculate average per lesson
+                    $testMarksByLesson = $testMarks->groupBy('lesson_id');
 
-                    // Create a meaningful test name
-                    $testName = 'Test ' . ($index + 1);
-                    if ($mark->assignment && $mark->assignment->title) {
-                        $testName = $mark->assignment->title;
+                    foreach ($testMarksByLesson as $lessonId => $lessonTestMarks) {
+                        // Calculate average for this lesson's test marks
+                        $lessonAvg = AssessmentMarkMath::pooledTestPercentFromMarks($lessonTestMarks);
+
+                        // Get lesson name
+                        $lessonName = \App\Models\Lesson::find($lessonId)?->title ?? 'Unknown Lesson';
+                        $testName = $this->toTitleCase($lessonName);
+
+                        \Log::info('Creating module test mark (averaged): ' . json_encode([
+                            'lesson_id' => $lessonId,
+                            'lesson_name' => $lessonName,
+                            'test_marks_count' => $lessonTestMarks->count(),
+                            'averaged_mark' => $lessonAvg,
+                        ]));
+
+                        ReportCardTestMark::create([
+                            'report_card_subject_id' => $reportCardSubject->id,
+                            'exam_id' => null,
+                            'test_name' => $testName,
+                            'original_mark' => $lessonAvg,
+                            'max_mark' => 100,
+                            'normalized_mark' => $lessonAvg,
+                            'weight' => 1.0,
+                        ]);
                     }
-                    if ($mark->test_date) {
-                        $testName .= ' (' . date('M j', strtotime($mark->test_date)) . ')';
+                } else {
+                    // For non-module lessons: process individual test marks
+                    foreach ($testMarks as $index => $mark) {
+                        $maxMark = $mark->marks_out_of ?? 100;
+                        $normalizedMark = $maxMark > 0 ? ($mark->value / $maxMark) * 100 : 0;
+
+                        // Create a meaningful test name
+                        $testName = 'Test ' . ($index + 1);
+                        if ($mark->assignment && $mark->assignment->title) {
+                            $testName = $mark->assignment->title;
+                        }
+                        if ($mark->test_date) {
+                            $testName .= ' (' . date('M j', strtotime($mark->test_date)) . ')';
+                        }
+                        if ($mark->exam && $mark->exam->title) {
+                            $testName = $mark->exam->title;
+                        }
+
+                        // Apply title case formatting
+                        $testName = $this->toTitleCase($testName);
+
+                        \Log::info('Creating test mark: ' . json_encode([
+                            'mark_id' => $mark->id,
+                            'test_name' => $testName,
+                            'original_mark' => $mark->value,
+                            'max_mark' => $maxMark,
+                            'normalized_mark' => $normalizedMark,
+                            'exam_id' => $mark->exam_id
+                        ]));
+
+                        ReportCardTestMark::create([
+                            'report_card_subject_id' => $reportCardSubject->id,
+                            'exam_id' => $mark->exam_id, // Allow NULL for test marks
+                            'test_name' => $testName,
+                            'original_mark' => $mark->value,
+                            'max_mark' => $maxMark,
+                            'normalized_mark' => $normalizedMark,
+                            'weight' => 1.0,
+                        ]);
                     }
-                    if ($mark->exam && $mark->exam->title) {
-                        $testName = $mark->exam->title;
-                    }
-
-                    // Apply title case formatting
-                    $testName = $this->toTitleCase($testName);
-
-                    \Log::info('Creating test mark: ' . json_encode([
-                        'mark_id' => $mark->id,
-                        'test_name' => $testName,
-                        'original_mark' => $mark->value,
-                        'max_mark' => $maxMark,
-                        'normalized_mark' => $normalizedMark,
-                        'exam_id' => $mark->exam_id
-                    ]));
-
-                    ReportCardTestMark::create([
-                        'report_card_subject_id' => $reportCardSubject->id,
-                        'exam_id' => $mark->exam_id, // Allow NULL for test marks
-                        'test_name' => $testName,
-                        'original_mark' => $mark->value,
-                        'max_mark' => $maxMark,
-                        'normalized_mark' => $normalizedMark,
-                        'weight' => 1.0,
-                    ]);
                 }
 
                 // Calculate test averages and totals
