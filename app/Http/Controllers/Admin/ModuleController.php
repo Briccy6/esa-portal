@@ -163,7 +163,7 @@ class ModuleController extends Controller
             'branches',
             'terms',
             'lessons',
-            'courseId' => $courseIds,
+            'courseIds',
             'branchId',
             'termId'
         ));
