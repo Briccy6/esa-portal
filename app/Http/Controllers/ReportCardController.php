@@ -1309,35 +1309,57 @@ class ReportCardController extends Controller
             $termName = \App\Models\Term::find($termId)?->name ?? "Term #{$termId}";
             \Log::info("  Term Name: {$termName}");
             
+            $studentCount = 0;
             foreach ($students as $student) {
-                $existing = ReportCard::where('student_id', $student->id)
-                    ->where('academic_year_id', $request->academic_year_id)
-                    ->where('term_id', $termId)
-                    ->where('course_id', $request->course_id)
-                    ->first();
+                $studentCount++;
+                \Log::info("  Processing student {$studentCount}/{$students->count()}: ID {$student->id}, Name {$student->full_name}");
+                
+                try {
+                    $existing = ReportCard::where('student_id', $student->id)
+                        ->where('academic_year_id', $request->academic_year_id)
+                        ->where('term_id', $termId)
+                        ->where('course_id', $request->course_id)
+                        ->first();
 
-                if (! $existing) {
-                    $reportCard = ReportCard::create([
-                        'student_id' => $student->id,
-                        'academic_year_id' => $request->academic_year_id,
-                        'term_id' => $termId,
-                        'course_id' => $request->course_id,
+                    if (! $existing) {
+                        \Log::info("    Creating report card for student {$student->id}...");
+                        $reportCard = ReportCard::create([
+                            'student_id' => $student->id,
+                            'academic_year_id' => $request->academic_year_id,
+                            'term_id' => $termId,
+                            'course_id' => $request->course_id,
+                        ]);
+                        \Log::info("    Report card created with ID: {$reportCard->id}");
+                        
+                        \Log::info("    Generating report card data...");
+                        $this->generateReportCardData($reportCard);
+                        \Log::info("    Report card data generated successfully");
+                        
+                        $generated++;
+                        \Log::info("    Student {$student->id} ({$student->full_name}): CREATED report card #{$reportCard->id}");
+                    } else {
+                        $skipped++;
+                        \Log::info("    Student {$student->id} ({$student->full_name}): SKIPPED - Already exists (ID: {$existing->id})");
+                    }
+                } catch (\Exception $e) {
+                    \Log::error("    ERROR processing student {$student->id}: " . $e->getMessage(), [
+                        'trace' => $e->getTraceAsString()
                     ]);
-                    $this->generateReportCardData($reportCard);
-                    $generated++;
-                    \Log::info("    Student {$student->id} ({$student->full_name}): CREATED report card #{$reportCard->id}");
-                } else {
-                    $skipped++;
-                    \Log::info("    Student {$student->id} ({$student->full_name}): SKIPPED - Already exists");
                 }
             }
 
-            ReportCard::recalculatePositionsForCohort(
-                (int) $request->course_id,
-                (int) $request->academic_year_id,
-                (int) $termId
-            );
-            \Log::info("  Term {$termId} positions recalculated");
+            \Log::info("  Finished processing {$studentCount} students for term {$termId}");
+            
+            try {
+                ReportCard::recalculatePositionsForCohort(
+                    (int) $request->course_id,
+                    (int) $request->academic_year_id,
+                    (int) $termId
+                );
+                \Log::info("  Term {$termId} positions recalculated");
+            } catch (\Exception $e) {
+                \Log::error("  ERROR recalculating positions for term {$termId}: " . $e->getMessage());
+            }
         }
 
         $termCount = count($termIds);
