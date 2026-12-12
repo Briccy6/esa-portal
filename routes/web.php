@@ -582,6 +582,7 @@ Route::middleware(['auth:admin', 'admin.academic_year'])->prefix('admin')->name(
     Route::get('report-cards/consolidated/print', [ReportCardController::class, 'printConsolidated'])->name('report-cards.consolidated-print');
     Route::post('report-cards/generate-class', [ReportCardController::class, 'generateForClass'])->name('report-cards.generate-class');
     Route::get('report-cards/debug-students', [ReportCardController::class, 'debugStudentSelection'])->name('report-cards.debug-students');
+    Route::post('report-cards/force-regenerate', [ReportCardController::class, 'forceRegenerateClass'])->name('report-cards.force-regenerate');
     Route::post('report-cards/bulk-approve', [ReportCardController::class, 'bulkApprove'])->name('report-cards.bulk-approve');
     Route::get('students/by-branch/{branchId}', [ReportCardController::class, 'getStudentsByBranch'])->name('students.by-branch');
     Route::get('courses/by-branch/{branchId}', [ReportCardController::class, 'getCoursesByBranch'])->name('courses.by-branch');

@@ -1689,6 +1689,42 @@ class ReportCardController extends Controller
     }
 
     /**
+     * Force regenerate report cards for a specific class (deletes existing first)
+     */
+    public function forceRegenerateClass(Request $request)
+    {
+        $request->validate([
+            'branch_id' => 'required|exists:branches,id',
+            'course_id' => 'required|exists:courses,id',
+            'academic_year_id' => 'required|exists:academic_years,id',
+            'term_id' => 'required|exists:terms,id',
+        ]);
+
+        $branchId = $request->branch_id;
+        $courseId = $request->course_id;
+        $academicYearId = $request->academic_year_id;
+        $termId = $request->term_id;
+
+        // Delete existing report cards for this course/year/term
+        $deletedCount = ReportCard::where('course_id', $courseId)
+            ->where('academic_year_id', $academicYearId)
+            ->where('term_id', $termId)
+            ->delete();
+
+        // Create a mock request for generateForClass
+        $generateRequest = new Request();
+        $generateRequest->merge([
+            'branch_id' => $branchId,
+            'course_id' => $courseId,
+            'academic_year_id' => $academicYearId,
+            'term_ids' => [$termId],
+        ]);
+
+        // Generate new report cards
+        return $this->generateForClass($generateRequest);
+    }
+
+    /**
      * Calculate positions efficiently for all report cards in bulk.
      * Avoids O(n²) complexity by grouping by term and calculating once per term.
      * 
