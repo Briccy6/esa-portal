@@ -29,8 +29,8 @@ class FeePaymentService
     /**
      * Determine which term IDs should be considered for fee validation for a student.
      *
-     * Simplified version: Only use the current active term, not all terms in the academic year.
-     * This ensures all students in the same course/branch have the same total fees.
+     * Uses the student's enrollment_term_id if set, otherwise falls back to current active term.
+     * This ensures students are checked for fees based on the term they are enrolled in.
      *
      * @return int[]
      */
@@ -40,7 +40,26 @@ class FeePaymentService
             return [];
         }
 
-        // Get the current active term (the term we're currently in)
+        // First, try to use the student's enrollment_term_id
+        if ($student->enrollment_term_id) {
+            $enrollmentTerm = Term::query()
+                ->where('id', $student->enrollment_term_id)
+                ->where('academic_year_id', $student->academic_year_id)
+                ->first();
+
+            if ($enrollmentTerm) {
+                $eligible = [(int) $enrollmentTerm->id];
+
+                if (is_array($requestedTermIds) && $requestedTermIds !== []) {
+                    $requested = array_values(array_unique(array_map('intval', $requestedTermIds)));
+                    $eligible = array_values(array_intersect($requested, $eligible));
+                }
+
+                return $eligible;
+            }
+        }
+
+        // Fallback: Get the current active term (the term we're currently in)
         $currentTerm = Term::query()
             ->where('academic_year_id', $student->academic_year_id)
             ->where('start_date', '<=', now())

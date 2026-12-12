@@ -875,6 +875,7 @@ Route::prefix('staff')->name('staff.')->group(function () {
             Route::get('/students-for-transfer', [AccountantDashboardController::class, 'getStudentsForTransfer'])->name('students-for-transfer');
             Route::get('/student-payment-transcript/{student}', [AccountantDashboardController::class, 'getStudentPaymentTranscript'])->name('student-payment-transcript');
             Route::post('/execute-term-transfer', [AccountantDashboardController::class, 'executeTermTransfer'])->name('execute-term-transfer');
+            Route::post('/update-enrollment-term', [AccountantDashboardController::class, 'updateEnrollmentTerm'])->name('update-enrollment-term');
             Route::post('/dashboard/filter-payment-percentage', [AccountantDashboardController::class, 'filterByPaymentPercentage'])->name('dashboard.filter-payment-percentage');
             Route::get('/no-payment-students', [AccountantDashboardController::class, 'noPaymentStudents'])->name('no-payment-students');
             Route::get('/no-payment-students/export', [AccountantDashboardController::class, 'exportNoPaymentStudents'])->name('no-payment-students.export');

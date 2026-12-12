@@ -335,6 +335,15 @@
                                         <button type="button"
                                                 class="dropdown-item"
                                                 data-bs-toggle="modal"
+                                                data-bs-target="#enrollmentTermModal{{ $student->id }}">
+                                            <i class="fas fa-calendar-alt"></i>
+                                            <span>Change enrollment term</span>
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button type="button"
+                                                class="dropdown-item"
+                                                data-bs-toggle="modal"
                                                 data-bs-target="#nesaStatusModal{{ $student->id }}">
                                             <i class="fas fa-award"></i>
                                             <span>@if($student->nesa_registered) Update NESA status @else Set NESA status @endif</span>
@@ -971,6 +980,54 @@
                                         <i class="fas fa-save me-1"></i>Update Status
                                     </button>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Enrollment Term Modal --}}
+                    <div class="modal fade" id="enrollmentTermModal{{ $student->id }}" tabindex="-1" aria-labelledby="enrollmentTermLabel{{ $student->id }}" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <div class="modal-header bg-info text-white">
+                                    <h5 class="modal-title" id="enrollmentTermLabel{{ $student->id }}">
+                                        <i class="fas fa-calendar-alt me-2"></i>
+                                        Change Enrollment Term — {{ $student->full_name }}
+                                    </h5>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                </div>
+                                <form id="enrollmentTermForm{{ $student->id }}" onsubmit="updateEnrollmentTerm(event, {{ $student->id }})">
+                                    @csrf
+                                    <div class="modal-body">
+                                        <div class="alert alert-info">
+                                            <i class="fas fa-info-circle me-2"></i>
+                                            Current enrollment term: <strong>{{ $student->enrollmentTerm ? $student->enrollmentTerm->name : 'Not set' }}</strong>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="enrollment_term_{{ $student->id }}" class="form-label">Select New Enrollment Term</label>
+                                            <select name="enrollment_term_id" id="enrollment_term_{{ $student->id }}" class="form-select" required>
+                                                <option value="">Select Term</option>
+                                                @php
+                                                    $terms = \App\Models\Term::with('academicYear')
+                                                        ->where('academic_year_id', $student->academic_year_id)
+                                                        ->orderBy('start_date', 'desc')
+                                                        ->get();
+                                                @endphp
+                                                @foreach($terms as $term)
+                                                    <option value="{{ $term->id }}" {{ $student->enrollment_term_id == $term->id ? 'selected' : '' }}>
+                                                        {{ $term->name }} — {{ $term->academicYear->year ?? '' }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            <small class="text-muted">This determines which term the student is enrolled in for fee calculations and report card generation.</small>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                        <button type="submit" class="btn btn-info">
+                                            <i class="fas fa-save me-1"></i>Update Term
+                                        </button>
+                                    </div>
+                                </form>
                             </div>
                         </div>
                     </div>
@@ -1849,6 +1906,36 @@ function sendNesaStatusEmail(studentId, status) {
         showAlert('danger', 'Failed to send email. Please check your connection and try again.');
         button.disabled = false;
         button.innerHTML = originalText;
+    });
+}
+
+// ─── Update Enrollment Term ─────────────────────────────────────────────────────
+
+function updateEnrollmentTerm(event, studentId) {
+    event.preventDefault();
+    const form = document.getElementById(`enrollmentTermForm${studentId}`);
+    const formData = new FormData(form);
+
+    fetch('/staff/accountant/update-enrollment-term', {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': getCsrfToken()
+        },
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showAlert('success', data.message || 'Enrollment term updated successfully');
+            bootstrap.Modal.getInstance(document.getElementById(`enrollmentTermModal${studentId}`))?.hide();
+            setTimeout(() => window.location.reload(), 1500);
+        } else {
+            showAlert('danger', data.message || 'Failed to update enrollment term');
+        }
+    })
+    .catch(err => {
+        console.error('Enrollment term update error:', err);
+        showAlert('danger', 'Failed to update enrollment term. Please try again.');
     });
 }
 

@@ -143,7 +143,7 @@ class AccountantDashboardController extends Controller
         $termId = $request->get('term_id');
         $academicYearId = $request->get('academic_year_id');
 
-        $query = Student::with(['branch', 'course', 'academicYear'])
+        $query = Student::with(['branch', 'course', 'academicYear', 'enrollmentTerm'])
             ->whereIn('branch_id', auth()->guard('staff')->user()->branches->pluck('id'));
 
         if ($branchId) {
@@ -165,6 +165,7 @@ class AccountantDashboardController extends Controller
             'students' => $students->map(function($student) {
                 return [
                     'id' => $student->id,
+                    'course_id' => $student->course_id,
                     'reg_number' => $student->reg_number,
                     'full_name' => $student->full_name,
                     'email' => $student->email,
@@ -172,6 +173,7 @@ class AccountantDashboardController extends Controller
                     'branch_name' => $student->branch->name ?? 'N/A',
                     'course_name' => $student->course->course_name ?? 'N/A',
                     'academic_year' => $student->academicYear->year ?? 'N/A',
+                    'enrollment_term' => $student->enrollmentTerm ? $student->enrollmentTerm->name : 'N/A',
                 ];
             }),
         ]);
@@ -1590,6 +1592,39 @@ class AccountantDashboardController extends Controller
             ]);
 
             return back()->with('error', 'Failed to export scholarship students: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Update student's enrollment term
+     */
+    public function updateEnrollmentTerm(Request $request)
+    {
+        $request->validate([
+            'student_id' => 'required|exists:students,id',
+            'enrollment_term_id' => 'required|exists:terms,id',
+        ]);
+
+        $student = Student::findOrFail($request->student_id);
+        $term = \App\Models\Term::findOrFail($request->enrollment_term_id);
+
+        DB::beginTransaction();
+        try {
+            $student->enrollment_term_id = $term->id;
+            $student->save();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Student enrollment term updated successfully.',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update enrollment term: ' . $e->getMessage(),
+            ], 500);
         }
     }
 }

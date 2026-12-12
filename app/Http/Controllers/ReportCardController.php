@@ -1119,9 +1119,21 @@ class ReportCardController extends Controller
             // Get students in this course/year
             $students = Student::where('course_id', $request->course_id)
                 ->where('academic_year_id', $request->academic_year_id)
+                ->where(function($query) use ($termIds) {
+                    // Include students who are enrolled in one of the requested terms
+                    // OR students who have no enrollment_term_id set (for backward compatibility)
+                    $query->whereIn('enrollment_term_id', $termIds)
+                        ->orWhereNull('enrollment_term_id');
+                })
                 ->get();
 
-            \Log::info('Total students in course:', ['count' => $students->count(), 'course_id' => $request->course_id, 'year_id' => $request->academic_year_id]);
+            \Log::info('Total students in course:', [
+                'count' => $students->count(),
+                'course_id' => $request->course_id,
+                'year_id' => $request->academic_year_id,
+                'enrollment_term_ids' => $students->pluck('enrollment_term_id')->toArray(),
+                'requested_term_ids' => $termIds,
+            ]);
 
             $studentsWithFees = [];
             foreach ($students as $student) {
@@ -1269,12 +1281,20 @@ class ReportCardController extends Controller
         $students = Student::where('course_id', $request->course_id)
             ->where('branch_id', $request->branch_id)
             ->where('academic_year_id', $request->academic_year_id)
+            ->where(function($query) use ($termIds) {
+                // Include students who are enrolled in one of the requested terms
+                // OR students who have no enrollment_term_id set (for backward compatibility)
+                $query->whereIn('enrollment_term_id', $termIds)
+                    ->orWhereNull('enrollment_term_id');
+            })
             ->get();
 
         \Log::info('Students in class:', [
             'count' => $students->count(),
             'student_ids' => $students->pluck('id')->toArray(),
             'student_names' => $students->pluck('full_name')->toArray(),
+            'enrollment_term_ids' => $students->pluck('enrollment_term_id')->toArray(),
+            'requested_term_ids' => $termIds,
         ]);
 
         $generated = 0;
