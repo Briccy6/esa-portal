@@ -34,16 +34,20 @@
     </div>
 
     {{-- ── QUICK GENERATION ── --}}
-    <div class="rc-card mb-4">
+    <div class="rc-card rc-card--quick-generation mb-4" id="quickClassGeneration">
         <div class="rc-card__header rc-card__header--blue">
-            <i class="fas fa-users me-2"></i> Quick Class Generation
+            <span class="rc-card__header-icon"><i class="fas fa-users"></i></span>
+            <span class="rc-card__header-copy">
+                <strong>Quick Class Generation</strong>
+                <small>Generate or download reports for a selected class</small>
+            </span>
         </div>
         <div class="rc-card__body">
             <form method="POST" action="{{ route('admin.report-cards.generate-class') }}">
                 @csrf
                 <div class="rc-gen-grid">
-                    <div class="rc-field">
-                        <label class="rc-label">Branch</label>
+                    <div class="rc-field rc-field--branch">
+                        <label class="rc-label" for="quickGenBranch">Branch</label>
                         <select name="branch_id" id="quickGenBranch" class="rc-select" required onchange="loadCoursesForBranch()">
                             <option value="">Select Branch</option>
                             @foreach(\App\Models\Branch::orderBy('name')->get() as $branch)
@@ -51,36 +55,24 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="rc-field">
-                        <label class="rc-label">Course</label>
+                    <div class="rc-field rc-field--course">
+                        <label class="rc-label" for="quickGenCourse">Course</label>
                         <select name="course_id" id="quickGenCourse" class="rc-select" required>
                             <option value="">Select Branch First</option>
                         </select>
                     </div>
-                    <div class="rc-field">
-                        <label class="rc-label">Academic Year</label>
-                        <select name="academic_year_id" class="rc-select" required>
+                    <div class="rc-field rc-field--year">
+                        <label class="rc-label" for="quickGenAcademicYear">Academic Year</label>
+                        <select name="academic_year_id" id="quickGenAcademicYear" class="rc-select" required>
                             <option value="">Select Year</option>
                             @foreach(\App\Models\AcademicYear::all() as $year)
                                 <option value="{{ $year->id }}">{{ $year->year }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="rc-field rc-field--action">
-                        <label class="rc-label">&nbsp;</label>
-                        <div class="d-flex flex-column gap-2 w-100">
-                            <button type="submit" class="rc-btn rc-btn--teal w-100">
-                                <i class="fas fa-bolt me-1"></i> Generate / Update Class Reports
-                            </button>
-                            <button type="button" class="rc-btn rc-btn--primary w-100" id="btnDownloadClassReportCards" title="PDF of all approved report cards for the selected class, year, and term(s)">
-                                <i class="fas fa-download me-1"></i> Download class report cards (PDF)
-                            </button>
-                        </div>
-                    </div>
-
                     {{-- ── CUSTOM MULTI-SELECT TERMS ── --}}
-                    <div class="rc-field">
-                        <label class="rc-label">Term(s) — one report card per student per term</label>
+                    <div class="rc-field rc-field--terms">
+                        <label class="rc-label" id="termLabel">Terms <span>One report card per student, per term</span></label>
 
                         {{-- Hidden native select that actually submits --}}
                         <select name="term_ids[]" id="termNativeSelect" multiple hidden required>
@@ -94,7 +86,7 @@
 
                         {{-- Custom styled dropdown --}}
                         <div class="ms-dropdown" id="termDropdown">
-                            <button type="button" class="ms-trigger" id="termTrigger" aria-haspopup="listbox" aria-expanded="false">
+                            <button type="button" class="ms-trigger" id="termTrigger" aria-labelledby="termLabel termTriggerLabel" aria-haspopup="listbox" aria-expanded="false">
                                 <span class="ms-trigger__label" id="termTriggerLabel">
                                     <span class="ms-placeholder">Select terms…</span>
                                 </span>
@@ -161,6 +153,17 @@
                         <span class="rc-hint d-block mt-1"><strong>Tip:</strong> You can run <em>Generate / Update Class Reports</em> any time after a student pays. It safely creates only missing reports and keeps existing ones.</span>
                         <span class="rc-hint d-block mt-1"><strong>Download class PDF</strong> builds one file with every <em>approved</em> student report for the course, year, and term(s) you select.</span>
                     </div>
+                    <div class="rc-field rc-field--action">
+                        <label class="rc-label">Actions</label>
+                        <div class="rc-generation-actions">
+                            <button type="submit" class="rc-btn rc-btn--teal">
+                                <i class="fas fa-bolt me-1"></i> Generate / Update Class Reports
+                            </button>
+                            <button type="button" class="rc-btn rc-btn--primary" id="btnDownloadClassReportCards" title="PDF of all approved report cards for the selected class, year, and term(s)">
+                                <i class="fas fa-download me-1"></i> Download class report cards (PDF)
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </form>
         </div>
@@ -173,15 +176,15 @@
             <span class="rc-card__header-count">{{ $reportCardGroups->total() }} {{ Str::plural('student', $reportCardGroups->total()) }}</span>
         </div>
         <div class="rc-card__body p-0">
-            <div class="p-3 border-bottom bg-light d-flex gap-2 flex-wrap align-items-center">
-                <select id="reportBranchFilter" class="form-select" style="max-width: 200px;">
+            <div class="rc-report-toolbar p-3 border-bottom bg-light">
+                <select id="reportBranchFilter" class="form-select">
                     <option value="">All Branches</option>
                     @foreach(\App\Models\Branch::orderBy('name')->get() as $branch)
                         <option value="{{ $branch->id }}">{{ $branch->name }}</option>
                     @endforeach
                 </select>
-                <input type="text" id="reportSearchInput" class="form-control" style="max-width: 360px;" placeholder="Live search student, course, branch, year, term...">
-                <select id="reportSortSelect" class="form-select" style="max-width: 280px;">
+                <input type="text" id="reportSearchInput" class="form-control" placeholder="Search students, courses, branches, years or terms">
+                <select id="reportSortSelect" class="form-select">
                     <option value="newest">Newest generated first</option>
                     <option value="oldest">Oldest generated first</option>
                     <option value="student_asc">Student name (A-Z)</option>
@@ -204,10 +207,10 @@
                 </div>
             @else
                 {{-- ── DELETE OPTIONS SECTION ── --}}
-                <div class="p-3 border-bottom bg-light">
+                <div class="rc-delete-toolbar p-3 border-bottom bg-light">
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="d-flex gap-2 align-items-center">
+                            <div class="rc-delete-actions d-flex gap-2 align-items-center">
                                 <strong><i class="fas fa-trash me-2 text-danger"></i>Delete Options:</strong>
                                 <button type="button" class="btn btn-outline-danger btn-sm" onclick="deleteByClass()">
                                     <i class="fas fa-trash me-1"></i> Delete Class
@@ -222,7 +225,7 @@
 
                 <form method="POST" action="{{ route('admin.report-cards.bulk-approve') }}" id="bulkApproveForm">
                     @csrf
-                    <div class="d-flex align-items-center justify-content-between p-3 border-bottom bg-light">
+                    <div class="rc-bulk-toolbar d-flex align-items-center justify-content-between p-3 border-bottom bg-light">
                         <div class="d-flex align-items-center gap-3">
                             <label class="mb-0 d-flex align-items-center gap-2">
                                 <input type="checkbox" id="selectAllReportCards">
@@ -239,19 +242,20 @@
                             </button>
                         </div>
                     </div>
-                <div class="rc-table-wrap">
+                <div class="rc-table-wrap" tabindex="0" role="region" aria-label="Generated report cards table">
+                    <p class="rc-table-scroll-hint">Swipe or scroll horizontally to view all columns</p>
                     <table class="rc-table">
                         <thead>
                             <tr>
-                                <th class="text-center"><i class="fas fa-check-square me-1 text-success"></i> Select</th>
-                                <th><i class="fas fa-user me-1 text-primary"></i> Student</th>
-                                <th><i class="fas fa-book me-1 text-info"></i> Course</th>
-                                <th class="text-center"><i class="fas fa-calendar me-1 text-secondary"></i> Year / terms</th>
-                                <th class="text-center"><i class="fas fa-percentage me-1 text-primary"></i> Average</th>
-                                <th class="text-center"><i class="fas fa-trophy me-1 text-info"></i> Position</th>
-                                <th class="text-center"><i class="fas fa-circle me-1 text-secondary"></i> Status</th>
-                                <th class="text-center"><i class="fas fa-wallet me-1 text-danger"></i> Fees Status</th>
-                                <th class="text-center"><i class="fas fa-cogs me-1 text-dark"></i> Actions</th>
+                                <th class="text-center">Select / Term</th>
+                                <th>Student</th>
+                                <th>Course</th>
+                                <th class="text-center">Year</th>
+                                <th class="text-center">Average</th>
+                                <th class="text-center">Position</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-center">Fees</th>
+                                <th class="text-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -317,21 +321,17 @@
                                 {{-- Course --}}
                                 <td>
                                     <div class="rc-course-cell">
-                                        <i class="fas fa-graduation-cap text-info me-1"></i>
-                                        <span title="{{ $first->course->course_name }}">
-                                            {{ Str::limit($first->course->course_name, 22) }}
+                                        <span class="rc-course-code" title="{{ $first->course->course_name }}">
+                                            {{ $first->course->abbreviation ?: Str::limit($first->course->course_name, 22) }}
                                         </span>
                                     </div>
                                 </td>
 
-                                {{-- Year + all terms --}}
+                                {{-- Year; selected term labels appear alongside their checkboxes --}}
                                 <td class="text-center rc-cell-stack">
                                     <div class="rc-meta rc-meta--block">
                                         <span class="rc-meta__year">{{ $first->academicYear->year ?? '—' }}</span>
                                     </div>
-                                    @foreach($group as $reportCard)
-                                        <div class="rc-term-pill">{{ $reportCard->term?->name ?? '—' }}</div>
-                                    @endforeach
                                 </td>
 
                                 {{-- Average: overall + per term --}}
@@ -343,7 +343,6 @@
                                     @foreach($group as $reportCard)
                                         @php $avg = $reportCard->average_marks; @endphp
                                         <div class="rc-term-metric">
-                                            <span class="rc-term-metric__t">{{ Str::limit($reportCard->term?->name ?? '—', 8) }}</span>
                                             <span class="rc-avg rc-avg--small {{ $avg >= 70 ? 'rc-avg--high' : ($avg >= 50 ? 'rc-avg--mid' : 'rc-avg--low') }}">{{ number_format($avg, 1) }}%</span>
                                         </div>
                                     @endforeach
@@ -615,6 +614,39 @@ function deleteReportCardsGroup(studentId, courseId, academicYearId, termIds, st
 }
 .rc-card__header--blue  { background: #0d6efd; }
 .rc-card__header--green { background: #198754; }
+.rc-card--quick-generation {
+    border-color: #dce8e1;
+    box-shadow: 0 8px 26px rgba(27, 59, 45, .08);
+}
+.rc-card--quick-generation .rc-card__header {
+    min-height: 76px;
+    padding: .9rem 1.4rem;
+    gap: .9rem;
+    background: linear-gradient(115deg, #1d4335 0%, #2f6951 100%);
+}
+.rc-card__header-icon {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
+    border: 1px solid rgba(255,255,255,.22);
+    border-radius: 11px;
+    background: rgba(255,255,255,.12);
+    font-size: 1rem;
+}
+.rc-card__header-copy {
+    display: grid;
+    gap: 2px;
+    line-height: 1.3;
+}
+.rc-card__header-copy strong { font-size: .98rem; }
+.rc-card__header-copy small {
+    color: rgba(255,255,255,.78);
+    font-size: .78rem;
+    font-weight: 400;
+}
 .rc-card__header-count {
     margin-left: auto;
     background: rgba(255,255,255,.2);
@@ -625,20 +657,34 @@ function deleteReportCardsGroup(studentId, courseId, academicYearId, termIds, st
 }
 .rc-card__body { padding: 1.25rem; }
 .rc-card__body.p-0 { padding: 0; }
+.rc-card--quick-generation .rc-card__body { padding: 1.5rem; }
 
 /* GENERATION FORM */
 .rc-gen-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr minmax(140px, 180px);
-    gap: 1rem;
-    align-items: end;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.2rem 1rem;
+    align-items: start;
+}
+.rc-field--branch,
+.rc-field--course,
+.rc-field--year { grid-column: span 4; }
+.rc-field--terms { grid-column: span 8; }
+.rc-field--action { grid-column: span 4; }
+.rc-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: .55rem;
 }
 .rc-hint {
     display: block;
-    font-size: 0.72rem;
-    color: #6c757d;
-    margin-top: 6px;
+    font-size: .8rem;
+    line-height: 1.5;
+    color: #596960;
+    margin-top: .55rem;
 }
+.rc-field--terms .rc-hint { padding-left: .65rem; border-left: 2px solid #d8e6de; }
 .rc-hint kbd {
     font-size: 0.68rem;
     padding: 1px 4px;
@@ -646,15 +692,25 @@ function deleteReportCardsGroup(studentId, courseId, academicYearId, termIds, st
     background: #f1f3f5;
     border: 1px solid #dee2e6;
 }
-@media (max-width: 1400px) {
-    .rc-gen-grid { grid-template-columns: 1fr 1fr 1fr; }
-}
 @media (max-width: 1100px) {
-    .rc-gen-grid { grid-template-columns: 1fr 1fr; }
+    .rc-gen-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rc-field--branch,
+    .rc-field--course,
+    .rc-field--year,
+    .rc-field--terms { grid-column: span 1; }
+    .rc-field--action { grid-column: 1 / -1; }
     .rc-page-header__left { flex-direction: column; align-items: flex-start; }
 }
 @media (max-width: 768px) {
     .rc-gen-grid { grid-template-columns: 1fr; }
+    .rc-field--branch,
+    .rc-field--course,
+    .rc-field--year,
+    .rc-field--terms,
+    .rc-field--action { grid-column: 1 / -1; }
+    .rc-generation-actions { grid-template-columns: 1fr !important; }
+    .rc-card--quick-generation .rc-card__body { padding: 1.1rem; }
+    .rc-card--quick-generation .rc-card__header { padding: .85rem 1rem; }
     .rc-page-header { flex-direction: column; align-items: flex-start; }
     .rc-page-header > .d-flex { width: 100%; flex-direction: column; }
     .rc-page-header > .d-flex .rc-btn { width: 100%; }
@@ -663,23 +719,69 @@ function deleteReportCardsGroup(studentId, courseId, academicYearId, termIds, st
 @media (max-width: 576px) {
     .rc-gen-grid { grid-template-columns: 1fr; }
 }
-.rc-field { display: flex; flex-direction: column; gap: 4px; }
 .rc-label {
-    font-size: 0.78rem; font-weight: 600;
-    color: #495057; letter-spacing: .3px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .5rem;
+    margin: 0;
+    font-size: .84rem;
+    font-weight: 700;
+    color: #344b40;
+    letter-spacing: .01em;
 }
+.rc-field--terms .rc-label span { color: #748179; font-size: .75rem; font-weight: 500; }
 .rc-select {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    box-sizing: border-box;
     border: 1.5px solid #dee2e6;
-    border-radius: 8px;
-    padding: 0.45rem 0.75rem;
-    font-size: 0.875rem;
+    border-radius: 9px;
+    padding: .55rem .8rem;
+    font-size: .9rem;
     color: #212529;
     background: #fff;
     outline: none;
-    transition: border-color .2s;
+    transition: border-color .2s, box-shadow .2s;
     appearance: auto;
 }
-.rc-select:focus { border-color: #0d6efd; box-shadow: 0 0 0 3px rgba(13,110,253,.12); }
+.rc-select:focus { border-color: #56866d; box-shadow: 0 0 0 3px rgba(49,93,77,.12); }
+.rc-card--quick-generation .ms-trigger {
+    min-height: 46px;
+    border-color: #d5e0d9;
+    border-radius: 9px;
+}
+.rc-card--quick-generation .ms-trigger:hover,
+.rc-card--quick-generation .ms-trigger.ms-open {
+    border-color: #56866d;
+    background: #fbfdfb;
+}
+.rc-card--quick-generation .ms-trigger.ms-open {
+    box-shadow: 0 0 0 3px rgba(49,93,77,.11);
+}
+.rc-card--quick-generation .ms-panel {
+    border-color: #56866d;
+    box-shadow: 0 12px 28px rgba(27,59,45,.14);
+}
+.rc-card--quick-generation .ms-count-badge { background: #315d4d; }
+.rc-generation-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .65rem;
+    width: 100%;
+}
+.rc-field--action .rc-label { color: #718078; }
+.rc-field--action .rc-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    justify-content: center;
+    padding: .65rem .8rem;
+    line-height: 1.3;
+    text-align: center;
+    white-space: normal;
+}
 
 /* BUTTONS */
 .rc-btn {
@@ -698,15 +800,24 @@ function deleteReportCardsGroup(studentId, courseId, academicYearId, termIds, st
 }
 .rc-btn--primary:hover { opacity: .88; color:#fff; }
 .rc-btn--teal {
-    background: #0dcaf0;
-    color: #000;
+    background: #315d4d;
+    color: #fff;
 }
-.rc-btn--teal:hover { opacity: .88; color:#000; }
+.rc-btn--teal:hover { background: #24483b; color:#fff; }
 .rc-btn--warning {
     background: #ffc107;
     color: #000;
 }
 .rc-btn--warning:hover { opacity: .88; color:#000; }
+.rc-card--quick-generation .rc-btn--primary {
+    border: 1px solid #315d4d;
+    background: #fff;
+    color: #315d4d;
+}
+.rc-card--quick-generation .rc-btn--primary:hover {
+    background: #edf4f0;
+    color: #24483b;
+}
 
 /* ════════════════════════════════════════════
    CUSTOM MULTI-SELECT DROPDOWN  (ms- prefix)
@@ -1038,14 +1149,58 @@ function deleteReportCardsGroup(studentId, courseId, academicYearId, termIds, st
 .ms-pill__remove:hover { color: #dc3545; }
 
 /* TABLE */
+.rc-report-toolbar {
+    display: grid;
+    grid-template-columns: minmax(150px, .75fr) minmax(260px, 1.5fr) minmax(190px, 1fr);
+    grid-template-areas: "branch search sort";
+    gap: .75rem;
+    align-items: center;
+}
+.rc-report-toolbar #reportBranchFilter { grid-area: branch; }
+.rc-report-toolbar #reportSearchInput { grid-area: search; }
+.rc-report-toolbar #reportSortSelect { grid-area: sort; }
+.rc-report-toolbar .form-select,
+.rc-report-toolbar .form-control {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid #dce5df;
+    border-radius: 9px;
+    font-size: .86rem;
+}
+.rc-report-toolbar .form-select:focus,
+.rc-report-toolbar .form-control:focus {
+    border-color: #56866d;
+    box-shadow: 0 0 0 3px rgba(49,93,77,.11);
+}
+.rc-report-toolbar .form-control::placeholder { color: #89968f; }
+.rc-bulk-toolbar { gap: .75rem; flex-wrap: wrap; }
+.rc-bulk-toolbar > div { flex-wrap: wrap; }
+.rc-delete-actions { flex-wrap: wrap; }
 .rc-table-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #b7c8bd #f4f7f5;
+}
+.rc-table-scroll-hint {
+    display: none;
+    margin: 0;
+    padding: .5rem .85rem;
+    background: #f7faf8;
+    color: #64746a;
+    font-size: .75rem;
+}
+.rc-table-wrap:focus-visible {
+    outline: 3px solid rgba(49,93,77,.2);
+    outline-offset: -3px;
 }
 .rc-table {
     width: 100%;
+    min-width: 1120px;
     border-collapse: separate;
     border-spacing: 0;
+    table-layout: auto;
     font-size: 0.845rem;
     color: #212529;
 }
@@ -1109,9 +1264,26 @@ function deleteReportCardsGroup(studentId, courseId, academicYearId, termIds, st
 
 /* COURSE CELL */
 .rc-course-cell {
-    display: flex; align-items: center; gap: 4px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    max-width: 200px; font-size: 0.845rem;
+    display: flex;
+    align-items: center;
+    max-width: 180px;
+    min-width: 0;
+}
+.rc-course-code {
+    display: inline-flex;
+    max-width: 100%;
+    align-items: center;
+    overflow: hidden;
+    padding: 5px 9px;
+    border: 1px solid #d7e6dc;
+    border-radius: 7px;
+    background: #edf4f0;
+    color: #315d4d;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* YEAR/TERM META */
@@ -1296,15 +1468,33 @@ function deleteReportCardsGroup(studentId, courseId, academicYearId, termIds, st
 /* RESPONSIVE */
 @media (max-width: 1200px) {
     .rc-student-cell__name { max-width: 140px; }
-    .rc-course-cell { max-width: 160px; }
+    .rc-course-cell { max-width: 150px; }
+    .rc-table { min-width: 1080px; }
+}
+@media (max-width: 900px) {
+    .rc-report-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas: "search search" "branch sort";
+    }
 }
 @media (max-width: 768px) {
+    .rc-table-scroll-hint { display: block; }
     .rc-table { font-size: 0.78rem; }
     .rc-table thead th { font-size: 0.7rem; padding: 0.55rem 0.6rem; }
     .rc-table tbody td { padding: 0.55rem 0.6rem; }
     .rc-avatar { width: 28px; height: 28px; font-size: 0.72rem; }
     .rc-action-btn { width: 26px; height: 26px; font-size: 0.68rem; }
     .rc-student-cell__name { max-width: 110px; }
+}
+@media (max-width: 560px) {
+    .rc-report-toolbar {
+        grid-template-columns: 1fr;
+        grid-template-areas: "branch" "search" "sort";
+    }
+    .rc-bulk-toolbar { align-items: stretch !important; }
+    .rc-bulk-toolbar > div { width: 100%; }
+    .rc-delete-toolbar .row,
+    .rc-delete-toolbar .col-md-6 { width: 100%; margin: 0; }
 }
 </style>
 
@@ -1679,7 +1869,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (results.length === 0) {
             const emptyRow = document.createElement('tr');
             emptyRow.innerHTML = `
-                <td colspan="10" style="text-align: center; padding: 3rem 0; color: #6c757d;">
+                <td colspan="9" style="text-align: center; padding: 3rem 0; color: #6c757d;">
                     <i class="fas fa-search" style="font-size: 2rem; margin-bottom: 1rem; display: block; opacity: 0.5;"></i>
                     <div style="font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem;">No report cards found</div>
                     <div style="font-size: 0.875rem;">Try adjusting your search or sort filters</div>
@@ -1774,18 +1964,12 @@ document.addEventListener('DOMContentLoaded', function () {
             row.dataset.terms = group.group_data.terms;
             row.dataset.generatedAt = group.group_data.generated_at;
 
-            const termsHtml = group.terms.map(t => `<span class="rc-term-pill">${t}</span>`).join('');
             const outstandingDisplay = parseFloat(group.outstanding) > 0 
                 ? `<span class="rc-badge rc-badge--tiny rc-badge--red">Outstanding: ${group.outstanding}</span>`
                 : `<span class="rc-badge rc-badge--tiny rc-badge--green">Paid</span>`;
-            
-            const gradeColorClass = {
-                'A+': 'rc-badge--green', 'A': 'rc-badge--green',
-                'B+': 'rc-badge--blue', 'B': 'rc-badge--blue',
-                'C': 'rc-badge--yellow', 'D': 'rc-badge--gray', 'F': 'rc-badge--red'
-            }[group.overall_grade] || 'rc-badge--red';
 
             const avgColorClass = group.overall_avg >= 70 ? 'rc-avg--high' : (group.overall_avg >= 50 ? 'rc-avg--mid' : 'rc-avg--low');
+            const courseAbbreviation = group.course_abbreviation || group.course_name || '';
 
             row.innerHTML = `
                 <td class="text-center rc-cell-stack">
@@ -1811,9 +1995,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 </td>
                 <td>
                     <div class="rc-course-cell">
-                        <i class="fas fa-graduation-cap text-info me-1"></i>
-                        <span title="${group.course_name}">
-                            ${group.course_name.substring(0, 22)}
+                        <span class="rc-course-code" title="${group.course_name}">
+                            ${courseAbbreviation}
                         </span>
                     </div>
                 </td>
@@ -1821,16 +2004,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="rc-meta rc-meta--block">
                         <span class="rc-meta__year">${group.year}</span>
                     </div>
-                    ${termsHtml}
                 </td>
                 <td class="text-center rc-cell-stack">
                     <span class="rc-avg rc-avg--overall ${avgColorClass}">
                         ${group.overall_avg}%
                     </span>
                     <span class="rc-stack-label">overall</span>
-                </td>
-                <td class="text-center rc-cell-stack">
-                    <span class="rc-badge ${gradeColorClass} rc-badge--overall">${group.overall_grade}</span>
                 </td>
                 <td class="text-center rc-cell-stack">
                     <span class="rc-dash">—</span>

@@ -225,6 +225,7 @@ class ReportCardController extends Controller
                     'student_name' => $first->student->full_name,
                     'course_id' => $first->course_id,
                     'course_name' => $first->course->course_name,
+                    'course_abbreviation' => $first->course->abbreviation ?? '',
                     'branch_name' => $first->student->branch->name ?? 'N/A',
                     'year' => $first->academicYear->year,
                     'academic_year_id' => $first->academic_year_id,
