@@ -1119,12 +1119,6 @@ class ReportCardController extends Controller
             // Get students in this course/year
             $students = Student::where('course_id', $request->course_id)
                 ->where('academic_year_id', $request->academic_year_id)
-                ->where(function($query) use ($termIds) {
-                    // Include students who are enrolled in one of the requested terms
-                    // OR students who have no enrollment_term_id set (for backward compatibility)
-                    $query->whereIn('enrollment_term_id', $termIds)
-                        ->orWhereNull('enrollment_term_id');
-                })
                 ->get();
 
             \Log::info('Total students in course:', [
@@ -1281,12 +1275,6 @@ class ReportCardController extends Controller
         $students = Student::where('course_id', $request->course_id)
             ->where('branch_id', $request->branch_id)
             ->where('academic_year_id', $request->academic_year_id)
-            ->where(function($query) use ($termIds) {
-                // Include students who are enrolled in one of the requested terms
-                // OR students who have no enrollment_term_id set (for backward compatibility)
-                $query->whereIn('enrollment_term_id', $termIds)
-                    ->orWhereNull('enrollment_term_id');
-            })
             ->get();
 
         \Log::info('Students in class:', [
