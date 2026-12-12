@@ -258,6 +258,12 @@ class ModuleController extends Controller
             $validCombinations = 0;
             
             foreach ($lessonIds as $index => $lessonId) {
+                // Get the lesson to check its direct course_id
+                $lesson = Lesson::find($lessonId);
+                if (!$lesson) {
+                    continue;
+                }
+                
                 // Generate a random past date within term range for each lesson
                 // Stagger dates by dividing the range and offsetting for each lesson
                 $daysInRange = $maxDate->diffInDays($termStartDate);
@@ -284,13 +290,17 @@ class ModuleController extends Controller
                 }
                 
                 foreach ($courseIds as $courseId) {
-                    // Check if this lesson is actually assigned to this course in this branch
+                    // Check if this lesson is assigned to this course in this branch
+                    // Check both the direct course_id and the lesson_branch_course pivot table
                     $lessonBranchCourse = \App\Models\LessonBranchCourse::where('lesson_id', $lessonId)
                         ->where('course_id', $courseId)
                         ->where('branch_id', $branchId)
                         ->first();
                     
-                    if (!$lessonBranchCourse) {
+                    // Also check if the lesson's direct course_id matches
+                    $directCourseMatch = ($lesson->course_id == $courseId);
+                    
+                    if (!$lessonBranchCourse && !$directCourseMatch) {
                         // Skip this course-lesson combination if not assigned
                         continue;
                     }
