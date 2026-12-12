@@ -1626,6 +1626,7 @@ class ReportCardController extends Controller
         $branchId = $request->get('branch_id');
         $courseId = $request->get('course_id');
         $academicYearId = $request->get('academic_year_id');
+        $termId = $request->get('term_id');
 
         $query = Student::with(['branch', 'course', 'academicYear', 'enrollmentTerm']);
 
@@ -1641,14 +1642,30 @@ class ReportCardController extends Controller
 
         $students = $query->get();
 
+        // Check for existing report cards
+        $studentIds = $students->pluck('id')->toArray();
+        $existingReportCards = ReportCard::whereIn('student_id', $studentIds)
+            ->where('course_id', $courseId)
+            ->where('academic_year_id', $academicYearId);
+        
+        if ($termId) {
+            $existingReportCards->where('term_id', $termId);
+        }
+        
+        $existingReportCards = $existingReportCards->get()->keyBy('student_id');
+
         return response()->json([
             'total_found' => $students->count(),
             'filters' => [
                 'branch_id' => $branchId,
                 'course_id' => $courseId,
                 'academic_year_id' => $academicYearId,
+                'term_id' => $termId,
             ],
-            'students' => $students->map(function ($student) {
+            'students' => $students->map(function ($student) use ($existingReportCards) {
+                $hasReportCard = $existingReportCards->has($student->id);
+                $reportCard = $hasReportCard ? $existingReportCards->get($student->id) : null;
+                
                 return [
                     'id' => $student->id,
                     'full_name' => $student->full_name,
@@ -1661,8 +1678,13 @@ class ReportCardController extends Controller
                     'academic_year' => $student->academicYear->year ?? 'N/A',
                     'enrollment_term_id' => $student->enrollment_term_id,
                     'enrollment_term' => $student->enrollmentTerm ? $student->enrollmentTerm->name : 'Not set',
+                    'has_report_card' => $hasReportCard,
+                    'report_card_id' => $reportCard ? $reportCard->id : null,
+                    'report_card_term_id' => $reportCard ? $reportCard->term_id : null,
+                    'report_card_status' => $reportCard ? $reportCard->status : null,
                 ];
             }),
+            'existing_report_cards_count' => $existingReportCards->count(),
         ]);
     }
 
