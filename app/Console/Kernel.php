@@ -11,6 +11,7 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\SendExamPassword::class,
        \App\Console\Commands\FixStorageLink::class,
        \App\Console\Commands\RolloverAcademicYear::class,
+       \App\Console\Commands\DebugReportCardStudents::class,
 
     ];
 
