@@ -119,6 +119,27 @@ class ReportCardController extends Controller
             })->values();
         }
 
+        // Apply profile completion filter
+        if ($sort === 'profile_completed' || $sort === 'profile_incomplete') {
+            $groups = $groups->filter(function ($group) use ($sort) {
+                $first = $group->first();
+                $student = $first->student;
+                
+                // Check if profile is completed based on required fields
+                $isCompleted = !empty($student->passport_photo) 
+                    && !empty($student->sex) 
+                    && !empty($student->phone) 
+                    && !empty($student->email) 
+                    && !empty($student->address);
+                
+                if ($sort === 'profile_completed') {
+                    return $isCompleted;
+                } else {
+                    return !$isCompleted;
+                }
+            })->values();
+        }
+
         // Apply sorting based on sort parameter
         $groups = $groups->sort(function ($a, $b) use ($sort) {
             $aFirst = $a->first();

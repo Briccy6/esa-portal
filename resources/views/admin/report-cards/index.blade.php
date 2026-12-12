@@ -180,6 +180,8 @@
                     <option value="branch_desc">Branch (Z-A)</option>
                     <option value="outstanding_desc">Outstanding fees (High to Low)</option>
                     <option value="outstanding_asc">Outstanding fees (Low to High)</option>
+                    <option value="profile_completed">Completed profile only</option>
+                    <option value="profile_incomplete">Incomplete profile only</option>
                 </select>
             </div>
             @if($reportCardGroups->isEmpty())
@@ -1600,6 +1602,8 @@ document.addEventListener('DOMContentLoaded', function () {
         <option value="branch_desc">Branch (Z-A)</option>
         <option value="outstanding_desc">Outstanding fees (High to Low)</option>
         <option value="outstanding_asc">Outstanding fees (Low to High)</option>
+        <option value="profile_completed">Completed profile only</option>
+        <option value="profile_incomplete">Incomplete profile only</option>
     `;
 
     const tbody = document.querySelector('.rc-table tbody');

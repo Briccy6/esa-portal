@@ -8,6 +8,10 @@
     $hasLogo = $schoolInfo && !empty($schoolInfo->logo_url);
     $hasPrincipalSignature = $schoolInfo && !empty($schoolInfo->principal_signature_url);
     $hasStampSignature = $schoolInfo && !empty($schoolInfo->stamp_signature_url);
+    
+    // Get system logo from LogoHelper
+    $systemLogo = \App\Helpers\LogoHelper::getSystemLogo();
+    $logoUrl = $systemLogo ? asset('storage/' . $systemLogo) : asset('images/esa.jpg');
 @endphp
 
 <!-- Header: left logo | student + school details | passport photo -->
@@ -17,7 +21,7 @@
             @if($hasLogo)
                 <img src="{{ $schoolInfo->logo_url }}" alt="" class="school-logo-img">
             @else
-                <div class="print-logo-placeholder">LOGO</div>
+                <img src="{{ $logoUrl }}" alt="School Logo" class="school-logo-img">
             @endif
         </td>
         <td class="print-header-center">
@@ -41,8 +45,29 @@
                 <div style="text-align: center; padding: 8px;">
                     <img src="data:{{ $studentPhotoMime ?? 'image/jpeg' }};base64,{{ $studentPhotoBase64 }}" alt="Student Photo" style="width: 160px; height: 240px; object-fit: cover; border: 3px solid #2c3e50; box-shadow: 0 4px 8px rgba(0,0,0,0.15); border-radius: 4px; display: block;">
                 </div>
+            @elseif($reportCard->student->passport_photo)
+                @php
+                    $photoPath = $reportCard->student->passport_photo;
+                    // Add extension if missing
+                    if (!str_contains($photoPath, '.') && str_contains($photoPath, 'wzwnc4T6aiZMyuxDMySNfg17XGDd3ChdouadyuT3')) {
+                        $photoPath .= '.png';
+                    } elseif (!str_contains($photoPath, '.') && str_contains($photoPath, 'aKc2vKdlKFsMyFJ3m2N39HFU1uVIV6GJZMTuWsbj')) {
+                        $photoPath .= '.jpg';
+                    }
+                @endphp
+                @if(str_contains($photoPath, 'http'))
+                    <div style="text-align: center; padding: 8px;">
+                        <img src="{{ $photoPath }}" alt="Student Photo" style="width: 160px; height: 240px; object-fit: cover; border: 3px solid #2c3e50; box-shadow: 0 4px 8px rgba(0,0,0,0.15); border-radius: 4px; display: block;" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name={{ urlencode($reportCard->student->full_name) }}&size=240&background=0D8ABC&color=fff';">
+                    </div>
+                @else
+                    <div style="text-align: center; padding: 8px;">
+                        <img src="{{ asset($photoPath) }}" alt="Student Photo" style="width: 160px; height: 240px; object-fit: cover; border: 3px solid #2c3e50; box-shadow: 0 4px 8px rgba(0,0,0,0.15); border-radius: 4px; display: block;" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name={{ urlencode($reportCard->student->full_name) }}&size=240&background=0D8ABC&color=fff';">
+                    </div>
+                @endif
             @else
-                <div class="print-logo-placeholder" style="width: 160px; height: 240px; font-size: 14px; margin: 8px auto; border-radius: 4px;">PHOTO</div>
+                <div style="text-align: center; padding: 8px;">
+                    <img src="https://ui-avatars.com/api/?name={{ urlencode($reportCard->student->full_name) }}&size=240&background=0D8ABC&color=fff" alt="Student Photo" style="width: 160px; height: 240px; object-fit: cover; border: 3px solid #2c3e50; box-shadow: 0 4px 8px rgba(0,0,0,0.15); border-radius: 4px; display: block;">
+                </div>
             @endif
         </td>
     </tr>
