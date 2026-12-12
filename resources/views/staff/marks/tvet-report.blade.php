@@ -225,15 +225,12 @@
         <!-- Header Section -->
         <div class="header-section">
             <div class="header-cell">
-                <div class="font-bold">SMARTCAMPUS360</div>
-                <div style="margin-top: 4px;">
-                    <span class="font-bold">Phone:</span> 0788333010
-                </div>
-                <div>
-                    <span class="font-bold">E-mail:</span> smartcampus360@gmail.com
-                </div>
-                <div>
-                    <span class="font-bold">Website:</span> www.smartcampus360.rw
+                <div class="logo-container">
+                    @php
+                        $systemLogo = \App\Helpers\LogoHelper::getSystemLogo();
+                        $logoUrl = $systemLogo ? asset('storage/' . $systemLogo) : asset('images/esa.jpg');
+                    @endphp
+                    <img src="{{ $logoUrl }}" alt="School Logo" style="max-height: 120px; max-width: 100%;">
                 </div>
             </div>
             
@@ -252,21 +249,12 @@
                             }
                         @endphp
                         @if(str_contains($photoPath, 'http'))
-                            <img src="{{ $photoPath }}" alt="Student Photo" class="student-photo">
+                            <img src="{{ $photoPath }}" alt="Student Photo" class="student-photo" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name={{ urlencode($reportCard->student->full_name) }}&size=180&background=0D8ABC&color=fff';">
                         @else
-                            <img src="{{ asset($photoPath) }}" alt="Student Photo" class="student-photo" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                            <div style="display: none; width: 150px; height: 180px; background: #fff; border: 2px solid #333; align-items: center; justify-content: center;">
-                                <div style="text-align: center;">
-                                    <div style="color: #000; font-size: 14px; font-weight: bold;">STUDENT<br>PHOTO</div>
-                                </div>
-                            </div>
+                            <img src="{{ asset($photoPath) }}" alt="Student Photo" class="student-photo" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name={{ urlencode($reportCard->student->full_name) }}&size=180&background=0D8ABC&color=fff';">
                         @endif
                     @else
-                        <div style="width: 150px; height: 180px; background: #fff; border: 2px solid #333; display: flex; align-items: center; justify-content: center;">
-                            <div style="text-align: center;">
-                                <div style="color: #000; font-size: 14px; font-weight: bold;">STUDENT<br>PHOTO</div>
-                            </div>
-                        </div>
+                        <img src="https://ui-avatars.com/api/?name={{ urlencode($reportCard->student->full_name) }}&size=180&background=0D8ABC&color=fff" alt="Student Photo" class="student-photo">
                     @endif
                 </div>
             </div>

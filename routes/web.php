@@ -376,8 +376,8 @@ Route::middleware(['auth:admin', 'admin.academic_year'])->prefix('admin')->name(
     Route::post('/students/{student}/generate-card', [StudentController::class, 'generateStudentCard'])->name('students.generate_card');
     Route::put('/students/{student}/update-passport-verification', [StudentController::class, 'updatePassportVerification'])->name('students.update-passport-verification');
     Route::post('/admin/students/{student}/send-passport-rejection-email', [StudentController::class, 'sendPassportRejectionEmail'])->name('students.send-passport-rejection-email');
-    Route::get('/admin/scholarship-students', [StudentController::class, 'scholarshipStudents'])->name('admin.scholarship-students');
-    Route::get('/admin/scholarship-students/export', [StudentController::class, 'exportScholarshipStudents'])->name('admin.scholarship-students.export');
+    Route::get('/scholarship-students', [StudentController::class, 'scholarshipStudents'])->name('scholarship-students');
+    Route::get('/scholarship-students/export', [StudentController::class, 'exportScholarshipStudents'])->name('scholarship-students.export');
     // NESA student endpoints removed
 
     Route::resource('academic_year', AcademicYearController::class)->except(['show']);
