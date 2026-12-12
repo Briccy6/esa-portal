@@ -578,8 +578,9 @@ class ReportCardController extends Controller
 
     public function create()
     {
-        $students = Student::all();
-        $courses = Course::all();
+        $branches = Branch::orderBy('name')->get();
+        $students = collect();
+        $courses = collect();
         $academicYears = AcademicYear::all();
         $terms = Term::query()
             ->with('academicYear')
@@ -587,12 +588,44 @@ class ReportCardController extends Controller
             ->orderBy('id')
             ->get();
 
-        return view('admin.report-cards.create', compact('students', 'courses', 'academicYears', 'terms'));
+        return view('admin.report-cards.create', compact('branches', 'students', 'courses', 'academicYears', 'terms'));
+    }
+
+    /**
+     * Get students by branch (AJAX)
+     */
+    public function getStudentsByBranch($branchId)
+    {
+        $students = Student::where('branch_id', $branchId)
+            ->orderBy('full_name')
+            ->get(['id', 'full_name', 'reg_number']);
+
+        return response()->json([
+            'success' => true,
+            'students' => $students,
+        ]);
+    }
+
+    /**
+     * Get courses by branch (AJAX)
+     */
+    public function getCoursesByBranch($branchId)
+    {
+        $courses = Course::whereHas('students', function($query) use ($branchId) {
+            $query->where('branch_id', $branchId);
+        })->orderBy('course_name')
+        ->get(['id', 'course_name']);
+
+        return response()->json([
+            'success' => true,
+            'courses' => $courses,
+        ]);
     }
 
     public function store(Request $request)
     {
         $request->validate([
+            'branch_id' => 'required|exists:branches,id',
             'student_id' => 'required|exists:students,id',
             'academic_year_id' => 'required|exists:academic_years,id',
             'course_id' => 'required|exists:courses,id',

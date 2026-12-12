@@ -38,39 +38,45 @@
             <form method="POST" action="{{ route('admin.report-cards.store') }}">
                 @csrf
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <div class="form-group">
-                            <label for="student_id">Student *</label>
-                            <select name="student_id" id="student_id" class="form-control @error('student_id') is-invalid @enderror" required>
-                                <option value="">Select Student</option>
-                                @foreach($students as $student)
-                                    <option value="{{ $student->id }}" {{ (string) old('student_id', request('student_id')) === (string) $student->id ? 'selected' : '' }}>
-                                        {{ $student->full_name }} - {{ $student->reg_number ?? 'No Reg No' }}
+                            <label for="branch_id">Branch *</label>
+                            <select name="branch_id" id="branch_id" class="form-control @error('branch_id') is-invalid @enderror" required onchange="loadStudentsAndCourses()">
+                                <option value="">Select Branch</option>
+                                @foreach($branches as $branch)
+                                    <option value="{{ $branch->id }}" {{ (string) old('branch_id', request('branch_id')) === (string) $branch->id ? 'selected' : '' }}>
+                                        {{ $branch->name }}
                                     </option>
                                 @endforeach
                             </select>
-                            @error('student_id')
+                            @error('branch_id')
                                 <span class="invalid-feedback" role="alert">{{ $message }}</span>
-                            @enderror
+                                @enderror
                         </div>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="student_id">Student *</label>
+                            <select name="student_id" id="student_id" class="form-control @error('student_id') is-invalid @enderror" required>
+                                <option value="">Select Branch First</option>
+                            </select>
+                            @error('student_id')
+                                <span class="invalid-feedback" role="alert">{{ $message }}</span>
+                                @enderror
+                        </div>
+                    </div>
+                    <div class="col-md-4">
                         <div class="form-group">
                             <label for="course_id">Course *</label>
                             <select name="course_id" id="course_id" class="form-control @error('course_id') is-invalid @enderror" required>
-                                <option value="">Select Course</option>
-                                @foreach($courses as $course)
-                                    <option value="{{ $course->id }}" {{ (string) old('course_id', request('course_id')) === (string) $course->id ? 'selected' : '' }}>
-                                        {{ $course->course_name }}
-                                    </option>
-                                @endforeach
-                                </select>
-                                @error('course_id')
-                                    <span class="invalid-feedback" role="alert">{{ $message }}</span>
+                                <option value="">Select Branch First</option>
+                            </select>
+                            @error('course_id')
+                                <span class="invalid-feedback" role="alert">{{ $message }}</span>
                                 @enderror
-                            </div>
                         </div>
                     </div>
+                </div>
 
                     <div class="row">
                         <div class="col-md-4">
@@ -383,6 +389,74 @@ $(document).ready(function() {
     document.getElementById('course_id').addEventListener('change', updateButtonDisplay);
     document.getElementById('academic_year_id').addEventListener('change', updateButtonDisplay);
     document.getElementById('term_ids').addEventListener('change', updateButtonDisplay);
+
+    // Load students and courses when branch is selected
+    function loadStudentsAndCourses() {
+        const branchId = document.getElementById('branch_id').value;
+        const studentSelect = document.getElementById('student_id');
+        const courseSelect = document.getElementById('course_id');
+
+        if (!branchId) {
+            studentSelect.innerHTML = '<option value="">Select Branch First</option>';
+            courseSelect.innerHTML = '<option value="">Select Branch First</option>';
+            return;
+        }
+
+        // Load students
+        studentSelect.innerHTML = '<option value="">Loading...</option>';
+        courseSelect.innerHTML = '<option value="">Loading...</option>';
+
+        fetch(`/admin/students/by-branch/${branchId}`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.students) {
+                studentSelect.innerHTML = '<option value="">Select Student</option>';
+                data.students.forEach(student => {
+                    const option = document.createElement('option');
+                    option.value = student.id;
+                    option.textContent = `${student.full_name} - ${student.reg_number || 'No Reg No'}`;
+                    studentSelect.appendChild(option);
+                });
+            } else {
+                studentSelect.innerHTML = '<option value="">No students found</option>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading students:', error);
+            studentSelect.innerHTML = '<option value="">Error loading students</option>';
+        });
+
+        // Load courses
+        fetch(`/admin/courses/by-branch/${branchId}`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.courses) {
+                courseSelect.innerHTML = '<option value="">Select Course</option>';
+                data.courses.forEach(course => {
+                    const option = document.createElement('option');
+                    option.value = course.id;
+                    option.textContent = course.course_name;
+                    courseSelect.appendChild(option);
+                });
+            } else {
+                courseSelect.innerHTML = '<option value="">No courses found</option>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading courses:', error);
+            courseSelect.innerHTML = '<option value="">Error loading courses</option>';
+        });
+    }
 });
 
 function checkClassFees() {
