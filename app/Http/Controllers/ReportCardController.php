@@ -1398,6 +1398,10 @@ class ReportCardController extends Controller
         'term_id' => $reportCard->term_id,
         'term_name' => $reportCard->term->name ?? 'Unknown',
     ]);
+
+    if (!$reportCard->subjects()->exists()) {
+        $this->generateReportCardData($reportCard);
+    }
     
     $reportCard->load([
         'student',
@@ -1807,22 +1811,27 @@ class ReportCardController extends Controller
             'branch_id' => $reportCard->student->branch_id,
         ]);
 
-        // Get lessons for this student's branch and course from lesson_branch_course table
-        // This ensures we only include lessons assigned to the student's specific branch
-        $lessons = \App\Models\LessonBranchCourse::where('course_id', $reportCard->course_id)
-            ->where('branch_id', $reportCard->student->branch_id)
-            ->with('lesson')
-            ->get()
-            ->pluck('lesson');
-
-        // Filter lessons by term - only include lessons assigned to the report card's term
         $termId = $reportCard->term_id;
-        $lessons = $lessons->filter(function($lesson) use ($termId) {
-            return $lesson->terms()->where('id', $termId)->exists();
-        });
+        $courseType = Str::lower((string) $reportCard->course->course_type);
+        $isRtbOrReb = Str::contains($courseType, ['rtb', 'reb']);
+        $groupsLessonsIntoModules = Str::contains($courseType, 'rtb');
+        $branchId = $reportCard->student->branch_id;
 
-        // Load module information for lessons
-        $lessons->load('modules');
+        $lessons = \App\Models\Lesson::query()
+            ->whereHas('terms', function ($query) use ($termId) {
+                $query->where('terms.id', $termId);
+            })
+            ->where(function ($query) use ($reportCard, $branchId) {
+                $query->whereHas('branchCourses', function ($assignmentQuery) use ($reportCard, $branchId) {
+                    $assignmentQuery->where('branch_id', $branchId)
+                        ->where('course_id', $reportCard->course_id);
+                })->orWhere(function ($legacyQuery) use ($reportCard) {
+                    $legacyQuery->where('course_id', $reportCard->course_id)
+                        ->whereDoesntHave('branchCourses');
+                });
+            })
+            ->with('modules')
+            ->get();
 
         \Log::info('Processing report card: ' . json_encode([
             'report_card_id' => $reportCard->id,
@@ -1833,13 +1842,16 @@ class ReportCardController extends Controller
 
         // Get all exam marks for this student in this term to detect multi-lesson exams
         // Only look at lesson-level marks (exclude course-level marks)
-        $allExamMarks = Mark::where('student_id', $reportCard->student_id)
-            ->where('term_id', $reportCard->term_id)
-            ->where('assessment_type', 'exam')
-            ->whereNotNull('exam_id')
-            ->whereNotNull('lesson_id') // Only lesson-level exams, not course-level
-            ->with(['exam.lessons'])
-            ->get();
+        $allExamMarks = $isRtbOrReb
+            ? collect()
+            : Mark::where('student_id', $reportCard->student_id)
+                ->where('course_id', $reportCard->course_id)
+                ->where('term_id', $reportCard->term_id)
+                ->where('assessment_type', 'exam')
+                ->whereNotNull('exam_id')
+                ->whereNotNull('lesson_id') // Only lesson-level exams, not course-level
+                ->with(['exam.lessons'])
+                ->get();
 
         // Group exam marks by exam_id and identify multi-lesson exams
         $examsByLesson = [];
@@ -2135,8 +2147,9 @@ class ReportCardController extends Controller
                 'lesson_exists' => !is_null($lesson),
             ]));
 
-            // Check if lesson belongs to a module
-            $module = $lesson->modules->first();
+            $module = $groupsLessonsIntoModules
+                ? $lesson->modules->firstWhere('course_id', $reportCard->course_id)
+                : null;
 
             // If lesson belongs to a module, check if we've already processed this module
             if ($module && in_array($module->id, $processedModuleIds)) {
@@ -2149,12 +2162,10 @@ class ReportCardController extends Controller
                 // Mark this module as processed
                 $processedModuleIds[] = $module->id;
 
-                // Get all lessons in this module that are assigned to the term
-                $moduleLessons = \App\Models\Lesson::whereHas('modules', function($query) use ($module) {
-                    $query->where('id', $module->id);
-                })->whereHas('terms', function($query) use ($reportCard) {
-                    $query->where('id', $reportCard->term_id);
-                })->get();
+                // Use the already branch/course/term-filtered lessons for module membership.
+                $moduleLessons = $lessons
+                    ->filter(fn ($moduleLesson) => $moduleLesson->modules->contains('id', $module->id))
+                    ->values();
 
                 \Log::info('Module lessons found for term: ' . json_encode([
                     'module_id' => $module->id,
@@ -2171,6 +2182,7 @@ class ReportCardController extends Controller
 
                 // Get test marks from all lessons in the module for this term
                 $allTestMarks = Mark::where('student_id', $reportCard->student_id)
+                    ->where('course_id', $reportCard->course_id)
                     ->where('term_id', $reportCard->term_id)
                     ->whereIn('lesson_id', $moduleLessons->pluck('id'))
                     ->whereIn('assessment_type', ['test', 'assignment'])
@@ -2184,6 +2196,7 @@ class ReportCardController extends Controller
 
                 // Get exam marks for the module (module-based exam marks)
                 $moduleExamMarks = Mark::where('student_id', $reportCard->student_id)
+                    ->where('course_id', $reportCard->course_id)
                     ->where('term_id', $reportCard->term_id)
                     ->where('module_id', $module->id)
                     ->where('assessment_type', 'exam')
@@ -2195,6 +2208,7 @@ class ReportCardController extends Controller
             } else {
                 // Lesson doesn't belong to a module - get marks for this lesson only
                 $allMarks = Mark::where('student_id', $reportCard->student_id)
+                    ->where('course_id', $reportCard->course_id)
                     ->where('term_id', $reportCard->term_id)
                     ->where('lesson_id', $lesson->id)
                     ->with(['exam', 'assignment', 'module'])

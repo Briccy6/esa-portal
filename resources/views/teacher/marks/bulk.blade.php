@@ -64,7 +64,7 @@
                                 @csrf
                                 <div class="form-group">
                                     <label for="branch_id">Branch</label>
-                                    <select class="form-control" id="branch_id" name="branch_id" required onchange="loadLessons()">
+                                    <select class="form-control" id="branch_id" name="branch_id" required onchange="loadCoursesAndLessons()">
                                         <option value="">Select branch</option>
                                         @foreach($branches as $branch)
                                             <option value="{{ $branch->id }}">{{ $branch->name }}</option>
@@ -72,9 +72,15 @@
                                     </select>
                                 </div>
                                 <div class="form-group">
+                                    <label for="course_id">Course</label>
+                                    <select class="form-control" id="course_id" name="course_id" required onchange="loadLessons()">
+                                        <option value="">Select branch first</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
                                     <label for="lesson_id">Lesson</label>
                                     <select class="form-control" id="lesson_id" name="lesson_id" required>
-                                        <option value="">Select branch first</option>
+                                        <option value="">Select course first</option>
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -85,6 +91,32 @@
                                             <option value="{{ $term->id }}">{{ $term->name }} - {{ $term->academicYear->year ?? '' }}</option>
                                         @endforeach
                                     </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="assessment_type">Assessment Type</label>
+                                    <select class="form-control" id="assessment_type" name="assessment_type" required onchange="toggleAssessmentFields()">
+                                        <option value="">Select type</option>
+                                        <option value="test">Test</option>
+                                        <option value="exam">Exam</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="testFields" style="display: none;">
+                                    <label for="marks_out_of">Marks Out Of</label>
+                                    <input type="number" class="form-control" id="marks_out_of" name="marks_out_of" min="1" placeholder="e.g. 20">
+                                </div>
+                                <div class="form-group" id="testDateField" style="display: none;">
+                                    <label for="test_date">Test Date</label>
+                                    <input type="date" class="form-control" id="test_date" name="test_date">
+                                </div>
+                                <div class="form-group" id="examIdField" style="display: none;">
+                                    <label for="exam_id">Exam (Optional)</label>
+                                    <select class="form-control" id="exam_id" name="exam_id">
+                                        <option value="">-- Optional: Select Exam --</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="examDateField" style="display: none;">
+                                    <label for="exam_date">Exam Date</label>
+                                    <input type="date" class="form-control" id="exam_date" name="exam_date">
                                 </div>
                                 <button type="submit" class="btn btn-success">
                                     <i class="fas fa-download mr-2"></i>Download Template
@@ -123,15 +155,16 @@
                 <div class="card-body">
                     <ol>
                         <li>Select a <strong>Branch</strong> where you have lesson assignments</li>
-                        <li>Select a <strong>Lesson</strong> from your assigned lessons in that branch</li>
+                        <li>Select a <strong>Course</strong> from the available courses in that branch</li>
+                        <li>Select a <strong>Lesson</strong> from your assigned lessons in that course/branch</li>
                         <li>Select the <strong>Term</strong> for which you want to record marks</li>
-                        <li>Click <strong>Download Template</strong> to get an Excel file with student list</li>
-                        <li>The template includes all students in all courses that have this lesson in the selected branch</li>
-                        <li>Fill in the <strong>Mark Value</strong> column with the student's mark</li>
-                        <li>Fill in the <strong>Assessment Type</strong> (test, exam, or assignment)</li>
-                        <li>For tests, fill in the <strong>Marks Out Of</strong> column</li>
-                        <li>Save the Excel file and upload it using the form on the right</li>
-                        <li>The system will automatically create marks for each student in their respective course</li>
+                        <li>Select the <strong>Assessment Type</strong> (Test or Exam)</li>
+                        <li>For tests, enter the <strong>Marks Out Of</strong> and <strong>Test Date</strong></li>
+                        <li>For exams, optionally select an <strong>Exam</strong> and enter the <strong>Exam Date</strong></li>
+                        <li>Click <strong>Download Template</strong> to get a CSV file with student list</li>
+                        <li>Fill in the <strong>Mark</strong> column with the student's mark</li>
+                        <li>Save the CSV file and upload it using the form on the right</li>
+                        <li>The system will automatically create marks for each student</li>
                     </ol>
                     <div class="alert alert-info mt-3">
                         <strong>Note:</strong> Students in different courses but with the same lesson will have their marks recorded separately. The system distinguishes by course_id.
@@ -143,28 +176,68 @@
 </div>
 
 <script>
-function loadLessons() {
+function loadCoursesAndLessons() {
     const branchId = document.getElementById('branch_id').value;
+    const courseSelect = document.getElementById('course_id');
     const lessonSelect = document.getElementById('lesson_id');
-    
-    lessonSelect.innerHTML = '<option value="">Loading...</option>';
-    
+
+    courseSelect.innerHTML = '<option value="">Loading...</option>';
+    lessonSelect.innerHTML = '<option value="">Select course first</option>';
+
     if (!branchId) {
-        lessonSelect.innerHTML = '<option value="">Select branch first</option>';
+        courseSelect.innerHTML = '<option value="">Select branch first</option>';
         return;
     }
-    
-    fetch(`/teacher/marks/get-lessons-for-branch?branch_id=${branchId}`, {
+
+    fetch(`/api/teacher/branch/${branchId}/courses`, {
         headers: {
             'Accept': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+            'X-Requested-With': 'XMLHttpRequest'
         }
     })
     .then(response => response.json())
     .then(data => {
-        if (data.success && data.lessons) {
+        if (Array.isArray(data) && data.length > 0) {
+            courseSelect.innerHTML = '<option value="">Select course</option>';
+            data.forEach(course => {
+                const option = document.createElement('option');
+                option.value = course.id;
+                option.textContent = course.course_name + ' (' + course.course_code + ')';
+                courseSelect.appendChild(option);
+            });
+        } else {
+            courseSelect.innerHTML = '<option value="">No courses found</option>';
+        }
+    })
+    .catch(error => {
+        console.error('Error loading courses:', error);
+        courseSelect.innerHTML = '<option value="">Error loading courses</option>';
+    });
+}
+
+function loadLessons() {
+    const branchId = document.getElementById('branch_id').value;
+    const courseId = document.getElementById('course_id').value;
+    const lessonSelect = document.getElementById('lesson_id');
+
+    lessonSelect.innerHTML = '<option value="">Loading...</option>';
+
+    if (!branchId || !courseId) {
+        lessonSelect.innerHTML = '<option value="">Select course first</option>';
+        return;
+    }
+
+    fetch(`/api/teacher/branch/${branchId}/course/${courseId}/lessons`, {
+        headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (Array.isArray(data) && data.length > 0) {
             lessonSelect.innerHTML = '<option value="">Select lesson</option>';
-            data.lessons.forEach(lesson => {
+            data.forEach(lesson => {
                 const option = document.createElement('option');
                 option.value = lesson.id;
                 option.textContent = lesson.title;
@@ -178,6 +251,39 @@ function loadLessons() {
         console.error('Error loading lessons:', error);
         lessonSelect.innerHTML = '<option value="">Error loading lessons</option>';
     });
+}
+
+function toggleAssessmentFields() {
+    const assessmentType = document.getElementById('assessment_type').value;
+    const testFields = document.getElementById('testFields');
+    const testDateField = document.getElementById('testDateField');
+    const examIdField = document.getElementById('examIdField');
+    const examDateField = document.getElementById('examDateField');
+
+    if (assessmentType === 'test') {
+        testFields.style.display = 'block';
+        testDateField.style.display = 'block';
+        examIdField.style.display = 'none';
+        examDateField.style.display = 'none';
+        document.getElementById('marks_out_of').required = true;
+        document.getElementById('test_date').required = true;
+        document.getElementById('exam_id').required = false;
+        document.getElementById('exam_date').required = false;
+    } else if (assessmentType === 'exam') {
+        testFields.style.display = 'none';
+        testDateField.style.display = 'none';
+        examIdField.style.display = 'block';
+        examDateField.style.display = 'block';
+        document.getElementById('marks_out_of').required = false;
+        document.getElementById('test_date').required = false;
+        document.getElementById('exam_id').required = false;
+        document.getElementById('exam_date').required = false;
+    } else {
+        testFields.style.display = 'none';
+        testDateField.style.display = 'none';
+        examIdField.style.display = 'none';
+        examDateField.style.display = 'none';
+    }
 }
 </script>
 @endsection
