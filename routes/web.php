@@ -1290,10 +1290,19 @@ Route::middleware('auth:teacher')->get('/api/teacher/diagnostic', function() {
 // Teacher marks recording - get courses for teacher in a specific branch
 Route::middleware('auth:teacher')->get('/api/teacher/branch/{branchId}/courses', function($branchId) {
     $teacher = auth('teacher')->user();
-    
+
+    if (!$teacher) {
+        \Log::error('Teacher not authenticated', ['branch_id' => $branchId]);
+        return response()->json([
+            'error' => 'Not authenticated',
+            'message' => 'Teacher session not found. Please log in again.'
+        ], 401);
+    }
+
     try {
         \Log::info('Teacher courses API called', [
             'teacher_id' => $teacher->id,
+            'teacher_name' => $teacher->first_name . ' ' . $teacher->last_name,
             'branch_id' => $branchId
         ]);
 
@@ -1303,24 +1312,36 @@ Route::middleware('auth:teacher')->get('/api/teacher/branch/{branchId}/courses',
             ->pluck('course_id')
             ->unique()
             ->toArray();
-        
+
         \Log::info('Course IDs found', ['course_ids' => $courseIds, 'count' => count($courseIds)]);
 
-        // Fetch the actual course records for the selected academic year
+        if (empty($courseIds)) {
+            \Log::warning('No courses found for teacher in this branch', [
+                'teacher_id' => $teacher->id,
+                'branch_id' => $branchId
+            ]);
+            return response()->json([]);
+        }
+
+        // Fetch the actual course records - try without academic year filter first
         $coursesQuery = \App\Models\Course::whereIn('id', $courseIds);
-        if ($yearId = \App\Services\AcademicYearContext::selectedId()) {
+
+        // Only apply academic year filter if it's available
+        $yearId = \App\Services\AcademicYearContext::selectedId();
+        if ($yearId) {
             $coursesQuery->where('academic_year_id', $yearId);
         }
+
         $courses = $coursesQuery
             ->orderBy('course_name')
             ->get(['id', 'course_name', 'course_code', 'course_type']);
-        
+
         \Log::info('Courses retrieved', ['count' => $courses->count()]);
-        
+
         return response()->json($courses);
     } catch (\Exception $e) {
         \Log::error('Error fetching courses', [
-            'teacher_id' => $teacher->id,
+            'teacher_id' => $teacher ? $teacher->id : 'unknown',
             'branch_id' => $branchId,
             'error' => $e->getMessage(),
             'trace' => $e->getTraceAsString()
@@ -1349,10 +1370,12 @@ Route::middleware('auth:teacher')->get('/api/teacher/branch/{branchId}/courses/l
             'term_id' => $request->query('term_id')
         ]);
 
-        // Resolve term -> academic year so lessons are limited to the selected term's year
+        $termId = $request->query('term_id');
+
+        // Resolve term -> academic year so lessons match both the selected term and year
         $lessonYearId = null;
-        if ($request->filled('term_id')) {
-            $term = \App\Models\Term::find($request->query('term_id'));
+        if ($termId) {
+            $term = \App\Models\Term::find($termId);
             if ($term) {
                 $lessonYearId = $term->academic_year_id;
             }
@@ -1368,9 +1391,17 @@ Route::middleware('auth:teacher')->get('/api/teacher/branch/{branchId}/courses/l
             ->whereIn('course_id', $courseIds)
             ->with('lesson');
 
-        if ($lessonYearId) {
-            $query->whereHas('lesson', function ($q) use ($lessonYearId) {
-                $q->where('academic_year_id', $lessonYearId);
+        if ($lessonYearId || $termId) {
+            $query->whereHas('lesson', function ($q) use ($lessonYearId, $termId) {
+                if ($lessonYearId) {
+                    $q->where('academic_year_id', $lessonYearId);
+                }
+
+                if ($termId) {
+                    $q->whereHas('terms', function ($termQuery) use ($termId) {
+                        $termQuery->where('terms.id', $termId);
+                    });
+                }
             });
         }
 

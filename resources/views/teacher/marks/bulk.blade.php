@@ -788,18 +788,15 @@
         const courses = selectedCourses().map(option => option.textContent.trim());
         const term = termSelect.options[termSelect.selectedIndex]?.textContent.trim();
         const assessment = assessmentSelect.value;
-        const targetSelect = assessment === 'exam' && isRtbCourse && !hasRegularCourse
-            ? moduleSelect
-            : lessonSelect;
-        const targetCount = targetSelect.selectedOptions
-            ? Array.from(targetSelect.selectedOptions).filter(option => option.value).length
-            : 0;
+        const lessonCount = Array.from(lessonSelect.selectedOptions).filter(option => option.value).length;
+        const moduleCount = Array.from(moduleSelect.selectedOptions).filter(option => option.value).length;
         const parts = [];
 
         if (courses.length) parts.push(`${courses.length} course${courses.length === 1 ? '' : 's'}`);
         if (termSelect.value && term) parts.push(term);
         if (assessment) parts.push(assessment === 'test' ? 'Test' : 'Exam');
-        if (targetCount) parts.push(`${targetCount} selection${targetCount === 1 ? '' : 's'}`);
+        if (lessonCount) parts.push(`${lessonCount} lesson${lessonCount === 1 ? '' : 's'}`);
+        if (moduleCount) parts.push(`${moduleCount} module${moduleCount === 1 ? '' : 's'}`);
 
         summary.textContent = parts.length ? parts.join(' · ') : 'Choose a branch, term, course and assessment.';
     }
@@ -904,11 +901,13 @@
 
             if (!lessons.length) {
                 setEmptyOption(lessonSelect, 'No lessons found for these courses');
+                showFeedback('No lessons were found for the selected branch, courses and term.', 'error');
                 return;
             }
 
             lessonSelect.disabled = false;
             updateSelect2(lessonSelect);
+            showFeedback(`${lessons.length} lesson${lessons.length === 1 ? '' : 's'} available for this selection.`, 'success');
         } catch (error) {
             if (requestId !== lessonRequestId) return;
             setEmptyOption(lessonSelect, 'Lessons could not be loaded');
@@ -963,11 +962,13 @@
 
             if (!modules.size) {
                 setEmptyOption(moduleSelect, 'No modules found for these courses');
+                showFeedback('No RTB modules were found for the selected courses.', 'error');
                 return;
             }
 
             moduleSelect.disabled = false;
             updateSelect2(moduleSelect);
+            showFeedback(`${modules.size} module${modules.size === 1 ? '' : 's'} available for this selection.`, 'success');
         } catch (error) {
             if (requestId !== moduleRequestId) return;
             setEmptyOption(moduleSelect, 'Modules could not be loaded');
