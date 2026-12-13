@@ -688,9 +688,12 @@ public function index()
     {
         $validator = \Validator::make($request->all(), [
             'branch_id' => 'required|exists:branches,id',
-            'course_id' => 'required|exists:courses,id',
-            'lesson_id' => 'required_without:module_id|exists:lessons,id',
-            'module_id' => 'nullable|exists:modules,id',
+            'course_id' => 'required|array',
+            'course_id.*' => 'exists:courses,id',
+            'lesson_id' => 'required_without:module_id|array',
+            'lesson_id.*' => 'exists:lessons,id',
+            'module_id' => 'nullable|array',
+            'module_id.*' => 'exists:modules,id',
             'term_id' => 'required|exists:terms,id',
             'assessment_type' => 'required|in:test,exam',
             'marks_out_of' => 'required_if:assessment_type,test|numeric|min:1',
@@ -705,55 +708,53 @@ public function index()
 
         $teacher = auth('teacher')->user();
 
-        // Verify teacher is assigned to this course/branch
-        // For module-based exams, check teacher assignment to course in branch
-        // For lesson-based marks, check teacher assignment to specific lesson
-        if ($request->module_id) {
-            // RTB course - check teacher assignment to course/branch
-            $assigned = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->where('branch_id', $request->branch_id)
-                ->where('course_id', $request->course_id)
-                ->exists();
-        } else {
-            // Regular course - check teacher assignment to lesson
-            $assigned = \DB::table('lesson_branch_course')
-                ->where('teacher_id', $teacher->id)
-                ->where('branch_id', $request->branch_id)
-                ->where('course_id', $request->course_id)
-                ->where('lesson_id', $request->lesson_id)
-                ->exists();
-        }
+        $courseIds = $request->course_id;
+        $lessonIds = $request->lesson_id;
+        $moduleIds = $request->module_id;
+
+        // Verify teacher is assigned to at least one of the courses/branches
+        $assigned = \DB::table('lesson_branch_course')
+            ->where('teacher_id', $teacher->id)
+            ->where('branch_id', $request->branch_id)
+            ->whereIn('course_id', $courseIds)
+            ->exists();
 
         if (!$assigned) {
-            return back()->with('error', 'You are not assigned to this course/branch.');
+            return back()->with('error', 'You are not assigned to any of these courses in this branch.');
         }
 
-        // Get students for this course and branch
-        $students = \App\Models\Student::where('course_id', $request->course_id)
+        // Get students for all selected courses and branch
+        $students = \App\Models\Student::whereIn('course_id', $courseIds)
             ->where('branch_id', $request->branch_id)
             ->orderBy('full_name')
-            ->get(['id', 'full_name', 'reg_number']);
+            ->get(['id', 'full_name', 'reg_number', 'course_id']);
 
-        // Get lesson/module and course info for filename
-        $lesson = $request->lesson_id ? \App\Models\Lesson::find($request->lesson_id) : null;
-        $module = $request->module_id ? \App\Models\Module::find($request->module_id) : null;
-        $course = \App\Models\Course::find($request->course_id);
+        // Get course, branch, and term info for filename
+        $courses = \App\Models\Course::whereIn('id', $courseIds)->get();
         $branch = \App\Models\Branch::find($request->branch_id);
         $term = \App\Models\Term::find($request->term_id);
+
+        // Build context name from multiple lessons/modules
+        $contextName = '';
+        $contextType = '';
+
+        if ($moduleIds && count($moduleIds) > 0) {
+            $modules = \App\Models\Module::whereIn('id', $moduleIds)->get();
+            $contextName = $modules->pluck('name')->join(', ');
+            $contextType = 'Module';
+        } elseif ($lessonIds && count($lessonIds) > 0) {
+            $lessons = \App\Models\Lesson::whereIn('id', $lessonIds)->get();
+            $contextName = $lessons->pluck('title')->join(', ');
+            $contextType = 'Lesson';
+        }
 
         $assessmentType = $request->assessment_type;
         $marksOutOf = $assessmentType === 'test' ? $request->marks_out_of : 100;
         $date = $assessmentType === 'test' ? $request->test_date : $request->exam_date;
         $examId = $assessmentType === 'exam' ? $request->exam_id : null;
 
-        // Use module name for RTB courses, lesson name for regular courses
-        $contextName = $module ? $module->name : ($lesson ? $lesson->title : 'Unknown');
-        $contextId = $module ? $module->id : ($lesson ? $lesson->id : null);
-        $contextType = $module ? 'Module' : 'Lesson';
-
-        $filename = 'marks_template_' . \Illuminate\Support\Str::slug($contextName)
-            . '_' . \Illuminate\Support\Str::slug($course->course_name)
+        $courseNames = $courses->pluck('course_name')->join(', ');
+        $filename = 'marks_template_' . \Illuminate\Support\Str::substr(\Illuminate\Support\Str::slug($courseNames), 0, 50)
             . '_' . \Illuminate\Support\Str::slug($branch->name)
             . '_' . date('Y-m-d') . '.csv';
 
@@ -762,7 +763,7 @@ public function index()
             'Content-Disposition' => 'attachment; filename="' . $filename . '"',
         ];
 
-        $callback = function () use ($students, $assessmentType, $marksOutOf, $date, $lesson, $module, $course, $branch, $term, $examId, $contextName, $contextId, $contextType) {
+        $callback = function () use ($students, $assessmentType, $marksOutOf, $date, $courses, $branch, $term, $examId, $contextName, $contextType, $lessonIds, $moduleIds) {
             $file = fopen('php://output', 'w');
 
             // Write header row with metadata
@@ -771,27 +772,27 @@ public function index()
                 'Assessment Type:' . $assessmentType,
                 'Marks Out Of:' . $marksOutOf,
                 'Date:' . $date,
-                $contextType . ' ID:' . $contextId,
-                $contextType . ' Name:' . $contextName,
-                'Course ID:' . $course->id,
-                'Branch ID:' . $branch->id,
-                'Term ID:' . $term->id,
+                $contextType . '(s):' . $contextName,
+                'Course(s):' . $courses->pluck('course_name')->join(', '),
+                'Branch:' . $branch->name,
+                'Term:' . $term->name,
                 'Exam ID:' . ($examId ?? ''),
-                'Module ID:' . ($module ? $module->id : ''),
             ]);
 
             // Empty row as separator
             fputcsv($file, []);
 
             // Write column headers
-            fputcsv($file, ['Student ID', 'Registration Number', 'Student Name', 'Mark']);
+            fputcsv($file, ['Student ID', 'Registration Number', 'Student Name', 'Course', 'Mark']);
 
             // Write student rows
             foreach ($students as $student) {
+                $courseName = $courses->where('id', $student->course_id)->first()?->course_name ?? 'Unknown';
                 fputcsv($file, [
                     $student->id,
                     $student->reg_number,
                     $student->full_name,
+                    $courseName,
                     '', // Empty mark field for teacher to fill
                 ]);
             }

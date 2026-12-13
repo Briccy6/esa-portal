@@ -72,22 +72,25 @@
                                     </select>
                                 </div>
                                 <div class="form-group">
-                                    <label for="course_id">Course</label>
-                                    <select class="form-control" id="course_id" name="course_id" required onchange="loadLessons()">
+                                    <label for="course_id">Course(s)</label>
+                                    <select class="form-control" id="course_id" name="course_id[]" multiple required onchange="loadLessons()">
                                         <option value="">Select branch first</option>
                                     </select>
+                                    <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple courses</small>
                                 </div>
                                 <div class="form-group" id="lessonField">
-                                    <label for="lesson_id">Lesson</label>
-                                    <select class="form-control" id="lesson_id" name="lesson_id" required>
+                                    <label for="lesson_id">Lesson(s)</label>
+                                    <select class="form-control" id="lesson_id" name="lesson_id[]" multiple required>
                                         <option value="">Select course first</option>
                                     </select>
+                                    <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple lessons</small>
                                 </div>
                                 <div class="form-group" id="moduleField" style="display: none;">
-                                    <label for="module_id">Module</label>
-                                    <select class="form-control" id="module_id" name="module_id" required>
+                                    <label for="module_id">Module(s)</label>
+                                    <select class="form-control" id="module_id" name="module_id[]" multiple required>
                                         <option value="">Select course first</option>
                                     </select>
+                                    <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple modules</small>
                                 </div>
                                 <div class="form-group">
                                     <label for="term_id">Term</label>
@@ -161,19 +164,19 @@
                 <div class="card-body">
                     <ol>
                         <li>Select a <strong>Branch</strong> where you have lesson assignments</li>
-                        <li>Select a <strong>Course</strong> from the available courses in that branch</li>
-                        <li>Select a <strong>Lesson</strong> from your assigned lessons in that course/branch</li>
+                        <li>Select one or more <strong>Courses</strong> from the available courses in that branch (hold Ctrl/Cmd to select multiple)</li>
+                        <li>Select one or more <strong>Lessons</strong> from your assigned lessons (hold Ctrl/Cmd to select multiple)</li>
                         <li>Select the <strong>Term</strong> for which you want to record marks</li>
                         <li>Select the <strong>Assessment Type</strong> (Test or Exam)</li>
                         <li>For tests, enter the <strong>Marks Out Of</strong> and <strong>Test Date</strong></li>
                         <li>For exams, optionally select an <strong>Exam</strong> and enter the <strong>Exam Date</strong></li>
-                        <li>Click <strong>Download Template</strong> to get a CSV file with student list</li>
-                        <li>Fill in the <strong>Mark</strong> column with the student's mark</li>
+                        <li>Click <strong>Download Template</strong> to get a CSV file with student list from all selected courses/lessons</li>
+                        <li>Fill in the <strong>Mark</strong> column with the student's mark for each course</li>
                         <li>Save the CSV file and upload it using the form on the right</li>
-                        <li>The system will automatically create marks for each student</li>
+                        <li>The system will automatically create marks for each student in their respective course</li>
                     </ol>
                     <div class="alert alert-info mt-3">
-                        <strong>Note:</strong> Students in different courses but with the same lesson will have their marks recorded separately. The system distinguishes by course_id.
+                        <strong>Note:</strong> When selecting multiple courses, the template will include students from all selected courses. The CSV includes a Course column to identify which course each student belongs to.
                     </div>
                 </div>
             </div>
@@ -190,12 +193,11 @@ function loadCoursesAndLessons() {
     const lessonSelect = document.getElementById('lesson_id');
     const moduleSelect = document.getElementById('module_id');
 
-    courseSelect.innerHTML = '<option value="">Loading...</option>';
+    courseSelect.innerHTML = '<option value="">Select course</option>';
     lessonSelect.innerHTML = '<option value="">Select course first</option>';
     moduleSelect.innerHTML = '<option value="">Select course first</option>';
 
     if (!branchId) {
-        courseSelect.innerHTML = '<option value="">Select branch first</option>';
         return;
     }
 
@@ -208,7 +210,6 @@ function loadCoursesAndLessons() {
     .then(response => response.json())
     .then(data => {
         if (Array.isArray(data) && data.length > 0) {
-            courseSelect.innerHTML = '<option value="">Select course</option>';
             data.forEach(course => {
                 const option = document.createElement('option');
                 option.value = course.id;
@@ -227,12 +228,14 @@ function loadCoursesAndLessons() {
 }
 
 function onCourseChange() {
-    const courseId = document.getElementById('course_id').value;
-    const selectedOption = document.getElementById('course_id').selectedOptions[0];
-    const courseType = selectedOption ? (selectedOption.dataset.courseType || '') : '';
-
-    // Check if this is an RTB course
-    isRtbCourse = courseType.toLowerCase() === 'rtb' || courseType.toLowerCase() === 'trade';
+    const courseSelect = document.getElementById('course_id');
+    const selectedOptions = Array.from(courseSelect.selectedOptions);
+    
+    // Check if any selected course is RTB
+    isRtbCourse = selectedOptions.some(option => {
+        const courseType = option.dataset.courseType || '';
+        return courseType.toLowerCase() === 'rtb' || courseType.toLowerCase() === 'trade';
+    });
 
     // Reset lesson and module selects
     document.getElementById('lesson_id').innerHTML = '<option value="">Select assessment type first</option>';
@@ -244,77 +247,107 @@ function onCourseChange() {
 
 function loadLessons() {
     const branchId = document.getElementById('branch_id').value;
-    const courseId = document.getElementById('course_id').value;
+    const courseSelect = document.getElementById('course_id');
     const lessonSelect = document.getElementById('lesson_id');
+    const selectedCourseIds = Array.from(courseSelect.selectedOptions).map(option => option.value);
 
     lessonSelect.innerHTML = '<option value="">Loading...</option>';
 
-    if (!branchId || !courseId) {
+    if (!branchId || selectedCourseIds.length === 0) {
         lessonSelect.innerHTML = '<option value="">Select course first</option>';
         return;
     }
 
-    fetch(`/api/teacher/branch/${branchId}/course/${courseId}/lessons`, {
-        headers: {
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (Array.isArray(data) && data.length > 0) {
-            lessonSelect.innerHTML = '<option value="">Select lesson</option>';
-            data.forEach(lesson => {
-                const option = document.createElement('option');
-                option.value = lesson.id;
-                option.textContent = lesson.title;
-                lessonSelect.appendChild(option);
-            });
-        } else {
-            lessonSelect.innerHTML = '<option value="">No lessons found</option>';
-        }
-    })
-    .catch(error => {
-        console.error('Error loading lessons:', error);
-        lessonSelect.innerHTML = '<option value="">Error loading lessons</option>';
+    // Load lessons for all selected courses
+    const lessonsPromises = selectedCourseIds.map(courseId => {
+        return fetch(`/api/teacher/branch/${branchId}/course/${courseId}/lessons`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        }).then(response => response.json());
     });
+
+    Promise.all(lessonsPromises)
+        .then(results => {
+            const allLessons = [];
+            results.forEach(data => {
+                if (Array.isArray(data)) {
+                    allLessons.push(...data);
+                }
+            });
+
+            // Remove duplicates
+            const uniqueLessons = [...new Map(allLessons.map(lesson => [lesson.id, lesson])).values()];
+
+            if (uniqueLessons.length > 0) {
+                lessonSelect.innerHTML = '<option value="">Select lesson</option>';
+                uniqueLessons.forEach(lesson => {
+                    const option = document.createElement('option');
+                    option.value = lesson.id;
+                    option.textContent = lesson.title;
+                    lessonSelect.appendChild(option);
+                });
+            } else {
+                lessonSelect.innerHTML = '<option value="">No lessons found</option>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading lessons:', error);
+            lessonSelect.innerHTML = '<option value="">Error loading lessons</option>';
+        });
 }
 
 function loadModules() {
-    const courseId = document.getElementById('course_id').value;
+    const courseSelect = document.getElementById('course_id');
     const moduleSelect = document.getElementById('module_id');
+    const selectedCourseIds = Array.from(courseSelect.selectedOptions).map(option => option.value);
 
     moduleSelect.innerHTML = '<option value="">Loading...</option>';
 
-    if (!courseId) {
+    if (selectedCourseIds.length === 0) {
         moduleSelect.innerHTML = '<option value="">Select course first</option>';
         return;
     }
 
-    fetch(`/teacher/marks/get-modules-for-course?course_id=${courseId}`, {
-        headers: {
-            'Accept': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success && data.modules) {
-            moduleSelect.innerHTML = '<option value="">Select module</option>';
-            data.modules.forEach(module => {
-                const option = document.createElement('option');
-                option.value = module.id;
-                option.textContent = module.name;
-                moduleSelect.appendChild(option);
-            });
-        } else {
-            moduleSelect.innerHTML = '<option value="">No modules found</option>';
-        }
-    })
-    .catch(error => {
-        console.error('Error loading modules:', error);
-        moduleSelect.innerHTML = '<option value="">Error loading modules</option>';
+    // Load modules for all selected courses
+    const modulesPromises = selectedCourseIds.map(courseId => {
+        return fetch(`/teacher/marks/get-modules-for-course?course_id=${courseId}`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+            }
+        }).then(response => response.json());
     });
+
+    Promise.all(modulesPromises)
+        .then(results => {
+            const allModules = [];
+            results.forEach(data => {
+                if (data.success && data.modules) {
+                    allModules.push(...data.modules);
+                }
+            });
+
+            // Remove duplicates
+            const uniqueModules = [...new Map(allModules.map(module => [module.id, module])).values()];
+
+            if (uniqueModules.length > 0) {
+                moduleSelect.innerHTML = '<option value="">Select module</option>';
+                uniqueModules.forEach(module => {
+                    const option = document.createElement('option');
+                    option.value = module.id;
+                    option.textContent = module.name;
+                    moduleSelect.appendChild(option);
+                });
+            } else {
+                moduleSelect.innerHTML = '<option value="">No modules found</option>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading modules:', error);
+            moduleSelect.innerHTML = '<option value="">Error loading modules</option>';
+        });
 }
 
 function toggleAssessmentFields() {
