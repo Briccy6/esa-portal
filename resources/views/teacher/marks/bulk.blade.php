@@ -794,13 +794,17 @@
     let hasRegularCourse = false;
 
     // Initialize Select2 for multi-selects if available
+    // Temporarily disabled to use native selects for debugging
+    /*
     if (window.jQuery && window.jQuery.fn.select2) {
         window.jQuery('.bulk-multi-select').select2({
             placeholder: 'Search and select options',
             width: '100%',
-            closeOnSelect: false
+            closeOnSelect: false,
+            dropdownParent: window.jQuery('.bulk-panel-body')
         });
     }
+    */
 
     // Function to copy context from template form to upload form
     function copyContextToUploadForm() {
@@ -842,7 +846,7 @@
 
         const $select = window.jQuery(select);
         if ($select.hasClass('select2-hidden-accessible')) {
-            $select.trigger('change');
+            $select.trigger('change.select2');
         }
     }
 
@@ -938,7 +942,7 @@
 
             // Update Select2 if it's initialized
             if (window.jQuery && window.jQuery.fn.select2) {
-                window.jQuery(courseSelect).trigger('change');
+                window.jQuery(courseSelect).trigger('change.select2');
             }
 
             showFeedback(`${courses.length} assigned course${courses.length === 1 ? '' : 's'} loaded. Select one or more to continue.`, 'success');
