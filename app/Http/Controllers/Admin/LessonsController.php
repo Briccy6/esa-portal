@@ -37,16 +37,25 @@ class LessonsController extends Controller
         }
 
         // Search by lesson title
-        if ($request->search) {
-            $query->whereHas('lesson', function ($q) use ($request) {
-                $q->where('title', 'like', '%' . $request->search . '%');
+        if ($request->filled('search')) {
+            $search = trim($request->input('search'));
+            $query->whereHas('lesson', function ($q) use ($search) {
+                $q->where('title', 'like', '%' . $search . '%');
             });
         }
 
         $lessonAssignments = $query->orderBy('branch_id')
                                    ->orderBy('course_id')
                                    ->orderBy('lesson_id')
-                                   ->paginate(20);
+                                   ->paginate(20)
+                                   ->withQueryString();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('admin.lessons._results', compact('lessonAssignments'))->render(),
+                'total' => $lessonAssignments->total(),
+            ]);
+        }
 
         // Get filter options
         $branches = Branch::orderBy('name')->get();

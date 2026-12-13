@@ -1167,6 +1167,7 @@ Route::middleware('auth:teacher')->prefix('teacher')->name('teacher.')->group(fu
     Route::get('marks/get-lessons-for-branch', [\App\Http\Controllers\Teacher\MarksController::class, 'getLessonsForBranch'])->name('marks.get-lessons-for-branch');
     Route::get('marks/download-template', [\App\Http\Controllers\Teacher\MarksController::class, 'downloadTemplate'])->name('marks.download-template');
     Route::post('marks/upload-bulk-marks', [\App\Http\Controllers\Teacher\MarksController::class, 'uploadBulkMarks'])->name('marks.upload-bulk-marks');
+    Route::post('marks/preview-bulk-marks', [\App\Http\Controllers\Teacher\MarksController::class, 'previewBulkMarks'])->name('marks.preview-bulk-marks');
     Route::get('marks/get-modules-for-course', [\App\Http\Controllers\Teacher\MarksController::class, 'getModulesForCourse'])->name('marks.get-modules-for-course');
     Route::get('marks/is-rtb-course', [\App\Http\Controllers\Teacher\MarksController::class, 'isRtbCourse'])->name('marks.is-rtb-course');
 });

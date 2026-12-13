@@ -350,6 +350,33 @@ public function index()
     
 
     /**
+     * Preview bulk marks from Excel (without importing)
+     */
+    public function previewBulkMarks(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv',
+        ]);
+        
+        try {
+            $import = new \App\Imports\BulkMarksImport();
+            Excel::import($import, $request->file('file'));
+            
+            $result = $import->getResult();
+            
+            return response()->json([
+                'success' => true,
+                'preview' => $result,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Upload bulk marks from Excel
      */
     public function uploadBulkMarks(Request $request)

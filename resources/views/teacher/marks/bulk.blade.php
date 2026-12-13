@@ -197,6 +197,68 @@
         box-shadow: 0 0 0 3px rgba(8, 126, 117, .12);
     }
 
+    .bulk-marks-page .select2-container {
+        width: 100% !important;
+    }
+
+    .bulk-marks-page .select2-container--default .select2-selection--multiple {
+        min-height: 46px;
+        padding: 5px 8px;
+        border: 1px solid #d6e1e4;
+        border-radius: 10px;
+        background: #fff;
+    }
+
+    .bulk-marks-page .select2-container--default.select2-container--focus .select2-selection--multiple {
+        border-color: var(--bulk-accent);
+        box-shadow: 0 0 0 3px rgba(8, 126, 117, .12);
+    }
+
+    .bulk-marks-page .select2-container--default .select2-selection--multiple .select2-selection__rendered {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        padding: 0;
+    }
+
+    .bulk-marks-page .select2-container--default .select2-selection--multiple .select2-selection__choice {
+        margin: 2px 0;
+        padding: 4px 8px;
+        border: 1px solid #cce5df;
+        border-radius: 7px;
+        background: #edf8f5;
+        color: var(--bulk-accent-dark);
+        font-size: .78rem;
+    }
+
+    .bulk-marks-page .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+        margin-right: 5px;
+        color: var(--bulk-accent-dark);
+    }
+
+    .bulk-marks-page .select2-dropdown {
+        overflow: hidden;
+        border-color: #d6e1e4;
+        border-radius: 10px;
+        box-shadow: 0 12px 28px rgba(18, 45, 54, .12);
+    }
+
+    .bulk-marks-page .select2-search--dropdown .select2-search__field {
+        min-height: 38px;
+        border: 1px solid #d6e1e4;
+        border-radius: 7px;
+    }
+
+    .bulk-marks-page .select2-results__option {
+        padding: .6rem .8rem;
+        color: var(--bulk-ink);
+        font-size: .86rem;
+    }
+
+    .bulk-marks-page .select2-container--default .select2-results__option--highlighted[aria-selected] {
+        background: var(--bulk-accent);
+    }
+
     .bulk-marks-page .form-hint {
         display: block;
         margin-top: .42rem;
@@ -638,7 +700,7 @@
                         </div>
                     </div>
                     <div class="bulk-panel-body">
-                        <form action="{{ route('teacher.marks.upload-bulk-marks') }}" method="POST" enctype="multipart/form-data">
+                        <form action="{{ route('teacher.marks.upload-bulk-marks') }}" method="POST" enctype="multipart/form-data" id="uploadForm">
                             @csrf
                             <label class="form-label" for="file">Excel or CSV file</label>
                             <div class="upload-dropzone">
@@ -647,10 +709,33 @@
                                 <div class="upload-file-name" id="uploadFileName">Choose the filled workbook from your device.</div>
                             </div>
                             <small class="form-hint">Accepted formats: .xlsx, .xls and .csv</small>
-                            <button type="submit" class="btn btn-dark upload-submit">
-                                <i class="bi bi-upload me-2" aria-hidden="true"></i>Upload marks
-                            </button>
+                            <div class="d-flex gap-2 mt-3">
+                                <button type="button" class="btn btn-outline-primary" id="previewBtn">
+                                    <i class="bi bi-eye me-2" aria-hidden="true"></i>Preview marks
+                                </button>
+                                <button type="submit" class="btn btn-dark upload-submit">
+                                    <i class="bi bi-upload me-2" aria-hidden="true"></i>Upload marks
+                                </button>
+                            </div>
                         </form>
+                    </div>
+                    <div id="previewResults" class="bulk-panel-body mt-3" hidden>
+                        <div class="bulk-panel-header">
+                            <div class="bulk-panel-icon" aria-hidden="true"><i class="bi bi-table"></i></div>
+                            <div>
+                                <h2>Preview Results</h2>
+                                <p>Review the marks before importing</p>
+                            </div>
+                        </div>
+                        <div class="bulk-panel-body">
+                            <div id="previewContent"></div>
+                            <div class="d-flex gap-2 mt-3">
+                                <button type="button" class="btn btn-secondary" id="cancelPreview">Cancel</button>
+                                <button type="button" class="btn btn-success" id="confirmUpload">
+                                    <i class="bi bi-check me-2" aria-hidden="true"></i>Confirm & Upload
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </section>
 
@@ -730,8 +815,12 @@
     }
 
     function updateSelect2(select) {
-        // Skip Select2 for now to avoid errors
-        return;
+        if (!window.jQuery || !window.jQuery.fn.select2) return;
+
+        const $select = window.jQuery(select);
+        if ($select.hasClass('select2-hidden-accessible')) {
+            $select.trigger('change.select2');
+        }
     }
 
     function setEmptyOption(select, message) {
@@ -1068,17 +1157,16 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        // Select2 initialization disabled to avoid errors
-        // if (!window.jQuery || !window.jQuery.fn.select2) return;
+        if (!window.jQuery || !window.jQuery.fn.select2) return;
 
-        // window.jQuery('.bulk-marks-page .bulk-multi-select').each(function () {
-        //     window.jQuery(this).select2({
-        //         theme: 'bootstrap-5',
-        //         width: '100%',
-        //         placeholder: this.dataset.placeholder,
-        //         closeOnSelect: false
-        //     });
-        // });
+        window.jQuery('.bulk-marks-page .bulk-multi-select').each(function () {
+            window.jQuery(this).select2({
+                theme: 'bootstrap-5',
+                width: '100%',
+                placeholder: this.dataset.placeholder,
+                closeOnSelect: false
+            });
+        });
     });
 
     branchSelect.addEventListener('change', loadCourses);
@@ -1191,6 +1279,87 @@
             : 'Choose the filled workbook from your device.';
         document.getElementById('uploadFileName').textContent = fileName;
     });
+
+    // Preview functionality
+    const previewBtn = document.getElementById('previewBtn');
+    const previewResults = document.getElementById('previewResults');
+    const previewContent = document.getElementById('previewContent');
+    const cancelPreviewBtn = document.getElementById('cancelPreview');
+    const confirmUploadBtn = document.getElementById('confirmUpload');
+    const uploadForm = document.getElementById('uploadForm');
+
+    if (previewBtn) {
+        previewBtn.addEventListener('click', async () => {
+            if (!uploadInput.files || !uploadInput.files.length) {
+                showFeedback('Please select a file to preview first.', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', uploadInput.files[0]);
+
+            previewBtn.disabled = true;
+            previewBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Loading...';
+
+            try {
+                const response = await fetch('/teacher/marks/preview-bulk-marks', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    }
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    const preview = result.preview;
+                    previewContent.innerHTML = `
+                        <div class="alert alert-info">
+                            <strong>Preview Summary:</strong><br>
+                            • Will create: ${preview.created} marks<br>
+                            • Will skip: ${preview.skipped} marks (already exist)<br>
+                            • Failed: ${preview.failed} marks
+                        </div>
+                        ${preview.errors && preview.errors.length > 0 ? `
+                        <div class="alert alert-warning mt-2">
+                            <strong>Errors:</strong><br>
+                            <ul class="mb-0 mt-2">
+                                ${preview.errors.map(err => `<li>${err}</li>`).join('')}
+                            </ul>
+                        </div>
+                        ` : ''}
+                        ${preview.created > 0 ? `
+                        <div class="alert alert-success mt-2">
+                            <strong>Ready to import ${preview.created} marks.</strong> Click "Confirm & Upload" to proceed.
+                        </div>
+                        ` : ''}
+                    `;
+                    previewResults.hidden = false;
+                } else {
+                    showFeedback('Failed to preview: ' + (result.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                showFeedback('Failed to preview: ' + error.message, 'error');
+            } finally {
+                previewBtn.disabled = false;
+                previewBtn.innerHTML = '<i class="bi bi-eye me-2"></i>Preview marks';
+            }
+        });
+    }
+
+    if (cancelPreviewBtn) {
+        cancelPreviewBtn.addEventListener('click', () => {
+            previewResults.hidden = true;
+        });
+    }
+
+    if (confirmUploadBtn) {
+        confirmUploadBtn.addEventListener('click', () => {
+            uploadForm.submit();
+        });
+    }
 
     resetTargets();
     updateSummary();

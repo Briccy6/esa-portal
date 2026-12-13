@@ -24,6 +24,10 @@
     padding: 30px clamp(20px, 4vw, 42px);
 }
 
+.lc-page > .lc-header {
+    border-radius: 16px;
+}
+
 .lc-header::before {
     opacity: 0.45;
 }
@@ -167,14 +171,22 @@
 .select2-container--default .select2-selection--single {
     display: flex;
     align-items: center;
-    padding: 0 12px 0 40px !important;
+    padding: 0 12px !important;
 }
 
 .select2-container--default .select2-selection--multiple {
     display: flex;
     align-items: center;
-    padding: 5px 9px 5px 40px !important;
+    padding: 5px 9px !important;
     cursor: text;
+}
+
+.lc-input-wrap .select2-container--default .select2-selection--single {
+    padding-left: 40px !important;
+}
+
+.lc-input-wrap .select2-container--default .select2-selection--multiple {
+    padding-left: 40px !important;
 }
 
 .select2-container--default .select2-selection--multiple .select2-selection__rendered {
