@@ -90,7 +90,7 @@
                 <article class="module-mobile-card">
                     <div class="module-mobile-top"><span class="module-icon"><i class="fas fa-book"></i></span><h3>{{ $module->name }}</h3></div>
                     <div class="module-mobile-meta">
-                        <div><span class="module-mobile-label">Course</span><span class="module-mobile-value">{{ $module->course->course_name }}</span></div>
+                        <div><span class="module-mobile-label">Courses</span><span class="module-mobile-value">{{ $module->courses->pluck('course_name')->join(', ') }}</span></div>
                         <div><span class="module-mobile-label">Academic Year</span><span class="module-mobile-value">{{ $module->academicYear->year }}</span></div>
                     </div>
                     <div class="module-mobile-action">
