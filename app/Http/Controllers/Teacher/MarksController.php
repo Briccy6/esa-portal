@@ -756,51 +756,23 @@ public function index()
         $courseNames = $courses->pluck('course_name')->join(', ');
         $filename = 'marks_template_' . \Illuminate\Support\Str::substr(\Illuminate\Support\Str::slug($courseNames), 0, 50)
             . '_' . \Illuminate\Support\Str::slug($branch->name)
-            . '_' . date('Y-m-d') . '.csv';
+            . '_' . date('Y-m-d') . '.xlsx';
 
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ];
-
-        $callback = function () use ($students, $assessmentType, $marksOutOf, $date, $courses, $branch, $term, $examId, $contextName, $contextType, $lessonIds, $moduleIds) {
-            $file = fopen('php://output', 'w');
-
-            // Write header row with metadata
-            fputcsv($file, [
-                '# METADATA (DO NOT EDIT)',
-                'Assessment Type:' . $assessmentType,
-                'Marks Out Of:' . $marksOutOf,
-                'Date:' . $date,
-                $contextType . '(s):' . $contextName,
-                'Course(s):' . $courses->pluck('course_name')->join(', '),
-                'Branch:' . $branch->name,
-                'Term:' . $term->name,
-                'Exam ID:' . ($examId ?? ''),
-            ]);
-
-            // Empty row as separator
-            fputcsv($file, []);
-
-            // Write column headers
-            fputcsv($file, ['Student ID', 'Registration Number', 'Student Name', 'Course', 'Mark']);
-
-            // Write student rows
-            foreach ($students as $student) {
-                $courseName = $courses->where('id', $student->course_id)->first()?->course_name ?? 'Unknown';
-                fputcsv($file, [
-                    $student->id,
-                    $student->reg_number,
-                    $student->full_name,
-                    $courseName,
-                    '', // Empty mark field for teacher to fill
-                ]);
-            }
-
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        // Use multi-sheet Excel export
+        return Excel::download(
+            new \App\Exports\MultiCourseMarksTemplateExport(
+                $courseIds,
+                $lessonIds ?? [],
+                $moduleIds ?? [],
+                $request->branch_id,
+                $request->term_id,
+                $assessmentType,
+                $marksOutOf,
+                $date,
+                $examId
+            ),
+            $filename
+        );
     }
 
     /**
