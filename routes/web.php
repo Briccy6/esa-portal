@@ -720,10 +720,43 @@ Route::middleware(['auth:staff'])->prefix('secretary')->name('secretary.')->grou
 // API helpers
 Route::get('/api/course/{course}/exams', function($courseId) {
     $termId = request()->query('term_id');
+    $branchId = request()->query('branch_id');
+    $lessonId = request()->query('lesson_id');
+    $moduleId = request()->query('module_id');
+    $moduleLessonIds = $moduleId
+        ? \App\Models\Lesson::whereHas('modules', fn ($query) => $query->where('modules.id', $moduleId))->pluck('lessons.id')
+        : collect();
     
     $query = \App\Models\Exam::where('is_active', true)
-        ->whereHas('courses', function($query) use ($courseId) {
-            $query->where('courses.id', $courseId);
+        ->where(function ($examQuery) use ($courseId, $branchId, $lessonId, $moduleId, $moduleLessonIds) {
+            if ($branchId) {
+                $examQuery->whereHas('branchContexts', function ($contextQuery) use ($courseId, $branchId, $lessonId, $moduleId, $moduleLessonIds) {
+                    $contextQuery->where('branch_id', $branchId)
+                        ->where('course_id', $courseId)
+                        ->when($moduleId, fn ($query) => $query->whereIn('lesson_id', $moduleLessonIds))
+                        ->when(!$moduleId && $lessonId, fn ($query) => $query->where('lesson_id', $lessonId));
+                })->orWhere(function ($legacyQuery) use ($courseId, $branchId, $lessonId, $moduleId, $moduleLessonIds) {
+                    $legacyQuery->whereDoesntHave('branchContexts')
+                        ->where('branch_id', $branchId)
+                        ->whereHas('courses', function ($courseQuery) use ($courseId) {
+                            $courseQuery->where('courses.id', $courseId);
+                        })
+                        ->when($moduleId, function ($query) use ($moduleLessonIds) {
+                            $query->whereHas('lessons', function ($lessonQuery) use ($moduleLessonIds) {
+                                $lessonQuery->whereIn('lessons.id', $moduleLessonIds);
+                            });
+                        })
+                        ->when(!$moduleId && $lessonId, function ($query) use ($lessonId) {
+                            $query->whereHas('lessons', function ($lessonQuery) use ($lessonId) {
+                                $lessonQuery->where('lessons.id', $lessonId);
+                            });
+                        });
+                });
+            } else {
+                $examQuery->whereHas('courses', function ($courseQuery) use ($courseId) {
+                    $courseQuery->where('courses.id', $courseId);
+                });
+            }
         });
     
     // Filter by term if provided
@@ -2244,6 +2277,7 @@ Route::middleware(['auth:admin'])->prefix('admin/exams')->name('admin.exams.')->
     Route::get('/', [ExamController::class, 'index'])->name('index');
     Route::get('/create', [ExamController::class, 'create'])->name('create');
     Route::post('/', [ExamController::class, 'store'])->name('store');
+    Route::post('/{exam}/assign-branch', [ExamController::class, 'assignBranch'])->name('assign-branch');
     Route::get('/{exam}', [ExamController::class, 'show'])->name('show');
     Route::get('/{exam}/edit', [ExamController::class, 'edit'])->name('edit');
     Route::put('/{exam}', [ExamController::class, 'update'])->name('update');

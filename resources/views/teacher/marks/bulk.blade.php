@@ -755,13 +755,7 @@
 
     function updateSelect2(select) {
         if (window.jQuery && window.jQuery.fn.select2 && window.jQuery(select).hasClass('select2-hidden-accessible')) {
-            window.jQuery(select).select2('destroy');
-            window.jQuery(select).select2({
-                theme: 'bootstrap-5',
-                width: '100%',
-                placeholder: select.dataset.placeholder,
-                closeOnSelect: false
-            });
+            window.jQuery(select).trigger('change');
         }
     }
 
@@ -832,15 +826,8 @@
                 throw new Error('The course list returned an unexpected response.');
             }
 
-            // Clear existing options and prepare new data for Select2
+            // Clear existing options
             courseSelect.innerHTML = '';
-            const select2Data = courses.map(course => ({
-                id: course.id,
-                text: course.course_code
-                    ? `${course.course_name} · ${course.course_code}`
-                    : course.course_name,
-                course_type: course.course_type || ''
-            }));
 
             if (!courses.length) {
                 courseSelect.innerHTML = '<option value="" disabled selected>No assigned courses found</option>';
@@ -852,23 +839,18 @@
 
             courseSelect.disabled = false;
 
-            // If Select2 is initialized, update it with new data
-            if (window.jQuery && window.jQuery.fn.select2 && window.jQuery(courseSelect).hasClass('select2-hidden-accessible')) {
-                window.jQuery(courseSelect).empty().select2({
-                    theme: 'bootstrap-5',
-                    width: '100%',
-                    placeholder: courseSelect.dataset.placeholder,
-                    closeOnSelect: false,
-                    data: select2Data
-                });
-            } else {
-                // Fallback for non-Select2
-                select2Data.forEach(course => {
-                    const option = new Option(course.text, course.id);
-                    option.dataset.courseType = course.course_type;
-                    courseSelect.add(option);
-                });
-            }
+            // Add course options
+            courses.forEach(course => {
+                const label = course.course_code
+                    ? `${course.course_name} · ${course.course_code}`
+                    : course.course_name;
+                const option = new Option(label, course.id);
+                option.dataset.courseType = course.course_type || '';
+                courseSelect.add(option);
+            });
+
+            // Update Select2 if it's initialized
+            updateSelect2(courseSelect);
 
             showFeedback(`${courses.length} assigned course${courses.length === 1 ? '' : 's'} loaded. Select one or more to continue.`, 'success');
         } catch (error) {
@@ -1003,27 +985,21 @@
     async function loadExams() {
         const courseIds = selectedCourseIds();
         const termId = termSelect.value;
+        const branchId = branchSelect.value;
+        const lessonIds = Array.from(lessonSelect.selectedOptions).map(opt => opt.value).filter(Boolean);
         const examSelect = document.getElementById('exam_id');
 
-        if (!courseIds.length || !termId) {
-            examSelect.replaceChildren();
-            const option = new Option('Select courses and term first', '');
-            option.disabled = true;
-            option.selected = true;
-            examSelect.add(option);
+        if (!courseIds.length || !termId || !branchId) {
+            examSelect.innerHTML = '<option value="" disabled selected>Select courses, branch and term first</option>';
             return;
         }
 
-        examSelect.replaceChildren();
-        const loadingOption = new Option('Loading exams…', '');
-        loadingOption.disabled = true;
-        loadingOption.selected = true;
-        examSelect.add(loadingOption);
+        examSelect.innerHTML = '<option value="" disabled selected>Loading exams…</option>';
 
         try {
-            // Load exams for all selected courses
+            // Load exams for all selected courses in the selected branch and term
             const results = await Promise.all(courseIds.map(async courseId => {
-                const query = new URLSearchParams({ course_id: courseId, term_id: termId });
+                const query = new URLSearchParams({ course_id: courseId, term_id: termId, branch_id: branchId });
                 const result = await fetchJson(`/api/course/${encodeURIComponent(courseId)}/exams?${query.toString()}`);
                 if (!Array.isArray(result)) {
                     throw new Error('The exam list returned an unexpected response.');
@@ -1034,12 +1010,17 @@
                 }));
             }));
 
-            examSelect.replaceChildren();
-            const defaultOption = new Option('No existing exam selected', '');
-            examSelect.add(defaultOption);
+            examSelect.innerHTML = '<option value="">No existing exam selected</option>';
 
             const examMap = new Map();
             results.flat().forEach(exam => {
+                // Filter exams by selected lessons if lessons are selected
+                if (lessonIds.length > 0) {
+                    const examLessonIds = exam.lesson_ids || [];
+                    const hasMatchingLesson = lessonIds.some(lid => examLessonIds.includes(parseInt(lid)));
+                    if (!hasMatchingLesson) return;
+                }
+
                 const existing = examMap.get(String(exam.id));
                 if (existing && exam.courseName && !existing.courseNames.includes(exam.courseName)) {
                     existing.courseNames.push(exam.courseName);
@@ -1053,20 +1034,18 @@
 
             examMap.forEach(exam => {
                 const courseLabel = exam.courseNames.length ? ` · ${exam.courseNames.join(', ')}` : '';
-                examSelect.add(new Option(`${exam.title}${courseLabel}`, exam.id));
+                const option = new Option(`${exam.title}${courseLabel}`, exam.id);
+                option.dataset.examDate = exam.class_date || '';
+                examSelect.add(option);
             });
 
             if (!examMap.size) {
-                const noExamsOption = new Option('No exams found for these courses', '');
+                const noExamsOption = new Option('No exams found for these courses and lessons', '');
                 noExamsOption.disabled = true;
                 examSelect.add(noExamsOption);
             }
         } catch (error) {
-            examSelect.replaceChildren();
-            const errorOption = new Option('Exams could not be loaded', '');
-            errorOption.disabled = true;
-            errorOption.selected = true;
-            examSelect.add(errorOption);
+            examSelect.innerHTML = '<option value="" disabled selected>Exams could not be loaded</option>';
             console.error('Error loading exams:', error);
         }
     }
@@ -1144,8 +1123,28 @@
         updateAssessmentFields();
     });
     assessmentSelect.addEventListener('change', updateAssessmentFields);
-    lessonSelect.addEventListener('change', updateSummary);
+    lessonSelect.addEventListener('change', () => {
+        updateSummary();
+        // Reload exams when lessons change if exam type is selected
+        if (assessmentSelect.value === 'exam') {
+            loadExams();
+        }
+    });
     moduleSelect.addEventListener('change', updateSummary);
+
+    // Auto-fill exam date when exam is selected
+    const examSelect = document.getElementById('exam_id');
+    if (examSelect) {
+        examSelect.addEventListener('change', () => {
+            const selectedOption = examSelect.selectedOptions[0];
+            if (selectedOption && selectedOption.dataset.examDate) {
+                const examDateInput = document.getElementById('exam_date');
+                if (examDateInput) {
+                    examDateInput.value = selectedOption.dataset.examDate;
+                }
+            }
+        });
+    }
 
     document.querySelectorAll('[data-select-all], [data-clear-selection]').forEach(button => {
         button.addEventListener('click', () => {

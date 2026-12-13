@@ -583,6 +583,7 @@ document.addEventListener('DOMContentLoaded', function () {
         courseSelect.disabled = true;
         lessonSelect.innerHTML = '<option value="">Select Lesson</option>';
         lessonSelect.disabled = true;
+        document.getElementById('exam_id').innerHTML = '<option value="">Select a lesson first</option>';
         document.getElementById('lesson-info').style.display = 'none';
 
         if (!branchId) { updateBtn(); return; }
@@ -643,6 +644,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     lessonSelect.disabled = false;
                     document.getElementById('lesson-count').textContent = lessons.length;
                     lessonInfo.style.display = 'inline-block';
+                    if (document.getElementById('assessment_type').value === 'exam') {
+                        loadExams();
+                    }
                 } else {
                     lessonSelect.innerHTML = '<option value="">No lessons available</option>';
                     lessonInfo.innerHTML = '<i class="bi bi-info-circle me-1"></i>No lessons for this course/branch';
@@ -673,7 +677,8 @@ document.addEventListener('DOMContentLoaded', function () {
         console.log('updateAssessmentTypeFields called - Assessment Type:', type, 'Course Type:', window.currentCourseType);
 
         // Check if this is an RTB course
-        var isRtb = window.currentCourseType && (window.currentCourseType.toLowerCase() === 'rtb' || window.currentCourseType.toLowerCase() === 'trade');
+        var courseType = (window.currentCourseType || '').toLowerCase();
+        var isRtb = courseType.includes('rtb') || courseType.includes('trade');
 
         // Show/hide test fields
         if (testRow) {
@@ -795,6 +800,19 @@ document.addEventListener('DOMContentLoaded', function () {
         updateBtn();
     });
 
+    document.getElementById('lesson_id').addEventListener('change', function () {
+        if (document.getElementById('assessment_type').value === 'exam') {
+            loadExams();
+        }
+    });
+
+    document.getElementById('module_id').addEventListener('change', function () {
+        if (document.getElementById('assessment_type').value === 'exam') {
+            loadExams();
+        }
+        updateBtn();
+    });
+
     // ─── Load Modules ───────────────────────────────────────────────────
     function loadModules() {
         var lessonId = document.getElementById('lesson_id').value;
@@ -868,15 +886,29 @@ document.addEventListener('DOMContentLoaded', function () {
     // ─── Load Exams ───────────────────────────────────────────────────
     function loadExams() {
         var courseId = document.getElementById('course_id').value;
+        var branchId = document.getElementById('branch_id').value;
+        var lessonId = document.getElementById('lesson_id').value;
+        var moduleId = document.getElementById('module_id').value;
         var termId = document.getElementById('term_id').value;
         var examSelect = document.getElementById('exam_id');
 
-        if (!courseId || !termId) {
-            examSelect.innerHTML = '<option value="">' + (!courseId ? 'Select a course first' : 'Select a term first') + '</option>';
+        if (!branchId || !courseId || !termId) {
+            examSelect.innerHTML = '<option value="">' + (!branchId ? 'Select a branch first' : !courseId ? 'Select a course first' : 'Select a term first') + '</option>';
             return;
         }
 
-        return fetchJson('/api/course/' + courseId + '/exams?term_id=' + termId, {
+        var params = new URLSearchParams({
+            branch_id: branchId,
+            term_id: termId
+        });
+        if (moduleId && document.getElementById('assessment_type').value === 'exam' && window.currentCourseType &&
+            (window.currentCourseType.toLowerCase().includes('rtb') || window.currentCourseType.toLowerCase().includes('trade'))) {
+            params.set('module_id', moduleId);
+        } else if (lessonId) {
+            params.set('lesson_id', lessonId);
+        }
+
+        return fetchJson('/api/course/' + courseId + '/exams?' + params.toString(), {
             headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
         })
             .then(function (data) {
