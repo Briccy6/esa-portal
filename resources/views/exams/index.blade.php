@@ -513,6 +513,7 @@
                     <tr>
                         <th>Exam</th>
                         <th>Branch assignments</th>
+                        <th>Lessons</th>
                         <th>Exam date</th>
                         <th>Status</th>
                         <th class="text-nowrap">Marks / Questions</th>
@@ -555,6 +556,13 @@
                                         <div class="small text-muted">{{ $exam->courses->pluck('course_name')->join(', ') ?: 'No courses' }}</div>
                                         <div class="small text-muted">{{ $exam->lessons->pluck('title')->join(', ') ?: 'No lessons' }}</div>
                                     </div>
+                                @endif
+                            </td>
+                            <td>
+                                @if($exam->lessons->isNotEmpty())
+                                    {{ $exam->lessons->pluck('title')->join(', ') }}
+                                @else
+                                    <span class="text-muted">No lessons assigned</span>
                                 @endif
                             </td>
                             <td class="text-nowrap">{{ $exam->class_date?->format('M d, Y') ?? '—' }}</td>
