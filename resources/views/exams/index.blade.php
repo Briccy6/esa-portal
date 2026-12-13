@@ -77,6 +77,14 @@
     border-color: #edf1f5;
 }
 
+.exam-table-wrap tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.exam-table-wrap tbody tr:hover {
+    background: #fafcff;
+}
+
 .exam-table-title {
     color: #172554;
     font-weight: 650;
@@ -95,6 +103,35 @@
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px solid #edf1f5;
+}
+
+.exam-context-branch strong {
+    display: inline-flex;
+    margin-bottom: 3px;
+    color: #334155;
+    font-size: 0.83rem;
+}
+
+.exam-context-branch .small {
+    line-height: 1.45;
+}
+
+.exam-context-course {
+    display: grid;
+    grid-template-columns: minmax(75px, 0.4fr) minmax(110px, 1fr);
+    gap: 8px;
+    padding: 3px 0 3px 8px;
+    color: #475569;
+    font-size: 0.78rem;
+}
+
+.exam-context-course > span {
+    font-weight: 600;
+}
+
+.exam-context-course small {
+    color: #64748b;
+    line-height: 1.4;
 }
 
 .branch-assignment-content {
@@ -118,7 +155,7 @@
     .exams-dashboard {
         padding: 1rem !important;
     }
-    
+
     .stats-grid {
         grid-template-columns: repeat(2, 1fr) !important;
         gap: 1rem !important;
@@ -206,10 +243,144 @@
 
 .exam-filters {
     background: white;
+    border: 1px solid #e8edf3;
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.045);
+}
+
+.exam-filters-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.exam-filters-heading h3 {
+    margin: 0;
+    color: #172554;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.exam-filters-heading p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 0.85rem;
+}
+
+.exam-filter-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.exam-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 14px;
+    align-items: end;
+}
+
+.exam-filter-field .form-label {
+    display: block;
+    margin-bottom: 7px;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.exam-search-input {
+    position: relative;
+}
+
+.exam-search-input > i {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    z-index: 1;
+    color: #94a3b8;
+    transform: translateY(-50%);
+}
+
+.exam-search-input .form-control {
+    min-height: 43px;
+    padding-left: 36px;
+    border-color: #dce3eb;
+    border-radius: 9px;
+}
+
+.filter-multiselect {
+    position: relative;
+}
+
+.filter-multiselect > summary {
+    display: flex;
+    min-height: 43px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid #dce3eb;
+    border-radius: 9px;
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+    font-size: 0.875rem;
+    list-style: none;
+}
+
+.filter-multiselect > summary::-webkit-details-marker {
+    display: none;
+}
+
+.filter-multiselect > summary i {
+    color: #94a3b8;
+    font-size: 0.7rem;
+}
+
+.filter-multiselect[open] > summary {
+    border-color: #93c5fd;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filter-multiselect-options {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 30;
+    display: grid;
+    width: 100%;
+    max-height: 240px;
+    gap: 2px;
+    overflow-y: auto;
+    padding: 7px;
+    border: 1px solid #dce3eb;
     border-radius: 10px;
-    padding: 20px;
-    margin-bottom: 30px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    background: #fff;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.filter-multiselect-options label {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px;
+    border-radius: 6px;
+    color: #334155;
+    cursor: pointer;
+    font-size: 0.83rem;
+}
+
+.filter-multiselect-options label:hover {
+    background: #f1f5f9;
+}
+
+.filter-multiselect-options input {
+    flex: 0 0 auto;
+    margin-top: 3px;
+    accent-color: #2563eb;
 }
 
 .exam-card {
@@ -390,6 +561,38 @@
     .exam-actions {
         justify-content: center;
     }
+
+    .exam-filters-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .exam-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .exam-filter-actions {
+        width: 100%;
+    }
+
+    .exam-filter-actions .btn {
+        flex: 1;
+    }
+}
+
+@media (max-width: 640px) {
+    .exam-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .exam-filters {
+        padding: 16px;
+    }
+
+    .exam-context-course {
+        grid-template-columns: 1fr;
+        gap: 1px;
+    }
 }
 </style>
 @endsection
@@ -447,61 +650,79 @@
     </div>
 
     <!-- Filters -->
+    @php
+        $selectedStatuses = array_map('strval', (array) request()->input('status', []));
+        $selectedCourses = array_map('strval', (array) request()->input('course', []));
+        $selectedBranches = array_map('strval', (array) request()->input('branch', []));
+        $selectedCreators = array_map('strval', (array) request()->input('created_by', []));
+    @endphp
     <div class="exam-filters">
         <form method="GET" action="{{ route('admin.exams.index') }}">
-            <div class="row">
-                <div class="col-md-3">
-                    <label class="form-label">Search</label>
-                    <input type="text" name="search" class="form-control" placeholder="Search exams..." value="{{ request('search') }}">
+            <div class="exam-filters-heading">
+                <div>
+                    <h3>Find exams</h3>
+                    <p>Combine multiple filters to narrow the list.</p>
                 </div>
-                <div class="col-md-3">
+                <div class="exam-filter-actions">
+                    <a href="{{ route('admin.exams.index') }}" class="btn btn-light">Clear all</a>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-filter me-1"></i> Apply filters</button>
+                </div>
+            </div>
+            <div class="exam-filter-grid">
+                <div class="exam-filter-field exam-search-field">
+                    <label for="exam-search" class="form-label">Search</label>
+                    <div class="exam-search-input">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                        <input id="exam-search" type="search" name="search" class="form-control" placeholder="Title or subject..." value="{{ request('search') }}">
+                    </div>
+                </div>
+                <div class="exam-filter-field">
                     <label class="form-label">Status</label>
-                    <select name="status" class="form-select">
-                        <option value="">All Status</option>
-                        <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
-                        <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
-                    </select>
+                    <details class="filter-multiselect" data-placeholder="Any status">
+                        <summary><span class="filter-summary-label">Any status</span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+                        <div class="filter-multiselect-options">
+                            <label><input type="checkbox" name="status[]" value="active" {{ in_array('active', $selectedStatuses, true) ? 'checked' : '' }}> Active</label>
+                            <label><input type="checkbox" name="status[]" value="inactive" {{ in_array('inactive', $selectedStatuses, true) ? 'checked' : '' }}> Inactive</label>
+                        </div>
+                    </details>
                 </div>
-                <div class="col-md-3">
+                <div class="exam-filter-field">
                     <label class="form-label">Course</label>
-                    <select name="course" class="form-select">
-                        <option value="">All Courses</option>
-                        @foreach($courses as $course)
-                            <option value="{{ $course->id }}" {{ request('course') == $course->id ? 'selected' : '' }}>{{ $course->course_name }}</option>
-                        @endforeach
-                    </select>
+                    <details class="filter-multiselect" data-placeholder="All courses">
+                        <summary><span class="filter-summary-label">All courses</span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+                        <div class="filter-multiselect-options">
+                            @foreach($courses as $course)
+                                <label><input type="checkbox" name="course[]" value="{{ $course->id }}" {{ in_array((string) $course->id, $selectedCourses, true) ? 'checked' : '' }}> {{ $course->course_name }}</label>
+                            @endforeach
+                        </div>
+                    </details>
                 </div>
                 @if(isset($branches))
-                <div class="col-md-3">
+                <div class="exam-filter-field">
                     <label class="form-label">Branch</label>
-                    <select name="branch" class="form-select">
-                        <option value="">All Branches</option>
-                        @foreach($branches as $branch)
-                            <option value="{{ $branch->id }}" {{ request('branch') == $branch->id ? 'selected' : '' }}>{{ $branch->name ?? $branch->branch_name }}</option>
-                        @endforeach
-                    </select>
+                    <details class="filter-multiselect" data-placeholder="All branches">
+                        <summary><span class="filter-summary-label">All branches</span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+                        <div class="filter-multiselect-options">
+                            @foreach($branches as $branch)
+                                <label><input type="checkbox" name="branch[]" value="{{ $branch->id }}" {{ in_array((string) $branch->id, $selectedBranches, true) ? 'checked' : '' }}> {{ $branch->name ?? $branch->branch_name }}</label>
+                            @endforeach
+                        </div>
+                    </details>
                 </div>
                 @endif
                 @if(auth('admin')->check() && isset($admins))
-                <div class="col-md-3">
-                    <label class="form-label">Created By</label>
-                    <select name="created_by" class="form-select">
-                        <option value="">All Admins</option>
-                        @foreach($admins as $admin)
-                            <option value="{{ $admin->id }}" {{ request('created_by') == $admin->id ? 'selected' : '' }}>{{ $admin->first_name }} {{ $admin->last_name }}</option>
-                        @endforeach
-                    </select>
+                <div class="exam-filter-field">
+                    <label class="form-label">Created by</label>
+                    <details class="filter-multiselect" data-placeholder="All creators">
+                        <summary><span class="filter-summary-label">All creators</span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+                        <div class="filter-multiselect-options">
+                            @foreach($admins as $admin)
+                                <label><input type="checkbox" name="created_by[]" value="{{ $admin->id }}" {{ in_array((string) $admin->id, $selectedCreators, true) ? 'checked' : '' }}> {{ $admin->first_name }} {{ $admin->last_name }}</label>
+                            @endforeach
+                        </div>
+                    </details>
                 </div>
                 @endif
-                <div class="col-md-3">
-                    <label class="form-label">&nbsp;</label>
-                    <div>
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-search"></i> Filter
-                        </button>
-                        <a href="{{ route('admin.exams.index') }}" class="btn btn-secondary">Clear</a>
-                    </div>
-                </div>
             </div>
         </form>
     </div>
@@ -513,7 +734,6 @@
                     <tr>
                         <th>Exam</th>
                         <th>Branch assignments</th>
-                        <th>Lessons</th>
                         <th>Exam date</th>
                         <th>Status</th>
                         <th class="text-nowrap">Marks / Questions</th>
@@ -543,9 +763,9 @@
                                                     $contextCourse = $courseContexts->first()->course;
                                                     $contextLessons = $courseContexts->pluck('lesson.title')->filter()->unique()->join(', ');
                                                 @endphp
-                                                <div class="small text-muted">
-                                                    {{ $contextCourse->course_name ?? 'Course '.$courseContexts->first()->course_id }}:
-                                                    {{ $contextLessons ?: 'No lessons assigned' }}
+                                                <div class="exam-context-course">
+                                                    <span>{{ $contextCourse->course_name ?? 'Course '.$courseContexts->first()->course_id }}</span>
+                                                    <small>{{ $contextLessons ?: 'No lessons assigned' }}</small>
                                                 </div>
                                             @endforeach
                                         </div>
@@ -556,13 +776,6 @@
                                         <div class="small text-muted">{{ $exam->courses->pluck('course_name')->join(', ') ?: 'No courses' }}</div>
                                         <div class="small text-muted">{{ $exam->lessons->pluck('title')->join(', ') ?: 'No lessons' }}</div>
                                     </div>
-                                @endif
-                            </td>
-                            <td>
-                                @if($exam->lessons->isNotEmpty())
-                                    {{ $exam->lessons->pluck('title')->join(', ') }}
-                                @else
-                                    <span class="text-muted">No lessons assigned</span>
                                 @endif
                             </td>
                             <td class="text-nowrap">{{ $exam->class_date?->format('M d, Y') ?? '—' }}</td>
@@ -669,7 +882,7 @@
     <!-- Pagination -->
     @if($exams->hasPages())
         <div class="d-flex justify-content-center mt-4">
-            {{ $exams->links() }}
+            {{ $exams->appends(request()->query())->links() }}
         </div>
     @endif
 </div>
@@ -693,9 +906,32 @@ setInterval(function() {
 }, 30000); // Every 30 seconds
 
 // Search functionality
+function updateFilterSummary(filter) {
+    const selected = Array.from(filter.querySelectorAll('input[type="checkbox"]:checked'))
+        .map(function(input) { return input.parentElement.textContent.trim(); });
+    const label = filter.querySelector('.filter-summary-label');
+    label.textContent = selected.length === 0
+        ? filter.dataset.placeholder
+        : selected.length === 1 ? selected[0] : selected.length + ' selected';
+    filter.title = selected.join(', ');
+}
+
+document.querySelectorAll('.filter-multiselect').forEach(function(filter) {
+    updateFilterSummary(filter);
+    filter.querySelectorAll('input[type="checkbox"]').forEach(function(input) {
+        input.addEventListener('change', function() {
+            updateFilterSummary(filter);
+        });
+    });
+});
+
+let examSearchTimer;
 document.querySelector('input[name="search"]').addEventListener('input', function(e) {
+    window.clearTimeout(examSearchTimer);
     if (e.target.value.length > 2 || e.target.value.length === 0) {
-        e.target.form.submit();
+        examSearchTimer = window.setTimeout(function() {
+            e.target.form.submit();
+        }, 500);
     }
 });
 

@@ -89,9 +89,13 @@ class ExamController extends Controller
                 'questions:id,exam_id',
             ]);
 
-            // Filter by creator if specified
-            if (request()->has('created_by') && request()->created_by) {
-                $examQuery->where('created_by', request()->created_by);
+            $creatorIds = collect((array) request()->input('created_by', []))
+                ->filter(fn ($id) => is_numeric($id))
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values();
+            if ($creatorIds->isNotEmpty()) {
+                $examQuery->whereIn('created_by', $creatorIds);
             }
 
             // Search by title or subject
@@ -102,27 +106,42 @@ class ExamController extends Controller
                 });
             }
 
-            if (request()->filled('status')) {
-                $examQuery->where('is_active', request('status') === 'active');
+            $statuses = collect((array) request()->input('status', []))
+                ->filter(fn ($status) => in_array($status, ['active', 'inactive'], true))
+                ->unique()
+                ->values();
+            if ($statuses->count() === 1) {
+                $examQuery->where('is_active', $statuses->first() === 'active');
             }
 
-            if (request()->filled('course')) {
-                $courseId = (int) request('course');
-                $examQuery->where(function ($query) use ($courseId) {
-                    $query->whereHas('branchContexts', function ($contextQuery) use ($courseId) {
-                        $contextQuery->where('course_id', $courseId);
-                    })->orWhereHas('courses', function ($courseQuery) use ($courseId) {
-                        $courseQuery->where('courses.id', $courseId);
+            $courseIds = collect((array) request()->input('course', []))
+                ->filter(fn ($id) => is_numeric($id))
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values();
+            if ($courseIds->isNotEmpty()) {
+                $examQuery->where(function ($query) use ($courseIds) {
+                    $query->whereHas('branchContexts', function ($contextQuery) use ($courseIds) {
+                        $contextQuery->whereIn('course_id', $courseIds);
+                    })->orWhereHas('courses', function ($courseQuery) use ($courseIds) {
+                        $courseQuery->whereIn('courses.id', $courseIds);
                     });
                 });
             }
 
-            if (request()->filled('branch')) {
-                $branchId = (int) request('branch');
-                $examQuery->where(function ($query) use ($branchId) {
-                    $query->whereHas('branchContexts', function ($contextQuery) use ($branchId) {
-                        $contextQuery->where('branch_id', $branchId);
-                    })->orWhere('branch_id', $branchId);
+            $branchIds = collect((array) request()->input('branch', []))
+                ->filter(fn ($id) => is_numeric($id))
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values();
+            if ($branchIds->isNotEmpty()) {
+                $examQuery->where(function ($query) use ($branchIds) {
+                    $query->whereHas('branchContexts', function ($contextQuery) use ($branchIds) {
+                        $contextQuery->whereIn('branch_id', $branchIds);
+                    })->orWhere(function ($legacyQuery) use ($branchIds) {
+                        $legacyQuery->whereDoesntHave('branchContexts')
+                            ->whereIn('branch_id', $branchIds);
+                    });
                 });
             }
 

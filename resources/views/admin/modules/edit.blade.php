@@ -31,7 +31,7 @@
                         <label for="course_ids">Courses <small class="text-muted">(Hold Ctrl/Cmd to select multiple)</small></label>
                         <select class="form-select" id="course_ids" name="course_ids[]" multiple required>
                             @foreach($courses as $course)
-                                <option value="{{ $course->id }}" @in_array($course->id, $module->courses->pluck('id')->toArray()) selected>{{ $course->course_name }}</option>
+                                <option value="{{ $course->id }}" {{ in_array($course->id, old('course_ids', $module->courses->pluck('id')->toArray())) ? 'selected' : '' }}>{{ $course->course_name }}</option>
                             @endforeach
                         </select>
                     </div>
