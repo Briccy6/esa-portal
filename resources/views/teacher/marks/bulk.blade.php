@@ -788,6 +788,15 @@
     let isRtbCourse = false;
     let hasRegularCourse = false;
 
+    // Initialize Select2 for multi-selects if available
+    if (window.jQuery && window.jQuery.fn.select2) {
+        window.jQuery('.bulk-multi-select').select2({
+            placeholder: 'Search and select options',
+            width: '100%',
+            closeOnSelect: false
+        });
+    }
+
     function showFeedback(message, tone = 'info') {
         feedback.dataset.tone = tone;
         feedback.querySelector('span').textContent = message;
@@ -819,7 +828,7 @@
 
         const $select = window.jQuery(select);
         if ($select.hasClass('select2-hidden-accessible')) {
-            $select.trigger('change.select2');
+            $select.trigger('change');
         }
     }
 
@@ -914,7 +923,9 @@
             });
 
             // Update Select2 if it's initialized
-            updateSelect2(courseSelect);
+            if (window.jQuery && window.jQuery.fn.select2) {
+                window.jQuery(courseSelect).trigger('change');
+            }
 
             showFeedback(`${courses.length} assigned course${courses.length === 1 ? '' : 's'} loaded. Select one or more to continue.`, 'success');
         } catch (error) {
@@ -1307,7 +1318,8 @@
                     body: formData,
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json'
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                     }
                 });
 
