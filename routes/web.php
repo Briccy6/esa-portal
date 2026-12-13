@@ -726,44 +726,34 @@ Route::get('/api/course/{course}/exams', function($courseId) {
     $moduleLessonIds = $moduleId
         ? \App\Models\Lesson::whereHas('modules', fn ($query) => $query->where('modules.id', $moduleId))->pluck('lessons.id')
         : collect();
-    
+
+    // Simple query using existing relationships
     $query = \App\Models\Exam::where('is_active', true)
-        ->where(function ($examQuery) use ($courseId, $branchId, $lessonId, $moduleId, $moduleLessonIds) {
-            if ($branchId) {
-                $examQuery->whereHas('branchContexts', function ($contextQuery) use ($courseId, $branchId, $lessonId, $moduleId, $moduleLessonIds) {
-                    $contextQuery->where('branch_id', $branchId)
-                        ->where('course_id', $courseId)
-                        ->when($moduleId, fn ($query) => $query->whereIn('lesson_id', $moduleLessonIds))
-                        ->when(!$moduleId && $lessonId, fn ($query) => $query->where('lesson_id', $lessonId));
-                })->orWhere(function ($legacyQuery) use ($courseId, $branchId, $lessonId, $moduleId, $moduleLessonIds) {
-                    $legacyQuery->whereDoesntHave('branchContexts')
-                        ->where('branch_id', $branchId)
-                        ->whereHas('courses', function ($courseQuery) use ($courseId) {
-                            $courseQuery->where('courses.id', $courseId);
-                        })
-                        ->when($moduleId, function ($query) use ($moduleLessonIds) {
-                            $query->whereHas('lessons', function ($lessonQuery) use ($moduleLessonIds) {
-                                $lessonQuery->whereIn('lessons.id', $moduleLessonIds);
-                            });
-                        })
-                        ->when(!$moduleId && $lessonId, function ($query) use ($lessonId) {
-                            $query->whereHas('lessons', function ($lessonQuery) use ($lessonId) {
-                                $lessonQuery->where('lessons.id', $lessonId);
-                            });
-                        });
-                });
-            } else {
-                $examQuery->whereHas('courses', function ($courseQuery) use ($courseId) {
-                    $courseQuery->where('courses.id', $courseId);
-                });
-            }
+        ->whereHas('courses', function ($courseQuery) use ($courseId) {
+            $courseQuery->where('courses.id', $courseId);
         });
-    
+
+    // Filter by branch if provided
+    if ($branchId) {
+        $query->where('branch_id', $branchId);
+    }
+
+    // Filter by lesson if provided
+    if ($moduleId && $moduleLessonIds->isNotEmpty()) {
+        $query->whereHas('lessons', function ($lessonQuery) use ($moduleLessonIds) {
+            $lessonQuery->whereIn('lessons.id', $moduleLessonIds);
+        });
+    } elseif ($lessonId) {
+        $query->whereHas('lessons', function ($lessonQuery) use ($lessonId) {
+            $lessonQuery->where('lessons.id', $lessonId);
+        });
+    }
+
     // Filter by term if provided
     if ($termId) {
         $query->where('term_id', $termId);
     }
-    
+
     $exams = $query->orderBy('title')
         ->get(['id', 'title', 'term_id', 'class_date']);
     
@@ -1195,27 +1185,52 @@ Route::middleware('auth:teacher')->get('/api/teacher/marks/existing', function (
     $validated = \Validator::make($request->all(), [
         'branch_id' => 'required|integer',
         'course_id' => 'required|integer',
-        'lesson_id' => 'required|integer',
+        'lesson_id' => 'required_without:module_id|nullable|integer',
+        'module_id' => 'nullable|integer|exists:modules,id',
         'term_id' => 'required|integer',
         'assessment_type' => 'required|in:test,exam',
         'test_date' => 'required_if:assessment_type,test|date',
         'exam_id' => 'required_if:assessment_type,exam|integer',
     ])->validate();
 
+    $moduleLessonIds = collect();
+    if (!empty($validated['module_id'])) {
+        $module = \App\Models\Module::where('id', $validated['module_id'])
+            ->where('course_id', $validated['course_id'])
+            ->first();
+        if (!$module) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The selected module does not belong to this course.',
+                'errors' => ['module_id' => ['Choose a module assigned to the selected course.']],
+            ], 422);
+        }
+        $moduleLessonIds = $module->lessons()->pluck('lessons.id');
+    }
+
     $query = \App\Models\Mark::query()
         ->where('branch_id', $validated['branch_id'])
         ->where('course_id', $validated['course_id'])
-        ->where('lesson_id', $validated['lesson_id'])
         ->where('term_id', $validated['term_id'])
         ->where('assessment_type', $validated['assessment_type'])
-        ->whereExists(function($q) use ($teacher) {
+        ->whereExists(function($q) use ($teacher, $validated, $moduleLessonIds) {
             $q->selectRaw(1)
               ->from('lesson_branch_course as lbc')
-              ->whereColumn('lbc.lesson_id', 'marks.lesson_id')
               ->whereColumn('lbc.branch_id', 'marks.branch_id')
               ->whereColumn('lbc.course_id', 'marks.course_id')
-              ->where('lbc.teacher_id', $teacher->id);
+              ->where('lbc.teacher_id', $teacher->id)
+              ->when(!empty($validated['module_id']), function ($query) use ($moduleLessonIds) {
+                  $query->whereIn('lbc.lesson_id', $moduleLessonIds);
+              }, function ($query) use ($validated) {
+                  $query->whereColumn('lbc.lesson_id', 'marks.lesson_id');
+              });
         });
+
+    if (!empty($validated['module_id'])) {
+        $query->where('module_id', $validated['module_id']);
+    } else {
+        $query->where('lesson_id', $validated['lesson_id']);
+    }
 
     if ($validated['assessment_type'] === 'test') {
         $query->whereDate('test_date', $validated['test_date']);
@@ -1403,40 +1418,12 @@ Route::middleware('auth:teacher')->get('/api/teacher/branch/{branchId}/courses/l
             'term_id' => $request->query('term_id')
         ]);
 
-        $termId = $request->query('term_id');
-
-        // Resolve term -> academic year so lessons match both the selected term and year
-        $lessonYearId = null;
-        if ($termId) {
-            $term = \App\Models\Term::find($termId);
-            if ($term) {
-                $lessonYearId = $term->academic_year_id;
-            }
-        }
-        if (!$lessonYearId) {
-            $lessonYearId = \App\Services\AcademicYearContext::selectedId();
-        }
-
         // Get lessons assigned to this teacher for ALL selected courses in this branch
-        // via lesson_branch_course pivot table
+        // via lesson_branch_course pivot table - NO term/academic year filtering
         $query = \App\Models\LessonBranchCourse::where('teacher_id', $teacher->id)
             ->where('branch_id', $branchId)
             ->whereIn('course_id', $courseIds)
             ->with('lesson');
-
-        if ($lessonYearId || $termId) {
-            $query->whereHas('lesson', function ($q) use ($lessonYearId, $termId) {
-                if ($lessonYearId) {
-                    $q->where('academic_year_id', $lessonYearId);
-                }
-
-                if ($termId) {
-                    $q->whereHas('terms', function ($termQuery) use ($termId) {
-                        $termQuery->where('terms.id', $termId);
-                    });
-                }
-            });
-        }
 
         // Get lesson IDs and count how many courses each lesson is assigned to
         $lessonAssignments = $query->get()

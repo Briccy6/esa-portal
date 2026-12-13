@@ -346,17 +346,6 @@ body { background: var(--surface-2); }
                                     <i class="bi bi-info-circle me-1"></i>Enter exam date manually or select exam to auto-populate
                                 </small>
                             </div>
-                            <div class="col-md-3" id="moduleSelectRow" style="display:none;">
-                                <label for="module_id" class="form-label">
-                                    <i class="bi bi-layers me-1" style="color: var(--accent);"></i>Module (for RTB)
-                                </label>
-                                <select name="module_id" id="module_id" class="form-select">
-                                    <option value="">-- Select Module --</option>
-                                </select>
-                                <small class="form-text mt-1" style="color: var(--ink-faint);">
-                                    <i class="bi bi-info-circle me-1"></i>Select module for RTB courses (optional)
-                                </small>
-                            </div>
                         </div>
 
                         <div class="d-flex justify-content-between align-items-center mt-4 flex-wrap gap-2">
@@ -584,6 +573,9 @@ document.addEventListener('DOMContentLoaded', function () {
         lessonSelect.innerHTML = '<option value="">Select Lesson</option>';
         lessonSelect.disabled = true;
         document.getElementById('exam_id').innerHTML = '<option value="">Select a lesson first</option>';
+        document.getElementById('module_id').innerHTML = '<option value="">Select Module</option>';
+        document.getElementById('module-info').style.display = 'none';
+        window.currentCourseType = '';
         document.getElementById('lesson-info').style.display = 'none';
 
         if (!branchId) { updateBtn(); return; }
@@ -628,6 +620,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         lessonSelect.innerHTML = '<option value="">Select Lesson</option>';
         lessonSelect.disabled = true;
+        document.getElementById('module_id').innerHTML = '<option value="">Select Module</option>';
+        document.getElementById('module-info').style.display = 'none';
         lessonInfo.style.display = 'none';
 
         if (!branchId || !courseId) { updateBtn(); return; }
@@ -731,17 +725,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 lessonField.style.display = 'block';
                 document.getElementById('lesson_id').required = true;
                 document.getElementById('module_id').required = false;
-            }
-        }
-
-        // Show/hide module dropdown in exam row (for bulk marks compatibility)
-        var moduleRow = document.getElementById('moduleSelectRow');
-        if (moduleRow) {
-            if (type === 'exam' && isRtb) {
-                moduleRow.style.display = 'block';
-                loadModules();
-            } else {
-                moduleRow.style.display = 'none';
             }
         }
 
@@ -976,7 +959,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var modalMsg      = document.getElementById('modal-message');
 
         // Use module_id for RTB courses, lesson_id for regular courses
-        var isRtb = window.currentCourseType && (window.currentCourseType.toLowerCase() === 'rtb' || window.currentCourseType.toLowerCase() === 'trade');
+        var courseType = (window.currentCourseType || '').toLowerCase();
+        var isRtb = courseType.includes('rtb') || courseType.includes('trade');
         var contextId = (isRtb && assessmentType === 'exam') ? moduleId : lessonId;
 
         modalTbody.innerHTML = '';
@@ -987,7 +971,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!branchId) missingFields.push('Branch');
         if (!courseId) missingFields.push('Course');
-        if (!lessonId) missingFields.push('Lesson');
+        if (!(isRtb && assessmentType === 'exam' && moduleId) && !lessonId) missingFields.push('Lesson');
+        if (isRtb && assessmentType === 'exam' && !moduleId) missingFields.push('Module');
         if (!termId) missingFields.push('Term');
         if (!assessmentType) missingFields.push('Assessment Type (Test/Exam)');
 
@@ -1011,7 +996,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var existingMarksPromise = fetchJson('/api/teacher/marks/existing?' + new URLSearchParams({
             branch_id: branchId,
             course_id: courseId,
-            lesson_id: lessonId,
+            lesson_id: lessonId || '',
+            module_id: isRtb && assessmentType === 'exam' ? moduleId : '',
             term_id: termId,
             assessment_type: assessmentType,
             test_date: testDate || '',
@@ -1231,6 +1217,7 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.set('branch_id',       document.getElementById('branch_id').value);
         formData.set('course_id',       document.getElementById('course_id').value);
         formData.set('lesson_id',       document.getElementById('lesson_id').value);
+        formData.set('module_id',       assessmentType === 'exam' ? document.getElementById('module_id').value : '');
         formData.set('term_id',         document.getElementById('term_id').value);
         formData.set('assessment_type', assessmentType);
 
@@ -1351,7 +1338,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var testDate       = document.getElementById('test_date').value;
 
         // Check if this is an RTB course
-        var isRtb = window.currentCourseType && (window.currentCourseType.toLowerCase() === 'rtb' || window.currentCourseType.toLowerCase() === 'trade');
+        var courseType = (window.currentCourseType || '').toLowerCase();
+        var isRtb = courseType.includes('rtb') || courseType.includes('trade');
 
         // Use module_id for RTB courses with exam, lesson_id otherwise
         var contextId = (isRtb && assessmentType === 'exam') ? moduleId : lessonId;
@@ -1380,7 +1368,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var testDate       = document.getElementById('test_date').value;
 
         // Check if this is an RTB course
-        var isRtb = window.currentCourseType && (window.currentCourseType.toLowerCase() === 'rtb' || window.currentCourseType.toLowerCase() === 'trade');
+        var courseType = (window.currentCourseType || '').toLowerCase();
+        var isRtb = courseType.includes('rtb') || courseType.includes('trade');
 
         var params = new URLSearchParams();
         params.append('branch_id', branchId);
@@ -1390,9 +1379,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Use module_id for RTB courses with exam, lesson_id otherwise
         if (isRtb && assessmentType === 'exam' && moduleId) {
-            params.append('module_id', moduleId);
+            params.append('module_id[]', moduleId);
         } else {
-            params.append('lesson_id', lessonId);
+            params.append('lesson_id[]', lessonId);
         }
 
         if (assessmentType === 'test') {
@@ -1417,13 +1406,16 @@ document.addEventListener('DOMContentLoaded', function () {
         var branchId = document.getElementById('branch_id').value;
         var courseId = document.getElementById('course_id').value;
         var lessonId = document.getElementById('lesson_id').value;
+        var moduleId = document.getElementById('module_id').value;
         var termId = document.getElementById('term_id').value;
+        var courseType = (window.currentCourseType || '').toLowerCase();
+        var isModuleExam = assessmentType === 'exam' && (courseType.includes('rtb') || courseType.includes('trade'));
 
         console.log('Upload form values:', { branchId, courseId, lessonId, termId, assessmentType });
 
-        if (!branchId || !courseId || !lessonId || !termId) {
+        if (!branchId || !courseId || (!(isModuleExam && moduleId) && !lessonId) || !termId || (isModuleExam && !moduleId)) {
             document.getElementById('uploadMessage').innerHTML =
-                '<div class="alert alert-danger"><i class="bi bi-exclamation-circle me-2"></i>Please ensure Branch, Course, Lesson, and Term are selected before uploading.</div>';
+                '<div class="alert alert-danger"><i class="bi bi-exclamation-circle me-2"></i>Please select the branch, course, lesson/module, and term before uploading.</div>';
             return;
         }
 
@@ -1436,6 +1428,7 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('branch_id', branchId);
         formData.append('course_id', courseId);
         formData.append('lesson_id', lessonId);
+        formData.append('module_id', isModuleExam ? moduleId : '');
         formData.append('term_id', termId);
         formData.append('assessment_type', assessmentType);
 
@@ -1532,12 +1525,15 @@ document.addEventListener('DOMContentLoaded', function () {
         var branchId = document.getElementById('branch_id').value;
         var courseId = document.getElementById('course_id').value;
         var lessonId = document.getElementById('lesson_id').value;
+        var moduleId = document.getElementById('module_id').value;
         var termId = document.getElementById('term_id').value;
+        var courseType = (window.currentCourseType || '').toLowerCase();
+        var isModuleExam = assessmentType === 'exam' && (courseType.includes('rtb') || courseType.includes('trade'));
 
         console.log('Confirm upload values:', { branchId, courseId, lessonId, termId, assessmentType });
 
-        if (!branchId || !courseId || !lessonId || !termId) {
-            uploadMsg.innerHTML = '<div class="alert alert-danger"><i class="bi bi-exclamation-circle me-2"></i>Please ensure Branch, Course, Lesson, and Term are selected.</div>';
+        if (!branchId || !courseId || (!(isModuleExam && moduleId) && !lessonId) || !termId || (isModuleExam && !moduleId)) {
+            uploadMsg.innerHTML = '<div class="alert alert-danger"><i class="bi bi-exclamation-circle me-2"></i>Please select the branch, course, lesson/module, and term.</div>';
             confirmBtn.disabled = false;
             confirmBtn.textContent = 'Confirm & Save Marks';
             return;
@@ -1556,6 +1552,7 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('branch_id', branchId);
         formData.append('course_id', courseId);
         formData.append('lesson_id', lessonId);
+        formData.append('module_id', isModuleExam ? moduleId : '');
         formData.append('term_id', termId);
         formData.append('assessment_type', assessmentType);
 

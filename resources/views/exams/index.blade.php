@@ -50,6 +50,69 @@
     font-size: 14px;
 }
 
+.exam-table-wrap {
+    overflow: visible;
+    background: #fff;
+    border: 1px solid #e8edf3;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+
+.exam-table-wrap .table {
+    min-width: 900px;
+}
+
+.exam-table-wrap thead th {
+    padding: 14px 16px;
+    background: #f7f9fc;
+    border-bottom: 1px solid #e8edf3;
+    color: #64748b;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.exam-table-wrap tbody td {
+    padding: 16px;
+    border-color: #edf1f5;
+}
+
+.exam-table-title {
+    color: #172554;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.exam-table-title:hover {
+    color: #2563eb;
+}
+
+.exam-contexts {
+    min-width: 280px;
+}
+
+.exam-context-branch + .exam-context-branch {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #edf1f5;
+}
+
+.branch-assignment-content {
+    max-width: 650px;
+}
+
+.assignment-options {
+    max-height: 190px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+}
+
+.assignment-options .form-check + .form-check {
+    margin-top: 6px;
+}
+
 /* Mobile Responsive Styles */
 @media (max-width: 768px) {
     .exams-dashboard {
@@ -408,6 +471,17 @@
                         @endforeach
                     </select>
                 </div>
+                @if(isset($branches))
+                <div class="col-md-3">
+                    <label class="form-label">Branch</label>
+                    <select name="branch" class="form-select">
+                        <option value="">All Branches</option>
+                        @foreach($branches as $branch)
+                            <option value="{{ $branch->id }}" {{ request('branch') == $branch->id ? 'selected' : '' }}>{{ $branch->name ?? $branch->branch_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
                 @if(auth('admin')->check() && isset($admins))
                 <div class="col-md-3">
                     <label class="form-label">Created By</label>
@@ -432,222 +506,157 @@
         </form>
     </div>
 
-    <!-- Exams List -->
-    <div class="row">
-        <div class="col-lg-8">
-            @forelse($exams as $exam)
-                @php
-                    $statusClass = $exam->is_active ? 'active' : 'inactive';
-                    $totalAttempts = $exam->attempts->count();
-                    $completedAttempts = $exam->attempts->where('status', 'submitted')->count();
-                    $pendingGrading = $exam->questions->sum(function($q) use ($exam) {
-                        return \App\Models\StudentAnswer::whereHas('attempt', function($attempt) use ($exam) {
-                            $attempt->where('exam_id', $exam->id);
-                        })->where('question_id', $q->id)->where('needs_manual_grading', true)->count();
-                    });
-                @endphp
-                
-                <div class="exam-card {{ $statusClass }}">
-                    <div class="exam-header">
-                        <div class="flex-grow-1">
-                            <h3 class="exam-title">{{ $exam->title }}</h3>
-                            <div class="exam-meta">
-                                <span><i class="fas fa-book"></i> {{ $exam->subject }}</span> •
-                                <span><i class="fas fa-layer-group"></i> {{ $exam->courses->pluck('course_name')->join(', ') }}</span> •
-                                <span><i class="fas fa-calendar"></i> {{ $exam->class_date->format('M d, Y') }}</span>
+    <div class="exam-table-wrap">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Exam</th>
+                        <th>Branch assignments</th>
+                        <th>Exam date</th>
+                        <th>Status</th>
+                        <th class="text-nowrap">Marks / Questions</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($exams as $exam)
+                        <tr>
+                            <td>
+                                <a class="exam-table-title" href="{{ route('admin.exams.show', $exam) }}">{{ $exam->title }}</a>
+                                <div class="small text-muted">{{ $exam->subject ?: 'No subject' }}</div>
                                 @if($exam->createdBy)
-                                •
-                                <span><i class="fas fa-user"></i> Created by {{ $exam->createdBy->first_name }} {{ $exam->createdBy->last_name }}</span>
+                                    <div class="small text-muted">Created by {{ $exam->createdBy->first_name }} {{ $exam->createdBy->last_name }}</div>
                                 @endif
-                            </div>
-                        </div>
-                        <div>
-                            @if($exam->is_active)
-                                <span class="badge badge-success">Active</span>
-                            @else
-                                <span class="badge badge-secondary">Inactive</span>
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="exam-stats">
-                        <div class="exam-stat">
-                            <div class="exam-stat-value">{{ $exam->questions->count() }}</div>
-                            <div class="exam-stat-label">Questions</div>
-                        </div>
-                        <div class="exam-stat">
-                            <div class="exam-stat-value">{{ $exam->questions->sum('marks') }}</div>
-                            <div class="exam-stat-label">Total Marks</div>
-                        </div>
-                        <div class="exam-stat">
-                            <div class="exam-stat-value">{{ $totalAttempts }}</div>
-                            <div class="exam-stat-label">Attempts</div>
-                        </div>
-                        <div class="exam-stat">
-                            <div class="exam-stat-value">{{ $completedAttempts }}</div>
-                            <div class="exam-stat-label">Completed</div>
-                        </div>
-                        @if($pendingGrading > 0)
-                            <div class="exam-stat">
-                                <div class="exam-stat-value text-warning">{{ $pendingGrading }}</div>
-                                <div class="exam-stat-label">To Grade</div>
-                            </div>
-                            <div class="btn-group" role="group">
-                                <a href="{{ route('admin.exams.show', $exam->id) }}" class="btn btn-sm btn-outline-primary">
-                                    <i class="bi bi-eye"></i> View
-                                </a>
-                                <a href="{{ route('admin.exams.questions.index', $exam->id) }}" class="btn btn-sm btn-outline-info">
-                                    <i class="bi bi-question-circle"></i> Questions
-                                </a>
-                                <a href="{{ route('admin.exams.preview', $exam->id) }}" class="btn btn-sm btn-outline-success" target="_blank">
-                                    <i class="bi bi-play-circle"></i> Preview
-                                </a>
-                                @if($exam->is_public)
-                                    <form action="{{ route('admin.exams.makePrivate', $exam->id) }}" method="POST" class="d-inline">
-                                        @csrf
-                                        <button type="submit" class="btn btn-sm btn-outline-warning">
-                                            <i class="bi bi-lock"></i> Make Private
-                                        </button>
-                                    </form>
+                            </td>
+                            <td class="exam-contexts">
+                                @if($exam->branchContexts->isNotEmpty())
+                                    @foreach($exam->branchContexts->groupBy('branch_id') as $branchContexts)
+                                        @php
+                                            $contextBranch = $branchContexts->first()->branch;
+                                        @endphp
+                                        <div class="exam-context-branch">
+                                            <strong>{{ $contextBranch->name ?? $contextBranch->branch_name ?? 'Branch '.$branchContexts->first()->branch_id }}</strong>
+                                            @foreach($branchContexts->groupBy('course_id') as $courseContexts)
+                                                @php
+                                                    $contextCourse = $courseContexts->first()->course;
+                                                    $contextLessons = $courseContexts->pluck('lesson.title')->filter()->unique()->join(', ');
+                                                @endphp
+                                                <div class="small text-muted">
+                                                    {{ $contextCourse->course_name ?? 'Course '.$courseContexts->first()->course_id }}:
+                                                    {{ $contextLessons ?: 'No lessons assigned' }}
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endforeach
                                 @else
-                                    <form action="{{ route('admin.exams.makePublic', $exam->id) }}" method="POST" class="d-inline">
-                                        @csrf
-                                        <button type="submit" class="btn btn-sm btn-outline-success">
-                                            <i class="bi bi-unlock"></i> Make Public
-                                        </button>
-                                    </form>
+                                    <div class="exam-context-branch">
+                                        <strong>{{ $exam->branch->name ?? $exam->branch->branch_name ?? 'No branch assigned' }}</strong>
+                                        <div class="small text-muted">{{ $exam->courses->pluck('course_name')->join(', ') ?: 'No courses' }}</div>
+                                        <div class="small text-muted">{{ $exam->lessons->pluck('title')->join(', ') ?: 'No lessons' }}</div>
+                                    </div>
                                 @endif
-                                <a href="{{ route('admin.exams.results', $exam->id) }}" class="btn btn-sm btn-outline-secondary">
-                                    <i class="bi bi-graph-up"></i> Results
-                                </a>
-                                <a href="{{ route('admin.exams.edit', $exam->id) }}" class="btn btn-sm btn-outline-warning">
-                                    <i class="bi bi-pencil"></i> Edit
-                                </a>
-                                <form action="{{ route('admin.exams.destroy', $exam->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this exam? This action cannot be undone and will remove all associated questions, results, and data.')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                                        <i class="bi bi-trash"></i> Delete
+                            </td>
+                            <td class="text-nowrap">{{ $exam->class_date?->format('M d, Y') ?? '—' }}</td>
+                            <td>
+                                <span class="badge {{ $exam->is_active ? 'bg-success' : 'bg-secondary' }}">
+                                    {{ $exam->is_active ? 'Active' : 'Inactive' }}
+                                </span>
+                                @if($exam->is_public)
+                                    <div class="small text-primary mt-1">Public</div>
+                                @endif
+                            </td>
+                            <td class="text-nowrap">
+                                <div>{{ $exam->total_marks ?? 0 }} marks</div>
+                                <div class="small text-muted">{{ $exam->questions->count() }} questions</div>
+                            </td>
+                            <td class="text-end">
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Actions
                                     </button>
-                                </form>
-                            </div>
-                        @endif
-                    </div>
-
-                    <div class="exam-actions">
-                        <a href="{{ route('admin.exams.show', $exam) }}" class="btn btn-primary btn-exam">
-                            <i class="fas fa-eye"></i> View
-                        </a>
-                        <a href="{{ route('admin.exams.questions', $exam->id) }}" class="btn btn-info btn-exam">
-                            <i class="fas fa-question-circle"></i> Questions
-                        </a>
-                        @if($exam->is_public)
-                            <span class="btn btn-success btn-exam">
-                                <i class="fas fa-globe"></i> Public ({{ number_format($exam->public_price, 2) }} RWF)
-                            </span>
-                            <button class="btn btn-warning btn-exam" onclick="makePrivate({{ $exam->id }})">
-                                <i class="fas fa-lock"></i> Make Private
-                            </button>
-                        @else
-                            <button class="btn btn-success btn-exam" onclick="showMakePublicModal({{ $exam->id }}, {{ json_encode($exam->title) }})">
-                                <i class="fas fa-globe"></i> Make Public
-                            </button>
-                        @endif
-                        <a href="#" class="btn btn-info btn-exam" onclick="alert('Results not yet implemented')">
-                            <i class="fas fa-chart-bar"></i> Results
-                        </a>
-                        <a href="#" class="btn btn-warning btn-exam" onclick="alert('Analytics not yet implemented')">
-                            <i class="fas fa-analytics"></i> Analytics
-                        </a>
-                        <a href="{{ route('admin.exams.edit', $exam) }}" class="btn btn-secondary btn-exam">
-                            <i class="fas fa-edit"></i> Edit
-                        </a>
-                        <form action="{{ route('admin.exams.destroy', $exam) }}" method="POST" style="display: inline;">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-danger btn-exam" onclick="return confirm('Are you sure you want to delete this exam? This action cannot be undone and will delete all related data including questions, marks, attempts, and analytics.')">
-                                <i class="fas fa-trash"></i> Delete
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            @empty
-                <div class="text-center py-5">
-                    <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
-                    <h4 class="text-muted">No exams found</h4>
-                    <p class="text-muted">Get started by creating your first exam.</p>
-                    <a href="{{ route('admin.exams.create') }}" class="btn btn-primary">
-                        <i class="fas fa-plus"></i> Create Exam
-                    </a>
-                </div>
-            @endforelse
-        </div>
-
-        <!-- Recent Activity -->
-        <div class="col-lg-4">
-            <div class="recent-activity">
-                <h5 class="mb-4"><i class="fas fa-history"></i> Recent Activity</h5>
-                
-                @php
-                    $recentActivities = collect([
-                        (object)[
-                            'type' => 'exam',
-                            'text' => 'New exam "Mathematics Test" created',
-                            'time' => '2 hours ago'
-                        ],
-                        (object)[
-                            'type' => 'student',
-                            'text' => '5 students completed "Physics Quiz"',
-                            'time' => '3 hours ago'
-                        ],
-                        (object)[
-                            'type' => 'question',
-                            'text' => '10 questions added to "Chemistry Bank"',
-                            'time' => '5 hours ago'
-                        ],
-                        (object)[
-                            'type' => 'result',
-                            'text' => 'Grading completed for "Biology Exam"',
-                            'time' => '1 day ago'
-                        ]
-                    ]);
-                @endphp
-
-                @foreach($recentActivities as $activity)
-                    <div class="activity-item">
-                        <div class="activity-icon {{ $activity->type }}">
-                            @if($activity->type === 'exam')
-                                <i class="fas fa-file-alt"></i>
-                            @elseif($activity->type === 'student')
-                                <i class="fas fa-user-graduate"></i>
-                            @elseif($activity->type === 'question')
-                                <i class="fas fa-question"></i>
-                            @else
-                                <i class="fas fa-chart-line"></i>
-                            @endif
-                        </div>
-                        <div class="activity-content">
-                            <div class="activity-text">{{ $activity->text }}</div>
-                            <div class="activity-time">{{ $activity->time }}</div>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-
-            <!-- Quick Tips -->
-            <div class="recent-activity mt-3">
-                <h5 class="mb-4"><i class="fas fa-lightbulb"></i> Quick Tips</h5>
-                <div class="alert alert-info">
-                    <h6><i class="fas fa-info-circle"></i> Did you know?</h6>
-                    <p class="mb-0">You can import questions from CSV files to quickly populate your question banks.</p>
-                </div>
-                <div class="alert alert-success">
-                    <h6><i class="fas fa-check-circle"></i> Pro Tip</h6>
-                    <p class="mb-0">Use question banks to organize questions by topic and difficulty for easy reuse.</p>
-                </div>
-            </div>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><a class="dropdown-item" href="{{ route('admin.exams.show', $exam) }}">View exam</a></li>
+                                        <li><a class="dropdown-item" href="{{ route('admin.exams.questions', $exam->id) }}">Manage questions</a></li>
+                                        <li><a class="dropdown-item" href="{{ route('admin.exams.preview', $exam->id) }}" target="_blank">Preview</a></li>
+                                        <li><a class="dropdown-item" href="{{ route('admin.exams.results', $exam->id) }}">Results</a></li>
+                                        <li><a class="dropdown-item" href="{{ route('admin.exams.edit', $exam) }}">Edit exam</a></li>
+                                        @if(auth('admin')->check())
+                                            <li><button class="dropdown-item" type="button" onclick="openBranchAssignment({{ $exam->id }}, {{ json_encode($exam->title) }})">Assign to another branch</button></li>
+                                        @endif
+                                        @if($exam->is_public)
+                                            <li><button class="dropdown-item" type="button" onclick="makePrivate({{ $exam->id }})">Make private</button></li>
+                                        @else
+                                            <li><button class="dropdown-item" type="button" onclick="showMakePublicModal({{ $exam->id }}, {{ json_encode($exam->title) }})">Make public</button></li>
+                                        @endif
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <form action="{{ route('admin.exams.destroy', $exam) }}" method="POST" onsubmit="return confirm('Delete this exam and its related data?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button class="dropdown-item text-danger" type="submit">Delete exam</button>
+                                            </form>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="text-center py-5">
+                                <i class="fas fa-inbox fa-2x text-muted mb-3"></i>
+                                <div class="fw-semibold">No exams found</div>
+                                <div class="text-muted small mb-3">Create an exam to get started.</div>
+                                <a href="{{ route('admin.exams.create') }}" class="btn btn-primary btn-sm">Create exam</a>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     </div>
+
+    @if(auth('admin')->check())
+    <div id="branchAssignmentModal" class="modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="branchAssignmentTitle">
+        <div class="modal-content branch-assignment-content">
+            <form id="branchAssignmentForm" method="POST">
+                @csrf
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="branchAssignmentTitle">Assign exam to another branch</h5>
+                        <div class="small text-white-50" id="branchAssignmentExamName"></div>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Close" onclick="closeBranchAssignment()"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="assignmentBranch" class="form-label">Branch</label>
+                        <select id="assignmentBranch" name="branch_id" class="form-select" required>
+                            <option value="">Select a branch</option>
+                            @foreach($branches as $branch)
+                                <option value="{{ $branch->id }}">{{ $branch->name ?? $branch->branch_name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Courses</label>
+                        <div id="assignmentCourses" class="assignment-options text-muted">Choose a branch first.</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Lessons</label>
+                        <div id="assignmentLessons" class="assignment-options text-muted">Choose one or more courses first.</div>
+                    </div>
+                    <div id="assignmentError" class="alert alert-danger py-2 d-none" role="alert"></div>
+                    <div class="small text-muted">Only lessons assigned to the selected courses in that branch can be added.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" onclick="closeBranchAssignment()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Assign exam</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
 
     <!-- Pagination -->
     @if($exams->hasPages())
@@ -708,12 +717,154 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    document.querySelectorAll('.stat-card, .exam-card').forEach(card => {
+    document.querySelectorAll('.stat-card').forEach(card => {
         card.style.opacity = '0';
         card.style.transform = 'translateY(20px)';
         card.style.transition = 'all 0.6s ease';
         observer.observe(card);
     });
+});
+
+let branchAssignmentData = null;
+
+function openBranchAssignment(examId, examTitle) {
+    const modal = document.getElementById('branchAssignmentModal');
+    const form = document.getElementById('branchAssignmentForm');
+    form.action = '{{ route("admin.exams.assign-branch", ["exam" => "__EXAM__"]) }}'.replace('__EXAM__', examId);
+    document.getElementById('branchAssignmentExamName').textContent = examTitle;
+    document.getElementById('assignmentBranch').value = '';
+    document.getElementById('assignmentCourses').textContent = 'Choose a branch first.';
+    document.getElementById('assignmentLessons').textContent = 'Choose one or more courses first.';
+    document.getElementById('assignmentError').classList.add('d-none');
+    branchAssignmentData = null;
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+
+function closeBranchAssignment() {
+    document.getElementById('branchAssignmentModal').style.display = 'none';
+    document.body.style.overflow = 'auto';
+}
+
+function showAssignmentError(message) {
+    const error = document.getElementById('assignmentError');
+    error.textContent = message;
+    error.classList.remove('d-none');
+}
+
+function renderBranchAssignmentCourses() {
+    const coursesContainer = document.getElementById('assignmentCourses');
+    coursesContainer.innerHTML = '';
+    const courses = branchAssignmentData ? branchAssignmentData.courses : [];
+    if (!courses.length) {
+        coursesContainer.textContent = 'No courses are assigned to this branch.';
+        document.getElementById('assignmentLessons').textContent = 'No lessons available.';
+        return;
+    }
+
+    courses.forEach(function(course) {
+        const label = document.createElement('label');
+        label.className = 'form-check';
+        const checkbox = document.createElement('input');
+        checkbox.className = 'form-check-input assignment-course';
+        checkbox.type = 'checkbox';
+        checkbox.value = course.id;
+        checkbox.name = 'course_ids[]';
+        checkbox.addEventListener('change', renderBranchAssignmentLessons);
+        const text = document.createElement('span');
+        text.className = 'form-check-label';
+        text.textContent = course.name;
+        label.appendChild(checkbox);
+        label.appendChild(text);
+        coursesContainer.appendChild(label);
+    });
+    document.getElementById('assignmentLessons').textContent = 'Choose one or more courses first.';
+}
+
+function renderBranchAssignmentLessons() {
+    const lessonsContainer = document.getElementById('assignmentLessons');
+    const selectedCourseIds = Array.from(document.querySelectorAll('.assignment-course:checked')).map(function(input) {
+        return String(input.value);
+    });
+    const previousSelection = new Set(Array.from(document.querySelectorAll('.assignment-lesson:checked')).map(function(input) {
+        return String(input.value);
+    }));
+    const lessonsByCourse = branchAssignmentData ? branchAssignmentData.lessonsByCourse : {};
+    const lessons = new Map();
+    selectedCourseIds.forEach(function(courseId) {
+        (lessonsByCourse[courseId] || []).forEach(function(lesson) {
+            lessons.set(String(lesson.id), lesson);
+        });
+    });
+
+    lessonsContainer.innerHTML = '';
+    if (!lessons.size) {
+        lessonsContainer.textContent = selectedCourseIds.length ? 'No lessons are assigned to the selected courses.' : 'Choose one or more courses first.';
+        return;
+    }
+
+    lessons.forEach(function(lesson) {
+        const label = document.createElement('label');
+        label.className = 'form-check';
+        const checkbox = document.createElement('input');
+        checkbox.className = 'form-check-input assignment-lesson';
+        checkbox.type = 'checkbox';
+        checkbox.value = lesson.id;
+        checkbox.name = 'lesson_ids[]';
+        checkbox.checked = previousSelection.has(String(lesson.id));
+        const text = document.createElement('span');
+        text.className = 'form-check-label';
+        text.textContent = lesson.title;
+        label.appendChild(checkbox);
+        label.appendChild(text);
+        lessonsContainer.appendChild(label);
+    });
+}
+
+const assignmentBranchSelect = document.getElementById('assignmentBranch');
+if (assignmentBranchSelect) assignmentBranchSelect.addEventListener('change', function() {
+    const branchId = this.value;
+    if (!branchId) {
+        branchAssignmentData = null;
+        document.getElementById('assignmentCourses').textContent = 'Choose a branch first.';
+        document.getElementById('assignmentLessons').textContent = 'Choose one or more courses first.';
+        return;
+    }
+
+    const urlTemplate = '{{ route("admin.exams.api.lessons-courses", ["branchId" => "__BRANCH__"]) }}';
+    fetch(urlTemplate.replace('__BRANCH__', encodeURIComponent(branchId)), {
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+    })
+        .then(function(response) {
+            if (!response.ok) throw new Error('Unable to load courses and lessons for this branch.');
+            return response.json();
+        })
+        .then(function(data) {
+            if (!data.success) throw new Error(data.message || 'Unable to load branch assignments.');
+            branchAssignmentData = data;
+            renderBranchAssignmentCourses();
+        })
+        .catch(function(error) {
+            branchAssignmentData = null;
+            document.getElementById('assignmentCourses').textContent = 'Branch assignments could not be loaded.';
+            document.getElementById('assignmentLessons').textContent = '';
+            showAssignmentError(error.message);
+        });
+});
+
+const branchAssignmentForm = document.getElementById('branchAssignmentForm');
+if (branchAssignmentForm) branchAssignmentForm.addEventListener('submit', function(event) {
+    const selectedCourses = document.querySelectorAll('.assignment-course:checked').length;
+    const selectedLessons = document.querySelectorAll('.assignment-lesson:checked').length;
+    if (!selectedCourses || !selectedLessons) {
+        event.preventDefault();
+        showAssignmentError('Select at least one course and one assigned lesson.');
+    }
+});
+
+const branchAssignmentModal = document.getElementById('branchAssignmentModal');
+if (branchAssignmentModal) branchAssignmentModal.addEventListener('click', function(event) {
+    if (event.target === this) closeBranchAssignment();
 });
 
 // Make Exam Public Modal Functions

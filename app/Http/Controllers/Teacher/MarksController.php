@@ -111,6 +111,22 @@ public function index()
             ], 422);
         }
 
+        $isModuleExam = $request->assessment_type === 'exam' && $request->module_id;
+        $teacherAssignment = $this->teacherAssignedToMarkContext(
+            (int) auth('teacher')->id(),
+            (int) $request->branch_id,
+            (int) $request->course_id,
+            $request->lesson_id ? (int) $request->lesson_id : null,
+            $isModuleExam ? (int) $request->module_id : null
+        );
+        if (!$teacherAssignment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not assigned to this lesson/module in this course and branch, or the module does not belong to this course.',
+                'errors' => ['lesson_id' => ['Choose a teaching context assigned to you.']],
+            ], 403);
+        }
+
         if ($request->assessment_type === 'exam' && $request->exam_id
             && !$this->examMatchesMarkContext(
                 (int) $request->exam_id,
@@ -118,7 +134,7 @@ public function index()
                 (int) $request->course_id,
                 (int) $request->term_id,
                 $request->lesson_id ? (int) $request->lesson_id : null,
-                $request->module_id ? (int) $request->module_id : null
+                $isModuleExam ? (int) $request->module_id : null
             )) {
             return response()->json([
                 'success' => false,
@@ -178,6 +194,7 @@ public function index()
                 // For module-based exam marks, check if a mark already exists for the same module
                 $duplicateCheck = Mark::where('student_id', $studentId)
                     ->where('course_id', $request->course_id)
+                    ->where('branch_id', $request->branch_id)
                     ->where('term_id', $request->term_id)
                     ->where('assessment_type', $request->assessment_type);
 
@@ -802,7 +819,8 @@ public function index()
             'csv_file' => 'required|file|mimes:csv,txt',
             'branch_id' => 'required|exists:branches,id',
             'course_id' => 'required|exists:courses,id',
-            'lesson_id' => 'required|exists:lessons,id',
+            'lesson_id' => 'required_without:module_id|nullable|exists:lessons,id',
+            'module_id' => 'nullable|exists:modules,id',
             'term_id' => 'required|exists:terms,id',
             'assessment_type' => 'required|in:test,exam',
             'marks_out_of' => 'required_if:assessment_type,test|numeric|min:1',
@@ -821,13 +839,14 @@ public function index()
 
         $teacher = auth('teacher')->user();
 
-        // Verify teacher is assigned to this course/branch/lesson
-        $assigned = \DB::table('lesson_branch_course')
-            ->where('teacher_id', $teacher->id)
-            ->where('branch_id', $request->branch_id)
-            ->where('course_id', $request->course_id)
-            ->where('lesson_id', $request->lesson_id)
-            ->exists();
+        $isModuleExam = $request->assessment_type === 'exam' && $request->module_id;
+        $assigned = $this->teacherAssignedToMarkContext(
+            (int) $teacher->id,
+            (int) $request->branch_id,
+            (int) $request->course_id,
+            $request->lesson_id ? (int) $request->lesson_id : null,
+            $isModuleExam ? (int) $request->module_id : null
+        );
 
         if (!$assigned) {
             return response()->json([
@@ -841,7 +860,8 @@ public function index()
             (int) $request->branch_id,
             (int) $request->course_id,
             (int) $request->term_id,
-            (int) $request->lesson_id
+            $request->lesson_id ? (int) $request->lesson_id : null,
+            $isModuleExam ? (int) $request->module_id : null
         )) {
             return response()->json([
                 'success' => false,
@@ -1007,7 +1027,8 @@ public function index()
             'marks.*.mark' => 'required|numeric|min:0',
             'branch_id' => 'required|exists:branches,id',
             'course_id' => 'required|exists:courses,id',
-            'lesson_id' => 'required|exists:lessons,id',
+            'lesson_id' => 'required_without:module_id|nullable|exists:lessons,id',
+            'module_id' => 'nullable|exists:modules,id',
             'term_id' => 'required|exists:terms,id',
             'assessment_type' => 'required|in:test,exam',
             'marks_out_of' => 'required_if:assessment_type,test|numeric|min:1',
@@ -1026,13 +1047,14 @@ public function index()
 
         $teacher = auth('teacher')->user();
 
-        // Verify teacher is assigned to this course/branch/lesson
-        $assigned = \DB::table('lesson_branch_course')
-            ->where('teacher_id', $teacher->id)
-            ->where('branch_id', $request->branch_id)
-            ->where('course_id', $request->course_id)
-            ->where('lesson_id', $request->lesson_id)
-            ->exists();
+        $isModuleExam = $request->assessment_type === 'exam' && $request->module_id;
+        $assigned = $this->teacherAssignedToMarkContext(
+            (int) $teacher->id,
+            (int) $request->branch_id,
+            (int) $request->course_id,
+            $request->lesson_id ? (int) $request->lesson_id : null,
+            $isModuleExam ? (int) $request->module_id : null
+        );
 
         if (!$assigned) {
             return response()->json([
@@ -1046,7 +1068,8 @@ public function index()
             (int) $request->branch_id,
             (int) $request->course_id,
             (int) $request->term_id,
-            (int) $request->lesson_id
+            $request->lesson_id ? (int) $request->lesson_id : null,
+            $isModuleExam ? (int) $request->module_id : null
         )) {
             return response()->json([
                 'success' => false,
@@ -1080,7 +1103,6 @@ public function index()
                     'student_id' => $studentId,
                     'course_id' => $request->course_id,
                     'branch_id' => $request->branch_id,
-                    'lesson_id' => $request->lesson_id,
                     'term_id' => $request->term_id,
                     'assessment_type' => $request->assessment_type,
                     'value' => $markValue,
@@ -1091,7 +1113,14 @@ public function index()
                     $createData['exam_id'] = $request->exam_id;
                     $createData['exam_date'] = $request->exam_date;
                     $createData['marks_out_of'] = 100;
+                    if ($isModuleExam) {
+                        $createData['module_id'] = $request->module_id;
+                        $createData['lesson_id'] = null;
+                    } else {
+                        $createData['lesson_id'] = $request->lesson_id;
+                    }
                 } else {
+                    $createData['lesson_id'] = $request->lesson_id;
                     $createData['marks_out_of'] = $request->marks_out_of;
                     $createData['test_date'] = $request->test_date;
                 }
@@ -1100,9 +1129,10 @@ public function index()
                 $existingMark = Mark::where('student_id', $studentId)
                     ->where('course_id', $request->course_id)
                     ->where('branch_id', $request->branch_id)
-                    ->where('lesson_id', $request->lesson_id)
                     ->where('term_id', $request->term_id)
-                    ->where('assessment_type', $request->assessment_type);
+                    ->where('assessment_type', $request->assessment_type)
+                    ->when($isModuleExam, fn ($query) => $query->where('module_id', $request->module_id))
+                    ->when(!$isModuleExam, fn ($query) => $query->where('lesson_id', $request->lesson_id));
 
                 if ($request->assessment_type === 'test') {
                     $existingMark->where('test_date', $request->test_date);
@@ -1348,6 +1378,37 @@ public function index()
                         });
                 });
             })
+            ->exists();
+    }
+
+    private function teacherAssignedToMarkContext(
+        int $teacherId,
+        int $branchId,
+        int $courseId,
+        ?int $lessonId,
+        ?int $moduleId = null
+    ): bool {
+        if ($moduleId) {
+            $module = \App\Models\Module::where('id', $moduleId)
+                ->where('course_id', $courseId)
+                ->first();
+            if (!$module) {
+                return false;
+            }
+            $lessonIds = $module->lessons()->pluck('lessons.id');
+            if ($lessonIds->isEmpty()) {
+                return false;
+            }
+        } elseif (!$lessonId) {
+            return false;
+        }
+
+        return \App\Models\LessonBranchCourse::query()
+            ->where('teacher_id', $teacherId)
+            ->where('branch_id', $branchId)
+            ->where('course_id', $courseId)
+            ->when($moduleId, fn ($query) => $query->whereIn('lesson_id', $lessonIds))
+            ->when(!$moduleId, fn ($query) => $query->where('lesson_id', $lessonId))
             ->exists();
     }
 

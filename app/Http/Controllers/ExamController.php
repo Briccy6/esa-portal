@@ -86,6 +86,7 @@ class ExamController extends Controller
                 'branchContexts.course',
                 'branchContexts.lesson',
                 'createdBy',
+                'questions:id,exam_id',
             ]);
 
             // Filter by creator if specified
