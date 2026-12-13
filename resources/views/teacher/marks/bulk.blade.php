@@ -702,6 +702,11 @@
                     <div class="bulk-panel-body">
                         <form action="{{ route('teacher.marks.upload-bulk-marks') }}" method="POST" enctype="multipart/form-data" id="uploadForm">
                             @csrf
+                            <input type="hidden" name="branch_id" id="upload_branch_id">
+                            <input type="hidden" name="term_id" id="upload_term_id">
+                            <input type="hidden" name="assessment_type" id="upload_assessment_type">
+                            <input type="hidden" name="marks_out_of" id="upload_marks_out_of">
+                            <input type="hidden" name="exam_id" id="upload_exam_id">
                             <label class="form-label" for="file">Excel or CSV file</label>
                             <div class="upload-dropzone">
                                 <div class="upload-icon" aria-hidden="true"><i class="bi bi-file-earmark-arrow-up"></i></div>
@@ -795,6 +800,15 @@
             width: '100%',
             closeOnSelect: false
         });
+    }
+
+    // Function to copy context from template form to upload form
+    function copyContextToUploadForm() {
+        document.getElementById('upload_branch_id').value = branchSelect.value;
+        document.getElementById('upload_term_id').value = termSelect.value;
+        document.getElementById('upload_assessment_type').value = assessmentSelect.value;
+        document.getElementById('upload_marks_out_of').value = document.getElementById('marks_out_of')?.value || '';
+        document.getElementById('upload_exam_id').value = document.getElementById('exam_id')?.value || '';
     }
 
     function showFeedback(message, tone = 'info') {
@@ -1306,8 +1320,16 @@
                 return;
             }
 
+            // Copy context from template form to upload form
+            copyContextToUploadForm();
+
             const formData = new FormData();
             formData.append('file', uploadInput.files[0]);
+            formData.append('branch_id', document.getElementById('upload_branch_id').value);
+            formData.append('term_id', document.getElementById('upload_term_id').value);
+            formData.append('assessment_type', document.getElementById('upload_assessment_type').value);
+            formData.append('marks_out_of', document.getElementById('upload_marks_out_of').value);
+            formData.append('exam_id', document.getElementById('upload_exam_id').value);
 
             previewBtn.disabled = true;
             previewBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Loading...';
@@ -1369,9 +1391,15 @@
 
     if (confirmUploadBtn) {
         confirmUploadBtn.addEventListener('click', () => {
+            copyContextToUploadForm();
             uploadForm.submit();
         });
     }
+
+    // Also copy context when uploading directly without preview
+    uploadForm.addEventListener('submit', (e) => {
+        copyContextToUploadForm();
+    });
 
     resetTargets();
     updateSummary();

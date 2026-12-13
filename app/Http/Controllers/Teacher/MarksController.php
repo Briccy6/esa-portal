@@ -357,13 +357,19 @@ public function index()
         $request->validate([
             'file' => 'required|file|mimes:xlsx,xls,csv',
         ]);
-        
+
+        $branchId = $request->input('branch_id');
+        $termId = $request->input('term_id');
+        $assessmentType = $request->input('assessment_type');
+        $marksOutOf = $request->input('marks_out_of');
+        $examId = $request->input('exam_id');
+
         try {
-            $import = new \App\Imports\BulkMarksImport();
+            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId);
             Excel::import($import, $request->file('file'));
-            
+
             $result = $import->getResult();
-            
+
             return response()->json([
                 'success' => true,
                 'preview' => $result,
@@ -384,25 +390,31 @@ public function index()
         $request->validate([
             'file' => 'required|file|mimes:xlsx,xls,csv',
         ]);
-        
+
+        $branchId = $request->input('branch_id');
+        $termId = $request->input('term_id');
+        $assessmentType = $request->input('assessment_type');
+        $marksOutOf = $request->input('marks_out_of');
+        $examId = $request->input('exam_id');
+
         DB::beginTransaction();
         try {
-            $import = new \App\Imports\BulkMarksImport();
+            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId);
             Excel::import($import, $request->file('file'));
-            
+
             $result = $import->getResult();
-            
+
             DB::commit();
-            
+
             $message = "Bulk marks uploaded successfully! {$result['created']} marks created, {$result['skipped']} skipped (already exist), {$result['failed']} failed.";
-            
+
             if (!empty($result['errors'])) {
                 $message .= " Errors: " . implode('; ', array_slice($result['errors'], 0, 5));
                 if (count($result['errors']) > 5) {
                     $message .= "...";
                 }
             }
-            
+
             return back()->with('success', $message);
         } catch (\Exception $e) {
             DB::rollBack();
