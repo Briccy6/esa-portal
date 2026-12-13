@@ -1,0 +1,164 @@
+<?php
+
+use App\Http\Controllers\ReportCardController;
+use App\Models\AcademicYear;
+use App\Models\Branch;
+use App\Models\Course;
+use App\Models\Lesson;
+use App\Models\LessonBranchCourse;
+use App\Models\Mark;
+use App\Models\Module;
+use App\Models\ReportCard;
+use App\Models\Student;
+use App\Models\Term;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->academicYear = AcademicYear::create([
+        'year' => '2026-2027',
+        'starting_date' => '2026-01-01',
+        'expiry_date' => '2027-01-01',
+        'is_ongoing' => true,
+    ]);
+
+    $this->branch = Branch::create(['name' => 'Report Card Branch', 'location' => 'Kigali']);
+    $this->course = Course::create([
+        'course_name' => 'Report Card Course',
+        'abbreviation' => 'RCC',
+        'course_type' => 'RTB Trade',
+        'course_code' => 'RCC-001',
+    ]);
+
+    $this->term = Term::create([
+        'name' => 'Term 1',
+        'academic_year_id' => $this->academicYear->id,
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-03-31',
+        'is_active' => true,
+    ]);
+    $otherTerm = Term::create([
+        'name' => 'Term 2',
+        'academic_year_id' => $this->academicYear->id,
+        'start_date' => '2026-04-01',
+        'end_date' => '2026-06-30',
+        'is_active' => false,
+    ]);
+
+    $this->student = Student::create([
+        'full_name' => 'Report Card Student',
+        'email' => 'report-card-student@example.com',
+        'phone' => '0780000001',
+        'branch_id' => $this->branch->id,
+        'course_id' => $this->course->id,
+        'academic_year_id' => $this->academicYear->id,
+        'reg_number' => 'REPORT-CARD-001',
+        'password' => bcrypt('password'),
+    ]);
+
+    $this->module = Module::create([
+        'name' => 'Module One',
+        'course_id' => $this->course->id,
+        'academic_year_id' => $this->academicYear->id,
+    ]);
+
+    $createLesson = function (string $title, Term $term) {
+        $lesson = Lesson::create([
+            'course_id' => $this->course->id,
+            'title' => $title,
+            'academic_year_id' => $this->academicYear->id,
+            'lesson_weight' => 1,
+        ]);
+        $lesson->terms()->attach($term->id);
+        LessonBranchCourse::create([
+            'lesson_id' => $lesson->id,
+            'branch_id' => $this->branch->id,
+            'course_id' => $this->course->id,
+        ]);
+
+        return $lesson;
+    };
+
+    $this->moduleLessonOne = $createLesson('Module Lesson One', $this->term);
+    $this->moduleLessonTwo = $createLesson('Module Lesson Two', $this->term);
+    $this->outOfTermLesson = $createLesson('Term Two Lesson', $otherTerm);
+    $this->standaloneLesson = $createLesson('Standalone Lesson', $this->term);
+    $this->module->lessons()->attach([
+        $this->moduleLessonOne->id,
+        $this->moduleLessonTwo->id,
+        $this->outOfTermLesson->id,
+    ]);
+
+    foreach ([
+        [$this->moduleLessonOne, 12, 20, 'test'],
+        [$this->moduleLessonTwo, 16, 20, 'test'],
+        [$this->outOfTermLesson, 20, 20, 'test'],
+        [$this->standaloneLesson, 15, 30, 'test'],
+    ] as [$lesson, $value, $max, $assessmentType]) {
+        Mark::create([
+            'student_id' => $this->student->id,
+            'course_id' => $this->course->id,
+            'branch_id' => $this->branch->id,
+            'lesson_id' => $lesson->id,
+            'term_id' => $this->term->id,
+            'assessment_type' => $assessmentType,
+            'value' => $value,
+            'marks_out_of' => $max,
+            'status' => 'recorded',
+        ]);
+    }
+
+    Mark::create([
+        'student_id' => $this->student->id,
+        'course_id' => $this->course->id,
+        'branch_id' => $this->branch->id,
+        'lesson_id' => $this->moduleLessonOne->id,
+        'module_id' => $this->module->id,
+        'term_id' => $this->term->id,
+        'assessment_type' => 'exam',
+        'value' => 70,
+        'marks_out_of' => 100,
+        'status' => 'recorded',
+    ]);
+
+    $this->reportCard = ReportCard::create([
+        'student_id' => $this->student->id,
+        'academic_year_id' => $this->academicYear->id,
+        'term_id' => $this->term->id,
+        'course_id' => $this->course->id,
+    ]);
+});
+
+it('groups current-term RTB lessons under their module and includes their marks', function () {
+    app(ReportCardController::class)->generateReportCardData($this->reportCard);
+
+    $subjects = $this->reportCard->subjects()->get()->keyBy('subject_name');
+
+    expect($subjects)->toHaveCount(2)
+        ->and($subjects)->toHaveKey('Module One')
+        ->and($subjects)->toHaveKey('Standalone Lesson')
+        ->and($subjects)->not->toHaveKey('Module Lesson One')
+        ->and($subjects)->not->toHaveKey('Term Two Lesson')
+        ->and((float) $subjects['Module One']->test_average)->toBe(70.0)
+        ->and((float) $subjects['Module One']->exam_mark)->toBe(70.0)
+        ->and((float) $subjects['Standalone Lesson']->test_average)->toBe(50.0);
+});
+
+it('keeps REB combination lessons separate even when they belong to a module', function () {
+    $this->course->update(['course_type' => 'REB Combination']);
+
+    app(ReportCardController::class)->generateReportCardData($this->reportCard);
+
+    $subjects = $this->reportCard->subjects()->get()->keyBy('subject_name');
+
+    expect($subjects)->toHaveCount(3)
+        ->and($subjects)->toHaveKey('Module Lesson One')
+        ->and($subjects)->toHaveKey('Module Lesson Two')
+        ->and($subjects)->toHaveKey('Standalone Lesson')
+        ->and($subjects)->not->toHaveKey('Module One')
+        ->and($subjects)->not->toHaveKey('Term Two Lesson')
+        ->and((float) $subjects['Module Lesson One']->test_average)->toBe(60.0)
+        ->and((float) $subjects['Module Lesson One']->exam_mark)->toBe(70.0)
+        ->and((float) $subjects['Module Lesson Two']->test_average)->toBe(80.0);
+});

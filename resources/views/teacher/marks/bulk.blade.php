@@ -77,9 +77,15 @@
                                         <option value="">Select branch first</option>
                                     </select>
                                 </div>
-                                <div class="form-group">
+                                <div class="form-group" id="lessonField">
                                     <label for="lesson_id">Lesson</label>
                                     <select class="form-control" id="lesson_id" name="lesson_id" required>
+                                        <option value="">Select course first</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="moduleField" style="display: none;">
+                                    <label for="module_id">Module</label>
+                                    <select class="form-control" id="module_id" name="module_id" required>
                                         <option value="">Select course first</option>
                                     </select>
                                 </div>
@@ -176,13 +182,17 @@
 </div>
 
 <script>
+let isRtbCourse = false;
+
 function loadCoursesAndLessons() {
     const branchId = document.getElementById('branch_id').value;
     const courseSelect = document.getElementById('course_id');
     const lessonSelect = document.getElementById('lesson_id');
+    const moduleSelect = document.getElementById('module_id');
 
     courseSelect.innerHTML = '<option value="">Loading...</option>';
     lessonSelect.innerHTML = '<option value="">Select course first</option>';
+    moduleSelect.innerHTML = '<option value="">Select course first</option>';
 
     if (!branchId) {
         courseSelect.innerHTML = '<option value="">Select branch first</option>';
@@ -203,6 +213,7 @@ function loadCoursesAndLessons() {
                 const option = document.createElement('option');
                 option.value = course.id;
                 option.textContent = course.course_name + ' (' + course.course_code + ')';
+                option.dataset.courseType = course.course_type || '';
                 courseSelect.appendChild(option);
             });
         } else {
@@ -213,6 +224,22 @@ function loadCoursesAndLessons() {
         console.error('Error loading courses:', error);
         courseSelect.innerHTML = '<option value="">Error loading courses</option>';
     });
+}
+
+function onCourseChange() {
+    const courseId = document.getElementById('course_id').value;
+    const selectedOption = document.getElementById('course_id').selectedOptions[0];
+    const courseType = selectedOption ? (selectedOption.dataset.courseType || '') : '';
+
+    // Check if this is an RTB course
+    isRtbCourse = courseType.toLowerCase() === 'rtb' || courseType.toLowerCase() === 'trade';
+
+    // Reset lesson and module selects
+    document.getElementById('lesson_id').innerHTML = '<option value="">Select assessment type first</option>';
+    document.getElementById('module_id').innerHTML = '<option value="">Select assessment type first</option>';
+
+    // Update field visibility based on assessment type
+    toggleAssessmentFields();
 }
 
 function loadLessons() {
@@ -253,27 +280,87 @@ function loadLessons() {
     });
 }
 
+function loadModules() {
+    const courseId = document.getElementById('course_id').value;
+    const moduleSelect = document.getElementById('module_id');
+
+    moduleSelect.innerHTML = '<option value="">Loading...</option>';
+
+    if (!courseId) {
+        moduleSelect.innerHTML = '<option value="">Select course first</option>';
+        return;
+    }
+
+    fetch(`/teacher/marks/get-modules-for-course?course_id=${courseId}`, {
+        headers: {
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success && data.modules) {
+            moduleSelect.innerHTML = '<option value="">Select module</option>';
+            data.modules.forEach(module => {
+                const option = document.createElement('option');
+                option.value = module.id;
+                option.textContent = module.name;
+                moduleSelect.appendChild(option);
+            });
+        } else {
+            moduleSelect.innerHTML = '<option value="">No modules found</option>';
+        }
+    })
+    .catch(error => {
+        console.error('Error loading modules:', error);
+        moduleSelect.innerHTML = '<option value="">Error loading modules</option>';
+    });
+}
+
 function toggleAssessmentFields() {
     const assessmentType = document.getElementById('assessment_type').value;
     const testFields = document.getElementById('testFields');
     const testDateField = document.getElementById('testDateField');
     const examIdField = document.getElementById('examIdField');
     const examDateField = document.getElementById('examDateField');
+    const lessonField = document.getElementById('lessonField');
+    const moduleField = document.getElementById('moduleField');
 
     if (assessmentType === 'test') {
         testFields.style.display = 'block';
         testDateField.style.display = 'block';
         examIdField.style.display = 'none';
         examDateField.style.display = 'none';
+        lessonField.style.display = 'block';
+        moduleField.style.display = 'none';
         document.getElementById('marks_out_of').required = true;
         document.getElementById('test_date').required = true;
         document.getElementById('exam_id').required = false;
         document.getElementById('exam_date').required = false;
+        document.getElementById('lesson_id').required = true;
+        document.getElementById('module_id').required = false;
+        loadLessons();
     } else if (assessmentType === 'exam') {
         testFields.style.display = 'none';
         testDateField.style.display = 'none';
         examIdField.style.display = 'block';
         examDateField.style.display = 'block';
+
+        // Show modules for RTB courses, lessons for regular courses
+        if (isRtbCourse) {
+            lessonField.style.display = 'none';
+            moduleField.style.display = 'block';
+            document.getElementById('lesson_id').required = false;
+            document.getElementById('module_id').required = true;
+            loadModules();
+        } else {
+            lessonField.style.display = 'block';
+            moduleField.style.display = 'none';
+            document.getElementById('lesson_id').required = true;
+            document.getElementById('module_id').required = false;
+            loadLessons();
+        }
+
         document.getElementById('marks_out_of').required = false;
         document.getElementById('test_date').required = false;
         document.getElementById('exam_id').required = false;
@@ -283,7 +370,18 @@ function toggleAssessmentFields() {
         testDateField.style.display = 'none';
         examIdField.style.display = 'none';
         examDateField.style.display = 'none';
+        lessonField.style.display = 'block';
+        moduleField.style.display = 'none';
+        document.getElementById('marks_out_of').required = false;
+        document.getElementById('test_date').required = false;
+        document.getElementById('exam_id').required = false;
+        document.getElementById('exam_date').required = false;
+        document.getElementById('lesson_id').required = false;
+        document.getElementById('module_id').required = false;
     }
 }
+
+// Add event listener for course change
+document.getElementById('course_id').addEventListener('change', onCourseChange);
 </script>
 @endsection

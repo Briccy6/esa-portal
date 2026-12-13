@@ -59,11 +59,11 @@ public function index()
         $validator = \Validator::make($request->all(), [
             'course_id'       => 'required|exists:courses,id',
             'branch_id'       => 'required|exists:branches,id',
-            'lesson_id'       => 'required|exists:lessons,id',
+            'lesson_id'       => 'required_without:module_id|exists:lessons,id',
+            'module_id'       => 'nullable|exists:modules,id',
             'term_id'         => 'required|exists:terms,id',
             'assessment_type' => 'required|in:test,exam',
             'exam_id'         => 'nullable|exists:exams,id', // Optional now
-            'module_id'       => 'nullable|exists:modules,id', // Optional for RTB courses
             'marks_out_of'    => 'required_if:assessment_type,test|numeric|min:1',
             'test_date'       => 'required_if:assessment_type,test|date',
             'exam_date'       => 'nullable|date', // Optional for exam type
@@ -192,12 +192,19 @@ public function index()
                     'student_id' => $studentId,
                     'course_id'  => $request->course_id,
                     'branch_id'  => $request->branch_id,
-                    'lesson_id'  => $request->lesson_id,
                     'term_id'    => $request->term_id, // Ensure term_id is always set
                     'assessment_type' => $request->assessment_type,
                     'value' => (float)$value,
                     'status' => 'recorded',
                 ];
+
+                // Use module_id for RTB courses with exam, lesson_id otherwise
+                if ($request->assessment_type === 'exam' && $request->module_id) {
+                    $createData['module_id'] = $request->module_id;
+                    $createData['lesson_id'] = null; // No lesson for module-based exams
+                } else {
+                    $createData['lesson_id'] = $request->lesson_id;
+                }
 
                 // For exams, always set marks_out_of to 100 (standard exam marks)
                 // exam_id and exam_date are now optional
@@ -208,10 +215,6 @@ public function index()
                     }
                     if ($request->exam_date) {
                         $createData['exam_date'] = $request->exam_date;
-                    }
-                    // Add module_id if provided (for RTB courses)
-                    if ($request->module_id) {
-                        $createData['module_id'] = $request->module_id;
                     }
                 }
 
@@ -686,7 +689,8 @@ public function index()
         $validator = \Validator::make($request->all(), [
             'branch_id' => 'required|exists:branches,id',
             'course_id' => 'required|exists:courses,id',
-            'lesson_id' => 'required|exists:lessons,id',
+            'lesson_id' => 'required_without:module_id|exists:lessons,id',
+            'module_id' => 'nullable|exists:modules,id',
             'term_id' => 'required|exists:terms,id',
             'assessment_type' => 'required|in:test,exam',
             'marks_out_of' => 'required_if:assessment_type,test|numeric|min:1',
@@ -701,16 +705,28 @@ public function index()
 
         $teacher = auth('teacher')->user();
 
-        // Verify teacher is assigned to this course/branch/lesson
-        $assigned = \DB::table('lesson_branch_course')
-            ->where('teacher_id', $teacher->id)
-            ->where('branch_id', $request->branch_id)
-            ->where('course_id', $request->course_id)
-            ->where('lesson_id', $request->lesson_id)
-            ->exists();
+        // Verify teacher is assigned to this course/branch
+        // For module-based exams, check teacher assignment to course in branch
+        // For lesson-based marks, check teacher assignment to specific lesson
+        if ($request->module_id) {
+            // RTB course - check teacher assignment to course/branch
+            $assigned = \DB::table('lesson_branch_course')
+                ->where('teacher_id', $teacher->id)
+                ->where('branch_id', $request->branch_id)
+                ->where('course_id', $request->course_id)
+                ->exists();
+        } else {
+            // Regular course - check teacher assignment to lesson
+            $assigned = \DB::table('lesson_branch_course')
+                ->where('teacher_id', $teacher->id)
+                ->where('branch_id', $request->branch_id)
+                ->where('course_id', $request->course_id)
+                ->where('lesson_id', $request->lesson_id)
+                ->exists();
+        }
 
         if (!$assigned) {
-            return back()->with('error', 'You are not assigned to this lesson in this course/branch.');
+            return back()->with('error', 'You are not assigned to this course/branch.');
         }
 
         // Get students for this course and branch
@@ -719,8 +735,9 @@ public function index()
             ->orderBy('full_name')
             ->get(['id', 'full_name', 'reg_number']);
 
-        // Get lesson and course info for filename
-        $lesson = \App\Models\Lesson::find($request->lesson_id);
+        // Get lesson/module and course info for filename
+        $lesson = $request->lesson_id ? \App\Models\Lesson::find($request->lesson_id) : null;
+        $module = $request->module_id ? \App\Models\Module::find($request->module_id) : null;
         $course = \App\Models\Course::find($request->course_id);
         $branch = \App\Models\Branch::find($request->branch_id);
         $term = \App\Models\Term::find($request->term_id);
@@ -730,7 +747,12 @@ public function index()
         $date = $assessmentType === 'test' ? $request->test_date : $request->exam_date;
         $examId = $assessmentType === 'exam' ? $request->exam_id : null;
 
-        $filename = 'marks_template_' . \Illuminate\Support\Str::slug($lesson->title)
+        // Use module name for RTB courses, lesson name for regular courses
+        $contextName = $module ? $module->name : ($lesson ? $lesson->title : 'Unknown');
+        $contextId = $module ? $module->id : ($lesson ? $lesson->id : null);
+        $contextType = $module ? 'Module' : 'Lesson';
+
+        $filename = 'marks_template_' . \Illuminate\Support\Str::slug($contextName)
             . '_' . \Illuminate\Support\Str::slug($course->course_name)
             . '_' . \Illuminate\Support\Str::slug($branch->name)
             . '_' . date('Y-m-d') . '.csv';
@@ -740,7 +762,7 @@ public function index()
             'Content-Disposition' => 'attachment; filename="' . $filename . '"',
         ];
 
-        $callback = function () use ($students, $assessmentType, $marksOutOf, $date, $lesson, $course, $branch, $term) {
+        $callback = function () use ($students, $assessmentType, $marksOutOf, $date, $lesson, $module, $course, $branch, $term, $examId, $contextName, $contextId, $contextType) {
             $file = fopen('php://output', 'w');
 
             // Write header row with metadata
@@ -749,11 +771,13 @@ public function index()
                 'Assessment Type:' . $assessmentType,
                 'Marks Out Of:' . $marksOutOf,
                 'Date:' . $date,
-                'Lesson ID:' . $lesson->id,
+                $contextType . ' ID:' . $contextId,
+                $contextType . ' Name:' . $contextName,
                 'Course ID:' . $course->id,
                 'Branch ID:' . $branch->id,
                 'Term ID:' . $term->id,
                 'Exam ID:' . ($examId ?? ''),
+                'Module ID:' . ($module ? $module->id : ''),
             ]);
 
             // Empty row as separator
@@ -1234,6 +1258,53 @@ public function index()
                     'name' => $module->name,
                 ];
             }),
+        ]);
+    }
+
+    /**
+     * Get modules for a specific course
+     */
+    public function getModulesForCourse(Request $request)
+    {
+        $request->validate([
+            'course_id' => 'required|exists:courses,id',
+        ]);
+
+        $courseId = $request->course_id;
+
+        $modules = \App\Models\Module::where('course_id', $courseId)
+            ->orderBy('name')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'modules' => $modules->map(function($module) {
+                return [
+                    'id' => $module->id,
+                    'name' => $module->name,
+                ];
+            }),
+        ]);
+    }
+
+    /**
+     * Check if a course is RTB trade
+     */
+    public function isRtbCourse(Request $request)
+    {
+        $request->validate([
+            'course_id' => 'required|exists:courses,id',
+        ]);
+
+        $course = \App\Models\Course::find($request->course_id);
+
+        // Check if course_type is 'rtb' or 'trade'
+        $isRtb = in_array(strtolower($course->course_type ?? ''), ['rtb', 'trade']);
+
+        return response()->json([
+            'success' => true,
+            'is_rtb' => $isRtb,
+            'course_type' => $course->course_type,
         ]);
     }
 }
