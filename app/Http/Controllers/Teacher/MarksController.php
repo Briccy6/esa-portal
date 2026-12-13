@@ -696,10 +696,11 @@ public function index()
             'module_id.*' => 'exists:modules,id',
             'term_id' => 'required|exists:terms,id',
             'assessment_type' => 'required|in:test,exam',
-            'marks_out_of' => 'required_if:assessment_type,test|numeric|min:1',
-            'test_date' => 'required_if:assessment_type,test|date',
-            'exam_id' => 'required_if:assessment_type,exam|exists:exams,id',
-            'exam_date' => 'required_if:assessment_type,exam|date',
+            'marks_out_of' => 'required_if:assessment_type,test|nullable|numeric|min:1',
+            'test_date' => 'required_if:assessment_type,test|nullable|date',
+            'exam_id' => 'nullable|exists:exams,id',
+            'exam_name' => 'nullable|string|max:255',
+            'exam_date' => 'nullable|date',
         ]);
 
         if ($validator->fails()) {
@@ -769,7 +770,8 @@ public function index()
                 $assessmentType,
                 $marksOutOf,
                 $date,
-                $examId
+                $examId,
+                $request->exam_name
             ),
             $filename
         );

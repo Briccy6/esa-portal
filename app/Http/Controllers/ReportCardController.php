@@ -2148,7 +2148,10 @@ class ReportCardController extends Controller
             ]));
 
             $module = $groupsLessonsIntoModules
-                ? $lesson->modules->firstWhere('course_id', $reportCard->course_id)
+                ? $lesson->modules->first(function ($candidateModule) use ($reportCard) {
+                    return (int) $candidateModule->course_id === (int) $reportCard->course_id
+                        && (int) $candidateModule->academic_year_id === (int) $reportCard->academic_year_id;
+                })
                 : null;
 
             // If lesson belongs to a module, check if we've already processed this module

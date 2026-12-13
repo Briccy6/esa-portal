@@ -17,8 +17,9 @@ class MultiCourseMarksTemplateExport implements WithMultipleSheets
     protected $marksOutOf;
     protected $date;
     protected $examId;
+    protected $examName;
 
-    public function __construct($courseIds, $lessonIds, $moduleIds, $branchId, $termId, $assessmentType, $marksOutOf, $date, $examId)
+    public function __construct($courseIds, $lessonIds, $moduleIds, $branchId, $termId, $assessmentType, $marksOutOf, $date, $examId, $examName)
     {
         $this->courseIds = $courseIds;
         $this->lessonIds = $lessonIds;
@@ -29,6 +30,7 @@ class MultiCourseMarksTemplateExport implements WithMultipleSheets
         $this->marksOutOf = $marksOutOf;
         $this->date = $date;
         $this->examId = $examId;
+        $this->examName = $examName;
     }
 
     public function sheets(): array
@@ -46,7 +48,8 @@ class MultiCourseMarksTemplateExport implements WithMultipleSheets
                 $this->assessmentType,
                 $this->marksOutOf,
                 $this->date,
-                $this->examId
+                $this->examId,
+                $this->examName
             );
         }
 
@@ -65,8 +68,9 @@ class CourseMarksSheet implements \Maatwebsite\Excel\Concerns\FromArray, \Maatwe
     protected $marksOutOf;
     protected $date;
     protected $examId;
+    protected $examName;
 
-    public function __construct($course, $lessonIds, $moduleIds, $branchId, $termId, $assessmentType, $marksOutOf, $date, $examId)
+    public function __construct($course, $lessonIds, $moduleIds, $branchId, $termId, $assessmentType, $marksOutOf, $date, $examId, $examName)
     {
         $this->course = $course;
         $this->lessonIds = $lessonIds;
@@ -77,6 +81,7 @@ class CourseMarksSheet implements \Maatwebsite\Excel\Concerns\FromArray, \Maatwe
         $this->marksOutOf = $marksOutOf;
         $this->date = $date;
         $this->examId = $examId;
+        $this->examName = $examName;
     }
 
     public function title(): string

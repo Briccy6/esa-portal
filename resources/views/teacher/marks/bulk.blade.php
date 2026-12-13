@@ -117,11 +117,17 @@
                                     <label for="test_date">Test Date</label>
                                     <input type="date" class="form-control" id="test_date" name="test_date">
                                 </div>
+                                <div class="form-group" id="examNameField" style="display: none;">
+                                    <label for="exam_name">Exam Name</label>
+                                    <input type="text" class="form-control" id="exam_name" name="exam_name" placeholder="e.g. Midterm Exam, Final Exam">
+                                    <small class="form-text text-muted">Enter a name for this exam (e.g., Midterm Exam, Final Exam)</small>
+                                </div>
                                 <div class="form-group" id="examIdField" style="display: none;">
-                                    <label for="exam_id">Exam (Optional)</label>
+                                    <label for="exam_id">Select Existing Exam (Optional)</label>
                                     <select class="form-control" id="exam_id" name="exam_id">
-                                        <option value="">-- Optional: Select Exam --</option>
+                                        <option value="">-- Optional: Select Existing Exam --</option>
                                     </select>
+                                    <small class="form-text text-muted">Or enter a new exam name above</small>
                                 </div>
                                 <div class="form-group" id="examDateField" style="display: none;">
                                     <label for="exam_date">Exam Date</label>
@@ -354,6 +360,7 @@ function toggleAssessmentFields() {
     const assessmentType = document.getElementById('assessment_type').value;
     const testFields = document.getElementById('testFields');
     const testDateField = document.getElementById('testDateField');
+    const examNameField = document.getElementById('examNameField');
     const examIdField = document.getElementById('examIdField');
     const examDateField = document.getElementById('examDateField');
     const lessonField = document.getElementById('lessonField');
@@ -362,12 +369,14 @@ function toggleAssessmentFields() {
     if (assessmentType === 'test') {
         testFields.style.display = 'block';
         testDateField.style.display = 'block';
+        examNameField.style.display = 'none';
         examIdField.style.display = 'none';
         examDateField.style.display = 'none';
         lessonField.style.display = 'block';
         moduleField.style.display = 'none';
         document.getElementById('marks_out_of').required = true;
         document.getElementById('test_date').required = true;
+        document.getElementById('exam_name').required = false;
         document.getElementById('exam_id').required = false;
         document.getElementById('exam_date').required = false;
         document.getElementById('lesson_id').required = true;
@@ -376,6 +385,7 @@ function toggleAssessmentFields() {
     } else if (assessmentType === 'exam') {
         testFields.style.display = 'none';
         testDateField.style.display = 'none';
+        examNameField.style.display = 'block';
         examIdField.style.display = 'block';
         examDateField.style.display = 'block';
 
@@ -396,17 +406,20 @@ function toggleAssessmentFields() {
 
         document.getElementById('marks_out_of').required = false;
         document.getElementById('test_date').required = false;
+        document.getElementById('exam_name').required = false;
         document.getElementById('exam_id').required = false;
         document.getElementById('exam_date').required = false;
     } else {
         testFields.style.display = 'none';
         testDateField.style.display = 'none';
+        examNameField.style.display = 'none';
         examIdField.style.display = 'none';
         examDateField.style.display = 'none';
         lessonField.style.display = 'block';
         moduleField.style.display = 'none';
         document.getElementById('marks_out_of').required = false;
         document.getElementById('test_date').required = false;
+        document.getElementById('exam_name').required = false;
         document.getElementById('exam_id').required = false;
         document.getElementById('exam_date').required = false;
         document.getElementById('lesson_id').required = false;

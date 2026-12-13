@@ -29,6 +29,10 @@ beforeEach(function () {
         'abbreviation' => 'RCC',
         'course_type' => 'RTB Trade',
         'course_code' => 'RCC-001',
+        'registration_fee' => 0,
+        'tuition_fee' => 0,
+        'practical_fee' => 0,
+        'trip_fee' => 0,
     ]);
 
     $this->term = Term::create([
@@ -48,6 +52,7 @@ beforeEach(function () {
 
     $this->student = Student::create([
         'full_name' => 'Report Card Student',
+        'sex' => 'Female',
         'email' => 'report-card-student@example.com',
         'phone' => '0780000001',
         'branch_id' => $this->branch->id,
@@ -63,7 +68,7 @@ beforeEach(function () {
         'academic_year_id' => $this->academicYear->id,
     ]);
 
-    $createLesson = function (string $title, Term $term) {
+    $createLesson = function (string $title, Term $term, bool $hasBranchCourse = true) {
         $lesson = Lesson::create([
             'course_id' => $this->course->id,
             'title' => $title,
@@ -71,11 +76,13 @@ beforeEach(function () {
             'lesson_weight' => 1,
         ]);
         $lesson->terms()->attach($term->id);
-        LessonBranchCourse::create([
-            'lesson_id' => $lesson->id,
-            'branch_id' => $this->branch->id,
-            'course_id' => $this->course->id,
-        ]);
+        if ($hasBranchCourse) {
+            LessonBranchCourse::create([
+                'lesson_id' => $lesson->id,
+                'branch_id' => $this->branch->id,
+                'course_id' => $this->course->id,
+            ]);
+        }
 
         return $lesson;
     };
@@ -83,7 +90,7 @@ beforeEach(function () {
     $this->moduleLessonOne = $createLesson('Module Lesson One', $this->term);
     $this->moduleLessonTwo = $createLesson('Module Lesson Two', $this->term);
     $this->outOfTermLesson = $createLesson('Term Two Lesson', $otherTerm);
-    $this->standaloneLesson = $createLesson('Standalone Lesson', $this->term);
+    $this->standaloneLesson = $createLesson('Standalone Lesson', $this->term, false);
     $this->module->lessons()->attach([
         $this->moduleLessonOne->id,
         $this->moduleLessonTwo->id,
@@ -134,13 +141,12 @@ it('groups current-term RTB lessons under their module and includes their marks'
     app(ReportCardController::class)->generateReportCardData($this->reportCard);
 
     $subjects = $this->reportCard->subjects()->get()->keyBy('subject_name');
+    $names = $subjects->keys()->all();
 
-    expect($subjects)->toHaveCount(2)
-        ->and($subjects)->toHaveKey('Module One')
-        ->and($subjects)->toHaveKey('Standalone Lesson')
-        ->and($subjects)->not->toHaveKey('Module Lesson One')
-        ->and($subjects)->not->toHaveKey('Term Two Lesson')
-        ->and((float) $subjects['Module One']->test_average)->toBe(70.0)
+    expect($names)->toHaveCount(2)
+        ->toContain('Module One', 'Standalone Lesson')
+        ->not->toContain('Module Lesson One', 'Term Two Lesson');
+    expect((float) $subjects['Module One']->test_average)->toBe(70.0)
         ->and((float) $subjects['Module One']->exam_mark)->toBe(70.0)
         ->and((float) $subjects['Standalone Lesson']->test_average)->toBe(50.0);
 });
@@ -151,14 +157,12 @@ it('keeps REB combination lessons separate even when they belong to a module', f
     app(ReportCardController::class)->generateReportCardData($this->reportCard);
 
     $subjects = $this->reportCard->subjects()->get()->keyBy('subject_name');
+    $names = $subjects->keys()->all();
 
-    expect($subjects)->toHaveCount(3)
-        ->and($subjects)->toHaveKey('Module Lesson One')
-        ->and($subjects)->toHaveKey('Module Lesson Two')
-        ->and($subjects)->toHaveKey('Standalone Lesson')
-        ->and($subjects)->not->toHaveKey('Module One')
-        ->and($subjects)->not->toHaveKey('Term Two Lesson')
-        ->and((float) $subjects['Module Lesson One']->test_average)->toBe(60.0)
+    expect($names)->toHaveCount(3)
+        ->toContain('Module Lesson One', 'Module Lesson Two', 'Standalone Lesson')
+        ->not->toContain('Module One', 'Term Two Lesson');
+    expect((float) $subjects['Module Lesson One']->test_average)->toBe(60.0)
         ->and((float) $subjects['Module Lesson One']->exam_mark)->toBe(70.0)
         ->and((float) $subjects['Module Lesson Two']->test_average)->toBe(80.0);
 });
