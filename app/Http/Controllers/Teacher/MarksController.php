@@ -312,56 +312,7 @@ public function index()
         return view('teacher.marks.bulk', compact('branches', 'terms'));
     }
     
-    /**
-     * Download student marks template
-     */
-    public function downloadTemplate(Request $request)
-    {
-        $request->validate([
-            'branch_id' => 'required|exists:branches,id',
-            'lesson_id' => 'required|exists:lessons,id',
-            'term_id' => 'required|exists:terms,id',
-        ]);
-        
-        $branchId = $request->branch_id;
-        $lessonId = $request->lesson_id;
-        $termId = $request->term_id;
-        
-        $lesson = Lesson::with('branchCourses')->findOrFail($lessonId);
-        $term = Term::with('academicYear')->findOrFail($termId);
-        
-        // Get all course/branch combinations for this lesson
-        $lessonBranchCourses = $lesson->branchCourses()->where('branch_id', $branchId)->get();
-        
-        // Get students for each course/branch combination
-        $students = [];
-        foreach ($lessonBranchCourses as $lbc) {
-            $courseStudents = Student::where('course_id', $lbc->course_id)
-                ->where('branch_id', $branchId)
-                ->where('academic_year_id', $term->academic_year_id)
-                ->with(['course', 'branch'])
-                ->get();
-            
-            foreach ($courseStudents as $student) {
-                $students[] = [
-                    'student_id' => $student->id,
-                    'reg_number' => $student->reg_number,
-                    'full_name' => $student->full_name,
-                    'course_id' => $lbc->course_id,
-                    'course_name' => $student->course->course_name,
-                    'branch_id' => $branchId,
-                    'branch_name' => $student->branch->name,
-                    'lesson_id' => $lessonId,
-                    'lesson_title' => $lesson->title,
-                    'term_id' => $termId,
-                    'term_name' => $term->name,
-                ];
-            }
-        }
-        
-        return Excel::download(new \App\Exports\StudentMarksTemplateExport($students), 'student_marks_template.xlsx');
-    }
-    
+
     /**
      * Upload bulk marks from Excel
      */

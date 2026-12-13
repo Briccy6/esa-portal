@@ -16,7 +16,7 @@ class DebugReportCardStudents extends Command
      *
      * @var string
      */
-    protected $signature = 'report-cards:debug-students
+    protected $signature = 'reportcard:debug-students
                             {--branch= : Filter by branch name or ID}
                             {--course= : Filter by course name or ID}
                             {--year= : Filter by academic year}
