@@ -1388,6 +1388,7 @@ public function index()
         ?int $lessonId,
         ?int $moduleId = null
     ): bool {
+        $lessonIds = collect();
         if ($moduleId) {
             $module = \App\Models\Module::where('id', $moduleId)
                 ->where('course_id', $courseId)

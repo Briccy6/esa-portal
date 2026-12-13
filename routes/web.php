@@ -723,9 +723,15 @@ Route::get('/api/course/{course}/exams', function($courseId) {
     $branchId = request()->query('branch_id');
     $lessonId = request()->query('lesson_id');
     $moduleId = request()->query('module_id');
-    $moduleLessonIds = $moduleId
-        ? \App\Models\Lesson::whereHas('modules', fn ($query) => $query->where('modules.id', $moduleId))->pluck('lessons.id')
-        : collect();
+    $moduleLessonIds = collect();
+    if ($moduleId) {
+        $module = \App\Models\Module::where('id', $moduleId)
+            ->where('course_id', $courseId)
+            ->first();
+        if ($module) {
+            $moduleLessonIds = $module->lessons()->pluck('lessons.id');
+        }
+    }
 
     // Simple query using existing relationships
     $query = \App\Models\Exam::where('is_active', true)
