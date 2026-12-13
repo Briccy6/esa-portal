@@ -364,6 +364,7 @@ body {
     }
 }
 </style>
+@include('exams._exam-form-polish')
 @endsection
 
 @section('content')
@@ -463,7 +464,7 @@ body {
                         <label class="lc-label">
                             Branch <span class="required">*</span>
                         </label>
-                        <select name="branch_id" class="lc-select" required>
+                        <select name="branch_id" id="branch_id" class="lc-select" data-placeholder="Select branch" required>
                             <option value="">Select Branch</option>
                             @foreach($branches as $branch)
                                 <option value="{{ $branch->id }}" {{ old('branch_id', $exam->branch_id) == $branch->id ? 'selected' : '' }}>
@@ -480,7 +481,7 @@ body {
                         <label class="lc-label">
                             Academic Year <span class="required">*</span>
                         </label>
-                        <select name="academic_year_id" class="lc-select" required>
+                        <select name="academic_year_id" class="lc-select" data-placeholder="Select academic year" required>
                             <option value="">Select Academic Year</option>
                             @foreach($academicYears as $academicYear)
                                 <option value="{{ $academicYear->id }}" {{ old('academic_year_id', $exam->academic_year_id) == $academicYear->id ? 'selected' : '' }}>
@@ -497,7 +498,7 @@ body {
                         <label class="lc-label">
                             Teacher <span class="required">*</span>
                         </label>
-                        <select name="teacher_id" class="lc-select" required>
+                        <select name="teacher_id" class="lc-select" data-placeholder="Select teacher" required>
                             <option value="">Select Teacher</option>
                             @foreach($teachers as $teacher)
                                 <option value="{{ $teacher->id }}" {{ old('teacher_id', $exam->teacher_id) == $teacher->id ? 'selected' : '' }}>
@@ -514,7 +515,7 @@ body {
                         <label class="lc-label">
                             Term <span class="required">*</span>
                         </label>
-                        <select name="term_id" class="lc-select" required>
+                        <select name="term_id" class="lc-select" data-placeholder="Select term" required>
                             <option value="">Select Term</option>
                             @foreach($terms as $term)
                                 <option value="{{ $term->id }}" {{ old('term_id', $exam->term_id) == $term->id ? 'selected' : '' }}>
@@ -567,7 +568,7 @@ body {
                         <label class="lc-label">
                             Courses <span class="required">*</span>
                         </label>
-                        <select name="course_ids[]" class="lc-select" multiple="multiple" required>
+                        <select name="course_ids[]" class="lc-select" data-placeholder="Select courses" multiple="multiple" required>
                             @foreach($courses as $course)
                                 <option value="{{ $course->id }}" {{ in_array($course->id, $exam->courses->pluck('id')->toArray()) ? 'selected' : '' }}>
                                     {{ $course->course_name }}
@@ -583,7 +584,7 @@ body {
                         <label class="lc-label">
                             Lessons <span class="required">*</span>
                         </label>
-                        <select name="lesson_ids[]" class="lc-select" multiple="multiple" required>
+                        <select name="lesson_ids[]" class="lc-select" data-placeholder="Select lessons" multiple="multiple" required>
                             @foreach($lessons as $lesson)
                                 <option value="{{ $lesson->id }}" {{ in_array($lesson->id, $exam->lessons->pluck('id')->toArray()) ? 'selected' : '' }}>
                                     {{ $lesson->title }}
@@ -676,12 +677,14 @@ body {
 <script>
 $(document).ready(function() {
     // Initialize Select2
-    $('.lc-select').select2({
-        theme: 'default',
-        width: '100%',
-        placeholder: function() {
-            return $(this).attr('name').includes('course') ? 'Select courses...' : 'Select lessons...';
-        }
+    $('.lc-select').each(function() {
+        const select = $(this);
+        select.select2({
+            theme: 'default',
+            width: '100%',
+            closeOnSelect: !select.prop('multiple'),
+            placeholder: select.data('placeholder') || 'Select an option...'
+        });
     });
 
     // Store API data for filtering

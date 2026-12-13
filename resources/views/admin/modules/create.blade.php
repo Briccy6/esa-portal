@@ -33,11 +33,12 @@
                         <label for="name">Module Name</label>
                         <input type="text" class="form-control" id="name" name="name" value="{{ old('name') }}" placeholder="Enter module name" required>
                     </div>
-                    <div class="module-form-group">
-                        <label for="course_ids">Courses <small class="text-muted">(Hold Ctrl/Cmd to select multiple)</small></label>
-                        <select class="form-select" id="course_ids" name="course_ids[]" multiple required>
-                            @foreach($courses as $course)<option value="{{ $course->id }}" @in_array($course->id, old('course_ids', [])) selected>{{ $course->course_name }}</option>@endforeach
+                    <div class="module-form-group full">
+                        <label for="course_ids">Courses</label>
+                        <select class="form-select module-course-select" id="course_ids" name="course_ids[]" data-placeholder="Search and select courses" multiple required>
+                            @foreach($courses as $course)<option value="{{ $course->id }}" @selected(in_array($course->id, old('course_ids', [])))>{{ $course->course_name }}</option>@endforeach
                         </select>
+                        <small class="module-field-hint">Search, then select every course this module belongs to.</small>
                     </div>
                     <div class="module-form-group">
                         <label for="academic_year_id">Academic Year</label>
@@ -55,4 +56,16 @@
         </form>
     </section>
 </div>
+@endsection
+
+@section('scripts')
+<script>
+$(function () {
+    $('#course_ids').select2({
+        width: '100%',
+        closeOnSelect: false,
+        placeholder: $('#course_ids').data('placeholder')
+    });
+});
+</script>
 @endsection

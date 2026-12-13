@@ -381,6 +381,7 @@ body {
     }
 }
 </style>
+@include('exams._exam-form-polish')
 @endsection
 
 @section('content')
@@ -769,6 +770,7 @@ $(document).ready(function() {
 
     $('.lc-select2-multi').select2({
         ...s2common,
+        closeOnSelect: false,
         placeholder: function() {
             return $(this).data('placeholder');
         }

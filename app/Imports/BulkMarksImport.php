@@ -82,7 +82,8 @@ class BulkMarksImport implements ToCollection, WithHeadingRow
 
             } catch (\Exception $e) {
                 $this->failed++;
-                $this->errors[] = "Student ID {$row['student_id'] ?? 'unknown'}: " . $e->getMessage();
+                $studentId = isset($row['student_id']) ? $row['student_id'] : 'unknown';
+                $this->errors[] = "Student ID {$studentId}: " . $e->getMessage();
             }
         }
     }

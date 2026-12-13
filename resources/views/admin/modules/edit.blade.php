@@ -27,17 +27,18 @@
             <div class="module-form-body">
                 <div class="module-form-grid">
                     <div class="module-form-group full"><label for="name">Module Name</label><input type="text" class="form-control" id="name" name="name" value="{{ old('name', $module->name) }}" required></div>
-                    <div class="module-form-group">
-                        <label for="course_ids">Courses <small class="text-muted">(Hold Ctrl/Cmd to select multiple)</small></label>
-                        <select class="form-select" id="course_ids" name="course_ids[]" multiple required>
+                    <div class="module-form-group full">
+                        <label for="course_ids">Courses</label>
+                        <select class="form-select module-course-select" id="course_ids" name="course_ids[]" data-placeholder="Search and select courses" multiple required>
                             @foreach($courses as $course)
                                 <option value="{{ $course->id }}" {{ in_array($course->id, old('course_ids', $module->courses->pluck('id')->toArray())) ? 'selected' : '' }}>{{ $course->course_name }}</option>
                             @endforeach
                         </select>
+                        <small class="module-field-hint">Search, then select every course this module belongs to.</small>
                     </div>
                     <div class="module-form-group">
                         <label for="academic_year_id">Academic Year</label>
-                        <select class="form-select" id="academic_year_id" name="academic_year_id" required>@foreach($academicYears as $year)<option value="{{ $year->id }}" @selected($module->academic_year_id == $year->id)>{{ $year->year }}</option>@endforeach</select>
+                        <select class="form-select" id="academic_year_id" name="academic_year_id" required>@foreach($academicYears as $year)<option value="{{ $year->id }}" @selected(old('academic_year_id', $module->academic_year_id) == $year->id)>{{ $year->year }}</option>@endforeach</select>
                     </div>
                 </div>
             </div>
@@ -73,4 +74,16 @@
         </div>
     </section>
 </div>
+@endsection
+
+@section('scripts')
+<script>
+$(function () {
+    $('#course_ids').select2({
+        width: '100%',
+        closeOnSelect: false,
+        placeholder: $('#course_ids').data('placeholder')
+    });
+});
+</script>
 @endsection
