@@ -704,6 +704,7 @@ class ExamController extends Controller
         );
 
         \DB::transaction(function () use ($exam, $validated, $assignmentPairs) {
+            $this->materializeLegacyBranchContext($exam);
             $exam->courses()->syncWithoutDetaching($validated['course_ids']);
             $exam->lessons()->syncWithoutDetaching($validated['lesson_ids']);
             $this->addBranchAssignmentPairs($exam, (int) $validated['branch_id'], $assignmentPairs);
@@ -711,6 +712,27 @@ class ExamController extends Controller
 
         return redirect()->route('admin.exams.index')
             ->with('success', 'Exam assigned to the selected branch without creating a duplicate.');
+    }
+
+    private function materializeLegacyBranchContext(Exam $exam): void
+    {
+        if ($exam->branchContexts()->exists() || !$exam->branch_id) {
+            return;
+        }
+
+        $courseIds = $exam->courses()->pluck('courses.id');
+        $lessonIds = $exam->lessons()->pluck('lessons.id');
+        if ($courseIds->isEmpty() || $lessonIds->isEmpty()) {
+            return;
+        }
+
+        $legacyPairs = LessonBranchCourse::query()
+            ->where('branch_id', $exam->branch_id)
+            ->whereIn('course_id', $courseIds)
+            ->whereIn('lesson_id', $lessonIds)
+            ->get(['course_id', 'lesson_id']);
+
+        $this->addBranchAssignmentPairs($exam, (int) $exam->branch_id, $legacyPairs);
     }
 
     private function validatedBranchAssignmentPairs(int $branchId, array $courseIds, array $lessonIds): \Illuminate\Support\Collection

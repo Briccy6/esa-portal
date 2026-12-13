@@ -281,30 +281,6 @@
         display: none !important;
     }
 
-    .bulk-marks-page .select2-container {
-        width: 100% !important;
-    }
-
-    .bulk-marks-page .select2-container--bootstrap-5 .select2-selection--multiple {
-        min-height: 46px;
-        padding: .25rem .35rem;
-        border-color: #d6e1e4;
-        border-radius: 10px;
-    }
-
-    .bulk-marks-page .select2-container--bootstrap-5.select2-container--focus .select2-selection {
-        border-color: var(--bulk-accent);
-        box-shadow: 0 0 0 3px rgba(8, 126, 117, .12);
-    }
-
-    .bulk-marks-page .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice {
-        border: 1px solid #b9ddd7;
-        border-radius: 7px;
-        background: #eaf6f3;
-        color: #175c56;
-        font-size: .78rem;
-    }
-
     .bulk-marks-page .bulk-submit {
         display: flex;
         align-items: center;
@@ -754,9 +730,8 @@
     }
 
     function updateSelect2(select) {
-        if (window.jQuery && window.jQuery.fn.select2 && window.jQuery(select).hasClass('select2-hidden-accessible')) {
-            window.jQuery(select).trigger('change');
-        }
+        // Skip Select2 for now to avoid errors
+        return;
     }
 
     function setEmptyOption(select, message) {
@@ -1098,16 +1073,17 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        if (!window.jQuery || !window.jQuery.fn.select2) return;
+        // Select2 initialization disabled to avoid errors
+        // if (!window.jQuery || !window.jQuery.fn.select2) return;
 
-        window.jQuery('.bulk-marks-page .bulk-multi-select').each(function () {
-            window.jQuery(this).select2({
-                theme: 'bootstrap-5',
-                width: '100%',
-                placeholder: this.dataset.placeholder,
-                closeOnSelect: false
-            });
-        });
+        // window.jQuery('.bulk-marks-page .bulk-multi-select').each(function () {
+        //     window.jQuery(this).select2({
+        //         theme: 'bootstrap-5',
+        //         width: '100%',
+        //         placeholder: this.dataset.placeholder,
+        //         closeOnSelect: false
+        //     });
+        // });
     });
 
     branchSelect.addEventListener('change', loadCourses);

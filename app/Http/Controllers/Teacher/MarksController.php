@@ -111,6 +111,22 @@ public function index()
             ], 422);
         }
 
+        if ($request->assessment_type === 'exam' && $request->exam_id
+            && !$this->examMatchesMarkContext(
+                (int) $request->exam_id,
+                (int) $request->branch_id,
+                (int) $request->course_id,
+                (int) $request->term_id,
+                $request->lesson_id ? (int) $request->lesson_id : null,
+                $request->module_id ? (int) $request->module_id : null
+            )) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The selected exam is not assigned to this branch, course, lesson/module, and term.',
+                'errors' => ['exam_id' => ['Choose an exam assigned to the selected teaching context.']],
+            ], 422);
+        }
+
         try {
             $teacher = auth('teacher')->user();
             $marksCreated = 0;
@@ -820,6 +836,20 @@ public function index()
             ], 403);
         }
 
+        if ($request->assessment_type === 'exam' && !$this->examMatchesMarkContext(
+            (int) $request->exam_id,
+            (int) $request->branch_id,
+            (int) $request->course_id,
+            (int) $request->term_id,
+            (int) $request->lesson_id
+        )) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The selected exam is not assigned to this branch, course, lesson, and term.',
+                'errors' => ['exam_id' => ['Choose an exam assigned to the selected teaching context.']],
+            ], 422);
+        }
+
         try {
             $file = $request->file('csv_file');
             $path = $file->getRealPath();
@@ -1009,6 +1039,20 @@ public function index()
                 'success' => false,
                 'message' => 'You are not assigned to this lesson in this course/branch.'
             ], 403);
+        }
+
+        if ($request->assessment_type === 'exam' && !$this->examMatchesMarkContext(
+            (int) $request->exam_id,
+            (int) $request->branch_id,
+            (int) $request->course_id,
+            (int) $request->term_id,
+            (int) $request->lesson_id
+        )) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The selected exam is not assigned to this branch, course, lesson, and term.',
+                'errors' => ['exam_id' => ['Choose an exam assigned to the selected teaching context.']],
+            ], 422);
         }
 
         try {
@@ -1262,6 +1306,51 @@ public function index()
         ]);
     }
 
+    private function examMatchesMarkContext(
+        int $examId,
+        int $branchId,
+        int $courseId,
+        int $termId,
+        ?int $lessonId,
+        ?int $moduleId = null
+    ): bool {
+        $moduleLessonIds = collect();
+        if ($moduleId) {
+            $module = \App\Models\Module::where('id', $moduleId)
+                ->where('course_id', $courseId)
+                ->first();
+            if (!$module) {
+                return false;
+            }
+            $moduleLessonIds = $module->lessons()->pluck('lessons.id');
+        } elseif (!$lessonId) {
+            return false;
+        }
+
+        return \App\Models\Exam::query()
+            ->where('id', $examId)
+            ->where('term_id', $termId)
+            ->where(function ($query) use ($branchId, $courseId, $lessonId, $moduleId, $moduleLessonIds) {
+                $query->whereHas('branchContexts', function ($contextQuery) use ($branchId, $courseId, $lessonId, $moduleId, $moduleLessonIds) {
+                    $contextQuery->where('branch_id', $branchId)
+                        ->where('course_id', $courseId)
+                        ->when($moduleId, fn ($query) => $query->whereIn('lesson_id', $moduleLessonIds))
+                        ->when(!$moduleId, fn ($query) => $query->where('lesson_id', $lessonId));
+                })->orWhere(function ($legacyQuery) use ($branchId, $courseId, $lessonId, $moduleId, $moduleLessonIds) {
+                    $legacyQuery->whereDoesntHave('branchContexts')
+                        ->where('branch_id', $branchId)
+                        ->whereHas('courses', fn ($query) => $query->where('courses.id', $courseId))
+                        ->when($moduleId, function ($query) use ($moduleLessonIds) {
+                            $query->whereHas('lessons', fn ($lessonQuery) => $lessonQuery->whereIn('lessons.id', $moduleLessonIds));
+                        })
+                        ->when(!$moduleId, function ($query) use ($lessonId) {
+                            $query->whereHas('lessons', fn ($lessonQuery) => $lessonQuery->where('lessons.id', $lessonId));
+                        });
+                });
+            })
+            ->exists();
+    }
+
     /**
      * Check if a course is RTB trade
      */
@@ -1273,8 +1362,8 @@ public function index()
 
         $course = \App\Models\Course::find($request->course_id);
 
-        // Check if course_type is 'rtb' or 'trade'
-        $isRtb = in_array(strtolower($course->course_type ?? ''), ['rtb', 'trade']);
+        $courseType = strtolower($course->course_type ?? '');
+        $isRtb = str_contains($courseType, 'rtb') || str_contains($courseType, 'trade');
 
         return response()->json([
             'success' => true,

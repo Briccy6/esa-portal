@@ -1846,11 +1846,12 @@ class ReportCardController extends Controller
             ? collect()
             : Mark::where('student_id', $reportCard->student_id)
                 ->where('course_id', $reportCard->course_id)
+                ->where('branch_id', $branchId)
                 ->where('term_id', $reportCard->term_id)
                 ->where('assessment_type', 'exam')
                 ->whereNotNull('exam_id')
                 ->whereNotNull('lesson_id') // Only lesson-level exams, not course-level
-                ->with(['exam.lessons'])
+                ->with(['exam.lessons', 'exam.branchContexts'])
                 ->get();
 
         // Group exam marks by exam_id and identify multi-lesson exams
@@ -1860,19 +1861,35 @@ class ReportCardController extends Controller
         foreach ($allExamMarks as $mark) {
             if ($mark->exam) {
                 $exam = $mark->exam;
-                $lessonCount = $exam->lessons()->count();
+                $hasBranchContexts = $exam->branchContexts->isNotEmpty();
+                $examLessonIds = $hasBranchContexts
+                    ? $exam->branchContexts
+                        ->where('branch_id', $branchId)
+                        ->where('course_id', $reportCard->course_id)
+                        ->pluck('lesson_id')
+                        ->filter()
+                        ->map(fn ($id) => (int) $id)
+                        ->unique()
+                        ->intersect($lessons->pluck('id')->map(fn ($id) => (int) $id))
+                        ->values()
+                    : $exam->lessons
+                        ->pluck('id')
+                        ->map(fn ($id) => (int) $id)
+                        ->intersect($lessons->pluck('id')->map(fn ($id) => (int) $id))
+                        ->values();
+                $lessonCount = $examLessonIds->count();
 
                 if ($lessonCount > 1) {
                     // This is a multi-lesson exam
                     $multiLessonExams[$exam->id] = [
                         'exam' => $exam,
-                        'lesson_ids' => $exam->lessons->pluck('id')->toArray(),
+                        'lesson_ids' => $examLessonIds->all(),
                         'lesson_count' => $lessonCount
                     ];
 
                     // Map each lesson to this exam
-                    foreach ($exam->lessons as $lesson) {
-                        $examsByLesson[$lesson->id] = $exam->id;
+                    foreach ($examLessonIds as $lessonId) {
+                        $examsByLesson[$lessonId] = $exam->id;
                     }
                 }
             }
@@ -1898,6 +1915,7 @@ class ReportCardController extends Controller
         // Get course-level assessments (project exams, practice) - not tied to specific lessons
         $courseLevelMarks = Mark::where('student_id', $reportCard->student_id)
             ->where('course_id', $reportCard->course_id)
+            ->where('branch_id', $branchId)
             ->where('term_id', $reportCard->term_id)
             ->whereNull('lesson_id') // Course-level assessments have no lesson
             ->with(['exam', 'assignment'])
@@ -2020,6 +2038,8 @@ class ReportCardController extends Controller
 
             // Get all marks for all lessons in this exam
             $allMarks = Mark::where('student_id', $reportCard->student_id)
+                ->where('course_id', $reportCard->course_id)
+                ->where('branch_id', $branchId)
                 ->whereIn('lesson_id', $lessonIds)
                 ->where('term_id', $reportCard->term_id)
                 ->with(['exam', 'assignment'])
@@ -2040,7 +2060,9 @@ class ReportCardController extends Controller
             ]));
 
             // Separate exam marks and test marks
-            $examMarks = $allMarks->where('assessment_type', 'exam');
+            $examMarks = $allMarks
+                ->where('assessment_type', 'exam')
+                ->where('exam_id', $examId);
             $testMarks = $allMarks->whereIn('assessment_type', ['test', 'assignment']);
 
             // Calculate exam mark (average of percentages)
@@ -2186,6 +2208,7 @@ class ReportCardController extends Controller
                 // Get test marks from all lessons in the module for this term
                 $allTestMarks = Mark::where('student_id', $reportCard->student_id)
                     ->where('course_id', $reportCard->course_id)
+                    ->where('branch_id', $branchId)
                     ->where('term_id', $reportCard->term_id)
                     ->whereIn('lesson_id', $moduleLessons->pluck('id'))
                     ->whereIn('assessment_type', ['test', 'assignment'])
@@ -2200,6 +2223,7 @@ class ReportCardController extends Controller
                 // Get exam marks for the module (module-based exam marks)
                 $moduleExamMarks = Mark::where('student_id', $reportCard->student_id)
                     ->where('course_id', $reportCard->course_id)
+                    ->where('branch_id', $branchId)
                     ->where('term_id', $reportCard->term_id)
                     ->where('module_id', $module->id)
                     ->where('assessment_type', 'exam')
@@ -2212,6 +2236,7 @@ class ReportCardController extends Controller
                 // Lesson doesn't belong to a module - get marks for this lesson only
                 $allMarks = Mark::where('student_id', $reportCard->student_id)
                     ->where('course_id', $reportCard->course_id)
+                    ->where('branch_id', $branchId)
                     ->where('term_id', $reportCard->term_id)
                     ->where('lesson_id', $lesson->id)
                     ->with(['exam', 'assignment', 'module'])
