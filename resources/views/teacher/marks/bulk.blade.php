@@ -961,7 +961,6 @@
         const courseIds = selectedCourseIds();
         const termId = termSelect.value;
         const branchId = branchSelect.value;
-        const lessonIds = Array.from(lessonSelect.selectedOptions).map(opt => opt.value).filter(Boolean);
         const examSelect = document.getElementById('exam_id');
 
         if (!courseIds.length || !termId || !branchId) {
@@ -989,13 +988,6 @@
 
             const examMap = new Map();
             results.flat().forEach(exam => {
-                // Filter exams by selected lessons if lessons are selected
-                if (lessonIds.length > 0) {
-                    const examLessonIds = exam.lesson_ids || [];
-                    const hasMatchingLesson = lessonIds.some(lid => examLessonIds.includes(parseInt(lid)));
-                    if (!hasMatchingLesson) return;
-                }
-
                 const existing = examMap.get(String(exam.id));
                 if (existing && exam.courseName && !existing.courseNames.includes(exam.courseName)) {
                     existing.courseNames.push(exam.courseName);
@@ -1010,12 +1002,15 @@
             examMap.forEach(exam => {
                 const courseLabel = exam.courseNames.length ? ` · ${exam.courseNames.join(', ')}` : '';
                 const option = new Option(`${exam.title}${courseLabel}`, exam.id);
-                option.dataset.examDate = exam.class_date || '';
+                // Format date to yyyy-MM-dd
+                const examDate = exam.class_date ? exam.class_date.split('T')[0] : '';
+                option.dataset.examDate = examDate;
+                option.dataset.lessonIds = exam.lesson_ids ? JSON.stringify(exam.lesson_ids) : '[]';
                 examSelect.add(option);
             });
 
             if (!examMap.size) {
-                const noExamsOption = new Option('No exams found for these courses and lessons', '');
+                const noExamsOption = new Option('No exams found for these courses', '');
                 noExamsOption.disabled = true;
                 examSelect.add(noExamsOption);
             }
@@ -1108,7 +1103,7 @@
     });
     moduleSelect.addEventListener('change', updateSummary);
 
-    // Auto-fill exam date when exam is selected
+    // Auto-fill exam date and auto-select lessons when exam is selected
     const examSelect = document.getElementById('exam_id');
     if (examSelect) {
         examSelect.addEventListener('change', () => {
@@ -1117,6 +1112,30 @@
                 const examDateInput = document.getElementById('exam_date');
                 if (examDateInput) {
                     examDateInput.value = selectedOption.dataset.examDate;
+                }
+            }
+
+            // Auto-select lessons from the exam
+            if (selectedOption && selectedOption.dataset.lessonIds) {
+                try {
+                    const lessonIds = JSON.parse(selectedOption.dataset.lessonIds);
+                    if (Array.isArray(lessonIds) && lessonIds.length > 0) {
+                        // Clear current selection
+                        Array.from(lessonSelect.options).forEach(option => {
+                            option.selected = false;
+                        });
+                        // Select lessons from the exam
+                        lessonIds.forEach(lessonId => {
+                            const option = lessonSelect.querySelector(`option[value="${lessonId}"]`);
+                            if (option) {
+                                option.selected = true;
+                            }
+                        });
+                        lessonSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                        showFeedback(`Auto-selected ${lessonIds.length} lesson(s) from the exam.`, 'success');
+                    }
+                } catch (e) {
+                    console.error('Error parsing lesson IDs:', e);
                 }
             }
         });
@@ -1140,6 +1159,7 @@
         const type = assessmentSelect.value;
         const hasLesson = Array.from(lessonSelect.selectedOptions).some(option => option.value);
         const hasModule = Array.from(moduleSelect.selectedOptions).some(option => option.value);
+        const examId = document.getElementById('exam_id').value;
 
         if (!courseIds.length) {
             event.preventDefault();
@@ -1148,13 +1168,20 @@
             return;
         }
 
-        if ((type === 'test' && !hasLesson) ||
-            (type === 'exam' && ((!isRtbCourse && !hasLesson) ||
-                (isRtbCourse && !hasRegularCourse && !hasModule) ||
-                (isRtbCourse && hasRegularCourse && (!hasLesson || !hasModule))))) {
+        // For tests, lessons are required
+        if (type === 'test' && !hasLesson) {
             event.preventDefault();
-            showFeedback('Select the lesson(s) and/or RTB module(s) required for the selected courses.', 'error');
+            showFeedback('Select the lesson(s) required for the test.', 'error');
+            focusMultiSelect(lessonSelect);
+            return;
+        }
+
+        // For exams, lessons are optional if an exam is selected (exams have their own lessons)
+        if (type === 'exam' && !examId && !hasLesson && !hasModule) {
+            event.preventDefault();
+            showFeedback('Select an existing exam or choose lesson(s)/module(s) for the new exam.', 'error');
             focusMultiSelect(isRtbCourse && !hasRegularCourse ? moduleSelect : lessonSelect);
+            return;
         }
     });
 
