@@ -2,432 +2,1171 @@
 
 @section('title', 'Bulk Mark Management')
 
+@push('styles')
+<style>
+    .bulk-marks-page {
+        --bulk-ink: #132d36;
+        --bulk-muted: #60747c;
+        --bulk-border: #e2eaed;
+        --bulk-surface: #fff;
+        --bulk-subtle: #f5f8f9;
+        --bulk-accent: #087e75;
+        --bulk-accent-dark: #075e59;
+        color: var(--bulk-ink);
+    }
+
+    .bulk-marks-page .bulk-hero {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+        overflow: hidden;
+        margin-bottom: 1.25rem;
+        padding: clamp(1.5rem, 3vw, 2.5rem);
+        border-radius: 20px;
+        background: linear-gradient(118deg, #102f37 0%, #145c61 100%);
+        color: #fff;
+    }
+
+    .bulk-marks-page .bulk-hero::after {
+        position: absolute;
+        right: 7%;
+        bottom: -110px;
+        width: 250px;
+        height: 250px;
+        border: 1px solid rgba(255, 255, 255, .12);
+        border-radius: 50%;
+        content: "";
+    }
+
+    .bulk-marks-page .bulk-eyebrow {
+        margin-bottom: .65rem;
+        color: #a7e4dc;
+        font-size: .72rem;
+        font-weight: 800;
+        letter-spacing: .13em;
+        text-transform: uppercase;
+    }
+
+    .bulk-marks-page .bulk-hero h1 {
+        margin: 0 0 .45rem;
+        color: #fff;
+        font-size: clamp(1.55rem, 3vw, 2.15rem);
+        font-weight: 800;
+        letter-spacing: -.04em;
+    }
+
+    .bulk-marks-page .bulk-hero p {
+        max-width: 700px;
+        margin: 0;
+        color: rgba(255, 255, 255, .76);
+    }
+
+    .bulk-marks-page .bulk-hero-icon {
+        z-index: 1;
+        display: grid;
+        width: 76px;
+        height: 76px;
+        flex: 0 0 76px;
+        place-items: center;
+        border: 1px solid rgba(255, 255, 255, .2);
+        border-radius: 20px;
+        background: rgba(255, 255, 255, .1);
+        color: #c8fff2;
+        font-size: 2rem;
+    }
+
+    .bulk-marks-page .bulk-breadcrumb {
+        margin: 0 0 1.25rem;
+        color: var(--bulk-muted);
+        font-size: .88rem;
+    }
+
+    .bulk-marks-page .bulk-breadcrumb a {
+        color: var(--bulk-accent-dark);
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .bulk-marks-page .bulk-panel {
+        height: 100%;
+        overflow: hidden;
+        border: 1px solid var(--bulk-border);
+        border-radius: 16px;
+        background: var(--bulk-surface);
+        box-shadow: 0 8px 28px rgba(18, 45, 54, .055);
+    }
+
+    .bulk-marks-page .bulk-panel-header {
+        display: flex;
+        align-items: flex-start;
+        gap: .9rem;
+        padding: 1.25rem 1.4rem;
+        border-bottom: 1px solid var(--bulk-border);
+        background: #fff;
+    }
+
+    .bulk-marks-page .bulk-panel-icon {
+        display: grid;
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        place-items: center;
+        border-radius: 12px;
+        background: #e8f5f3;
+        color: var(--bulk-accent-dark);
+        font-size: 1.1rem;
+    }
+
+    .bulk-marks-page .bulk-panel-header h2 {
+        margin: 0 0 .2rem;
+        color: var(--bulk-ink);
+        font-size: 1.05rem;
+        font-weight: 800;
+    }
+
+    .bulk-marks-page .bulk-panel-header p {
+        margin: 0;
+        color: var(--bulk-muted);
+        font-size: .84rem;
+    }
+
+    .bulk-marks-page .bulk-panel-body {
+        padding: 1.4rem;
+    }
+
+    .bulk-marks-page .bulk-step {
+        display: flex;
+        align-items: flex-start;
+        gap: .8rem;
+        margin-bottom: 1.1rem;
+    }
+
+    .bulk-marks-page .bulk-step-number {
+        display: grid;
+        width: 32px;
+        height: 32px;
+        flex: 0 0 32px;
+        place-items: center;
+        border-radius: 10px;
+        background: #e8f5f3;
+        color: var(--bulk-accent-dark);
+        font-size: .78rem;
+        font-weight: 800;
+    }
+
+    .bulk-marks-page .bulk-step h3 {
+        margin: .05rem 0 .2rem;
+        color: var(--bulk-ink);
+        font-size: .96rem;
+        font-weight: 800;
+    }
+
+    .bulk-marks-page .bulk-step p {
+        margin: 0;
+        color: var(--bulk-muted);
+        font-size: .82rem;
+    }
+
+    .bulk-marks-page .bulk-divider {
+        margin: 1.35rem 0;
+        border-color: var(--bulk-border);
+        opacity: 1;
+    }
+
+    .bulk-marks-page .form-label {
+        margin-bottom: .45rem;
+        color: var(--bulk-ink);
+        font-size: .82rem;
+        font-weight: 750;
+    }
+
+    .bulk-marks-page .form-control,
+    .bulk-marks-page .form-select {
+        min-height: 46px;
+        border: 1px solid #d6e1e4;
+        border-radius: 10px;
+        color: var(--bulk-ink);
+        font-size: .9rem;
+    }
+
+    .bulk-marks-page .form-control:focus,
+    .bulk-marks-page .form-select:focus {
+        border-color: var(--bulk-accent);
+        box-shadow: 0 0 0 3px rgba(8, 126, 117, .12);
+    }
+
+    .bulk-marks-page .form-hint {
+        display: block;
+        margin-top: .42rem;
+        color: var(--bulk-muted);
+        font-size: .78rem;
+    }
+
+    .bulk-marks-page .bulk-field-tools {
+        display: flex;
+        gap: .45rem;
+        margin-top: .55rem;
+    }
+
+    .bulk-marks-page .bulk-field-tools .btn {
+        padding: .25rem .55rem;
+        border-color: var(--bulk-border);
+        border-radius: 7px;
+        color: var(--bulk-muted);
+        font-size: .75rem;
+        font-weight: 700;
+    }
+
+    .bulk-marks-page .bulk-field-tools .btn:hover {
+        border-color: #b7d9d4;
+        background: #eff8f6;
+        color: var(--bulk-accent-dark);
+    }
+
+    .bulk-marks-page .selection-feedback {
+        display: flex;
+        align-items: flex-start;
+        gap: .55rem;
+        margin-top: 1rem;
+        padding: .75rem .9rem;
+        border: 1px solid #dce9ec;
+        border-radius: 10px;
+        background: var(--bulk-subtle);
+        color: var(--bulk-muted);
+        font-size: .82rem;
+    }
+
+    .bulk-marks-page .selection-feedback[data-tone="error"] {
+        border-color: #f0c7c7;
+        background: #fff5f5;
+        color: #9e3131;
+    }
+
+    .bulk-marks-page .selection-feedback[data-tone="success"] {
+        border-color: #c4e7d8;
+        background: #f0fbf6;
+        color: #176345;
+    }
+
+    .bulk-marks-page .selection-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        margin-top: 1.15rem;
+        padding: .9rem 1rem;
+        border: 1px solid var(--bulk-border);
+        border-radius: 11px;
+        background: var(--bulk-subtle);
+        color: var(--bulk-muted);
+        font-size: .82rem;
+    }
+
+    .bulk-marks-page .selection-summary strong {
+        color: var(--bulk-ink);
+        font-weight: 750;
+        text-align: right;
+    }
+
+    .bulk-marks-page .assessment-fields {
+        padding: 1rem;
+        border: 1px solid var(--bulk-border);
+        border-radius: 12px;
+        background: #fbfcfd;
+    }
+
+    .bulk-marks-page [hidden] {
+        display: none !important;
+    }
+
+    .bulk-marks-page .select2-container {
+        width: 100% !important;
+    }
+
+    .bulk-marks-page .select2-container--bootstrap-5 .select2-selection--multiple {
+        min-height: 46px;
+        padding: .25rem .35rem;
+        border-color: #d6e1e4;
+        border-radius: 10px;
+    }
+
+    .bulk-marks-page .select2-container--bootstrap-5.select2-container--focus .select2-selection {
+        border-color: var(--bulk-accent);
+        box-shadow: 0 0 0 3px rgba(8, 126, 117, .12);
+    }
+
+    .bulk-marks-page .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice {
+        border: 1px solid #b9ddd7;
+        border-radius: 7px;
+        background: #eaf6f3;
+        color: #175c56;
+        font-size: .78rem;
+    }
+
+    .bulk-marks-page .bulk-submit {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-top: 1.3rem;
+        padding-top: 1.15rem;
+        border-top: 1px solid var(--bulk-border);
+    }
+
+    .bulk-marks-page .bulk-submit .btn {
+        min-height: 46px;
+        padding: .65rem 1.15rem;
+        border: 0;
+        border-radius: 10px;
+        background: var(--bulk-accent);
+        font-weight: 750;
+    }
+
+    .bulk-marks-page .bulk-submit .btn:hover {
+        background: var(--bulk-accent-dark);
+    }
+
+    .bulk-marks-page .upload-dropzone {
+        padding: 1.25rem;
+        border: 1px dashed #b9cdd2;
+        border-radius: 12px;
+        background: var(--bulk-subtle);
+    }
+
+    .bulk-marks-page .upload-icon {
+        display: grid;
+        width: 48px;
+        height: 48px;
+        margin-bottom: .85rem;
+        place-items: center;
+        border-radius: 14px;
+        background: #e8f5f3;
+        color: var(--bulk-accent-dark);
+        font-size: 1.3rem;
+    }
+
+    .bulk-marks-page .upload-file-name {
+        overflow: hidden;
+        margin-top: .65rem;
+        color: var(--bulk-muted);
+        font-size: .78rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .bulk-marks-page .upload-submit {
+        width: 100%;
+        min-height: 46px;
+        margin-top: 1rem;
+        border-radius: 10px;
+        background: var(--bulk-ink);
+        font-weight: 750;
+    }
+
+    .bulk-marks-page .upload-submit:hover {
+        background: #204751;
+    }
+
+    .bulk-marks-page .workflow-list {
+        display: grid;
+        gap: .9rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .bulk-marks-page .workflow-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: .7rem;
+        color: var(--bulk-muted);
+        font-size: .82rem;
+        line-height: 1.5;
+    }
+
+    .bulk-marks-page .workflow-list i {
+        margin-top: .08rem;
+        color: var(--bulk-accent);
+    }
+
+    .bulk-marks-page .bulk-help {
+        margin-top: 1rem;
+        border: 1px solid var(--bulk-border);
+        border-radius: 12px;
+        background: #fff;
+    }
+
+    .bulk-marks-page .bulk-help summary {
+        padding: .9rem 1rem;
+        color: var(--bulk-ink);
+        cursor: pointer;
+        font-size: .84rem;
+        font-weight: 750;
+    }
+
+    .bulk-marks-page .bulk-help ol {
+        margin: 0;
+        padding: 0 1.2rem 1rem 2.25rem;
+        color: var(--bulk-muted);
+        font-size: .8rem;
+        line-height: 1.7;
+    }
+
+    @media (max-width: 767.98px) {
+        .bulk-marks-page .bulk-hero {
+            align-items: flex-start;
+            padding: 1.4rem;
+        }
+
+        .bulk-marks-page .bulk-hero-icon {
+            width: 52px;
+            height: 52px;
+            flex-basis: 52px;
+            border-radius: 14px;
+            font-size: 1.4rem;
+        }
+
+        .bulk-marks-page .bulk-panel-body {
+            padding: 1rem;
+        }
+
+        .bulk-marks-page .selection-summary,
+        .bulk-marks-page .bulk-submit {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .bulk-marks-page .bulk-submit .btn {
+            width: 100%;
+        }
+    }
+</style>
+@endpush
+
 @section('content')
-<div class="content-wrapper">
-    <div class="content-header">
-        <div class="container-fluid">
-            <div class="row mb-2">
-                <div class="col-sm-6">
-                    <h1 class="m-0">Bulk Mark Management</h1>
-                </div>
-                <div class="col-sm-6">
-                    <ol class="breadcrumb float-sm-right">
-                        <li class="breadcrumb-item"><a href="{{ route('teacher.dashboard') }}">Dashboard</a></li>
-                        <li class="breadcrumb-item"><a href="{{ route('teacher.marks.index') }}">Marks</a></li>
-                        <li class="breadcrumb-item active">Bulk Management</li>
-                    </ol>
-                </div>
-            </div>
+<div class="bulk-marks-page container-fluid py-3">
+    <header class="bulk-hero">
+        <div>
+            <div class="bulk-eyebrow">Teacher workspace · Assessments</div>
+            <h1>Bulk mark management</h1>
+            <p>Create a workbook for several courses and lessons, enter marks once, then upload it for processing.</p>
         </div>
-    </div>
+        <div class="bulk-hero-icon" aria-hidden="true">
+            <i class="bi bi-file-earmark-spreadsheet"></i>
+        </div>
+    </header>
 
-    <section class="content">
-        <div class="container-fluid">
-            @if($errors->any())
-                <div class="alert alert-danger">
-                    <strong>Please correct the following:</strong>
-                    <ul class="mb-0 mt-2">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
+    <nav class="bulk-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('teacher.dashboard') }}">Dashboard</a>
+        <span class="mx-2">/</span>
+        <a href="{{ route('teacher.marks.index') }}">Marks</a>
+        <span class="mx-2">/</span>
+        <span aria-current="page">Bulk management</span>
+    </nav>
 
-            @if(session('success'))
-                <div class="alert alert-success">
-                    {{ session('success') }}
-                </div>
-            @endif
+    @if($errors->any())
+        <div class="alert alert-danger" role="alert">
+            <strong>We could not prepare the template.</strong>
+            <ul class="mb-0 mt-2">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
-            @if(session('error'))
-                <div class="alert alert-danger">
-                    {{ session('error') }}
-                </div>
-            @endif
+    @if(session('success'))
+        <div class="alert alert-success" role="status">{{ session('success') }}</div>
+    @endif
 
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">
-                        <i class="fas fa-file-excel mr-2"></i>
-                        Download Template & Upload Marks
-                    </h3>
+    @if(session('error'))
+        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+    @endif
+
+    <div class="row g-4 align-items-stretch">
+        <div class="col-xl-8">
+            <section class="bulk-panel">
+                <div class="bulk-panel-header">
+                    <div class="bulk-panel-icon" aria-hidden="true"><i class="bi bi-sliders2"></i></div>
+                    <div>
+                        <h2>Build your marks template</h2>
+                        <p>Choose the teaching group and assessment before downloading the workbook.</p>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <div class="row">
-                        <!-- Download Template Section -->
-                        <div class="col-md-6">
-                            <h4>Download Student Template</h4>
-                            <p class="text-muted">Download an Excel template with student list for a lesson, fill in marks, and upload.</p>
-                            
-                            <form action="{{ route('teacher.marks.download-template') }}" method="GET" class="mb-4">
-                                @csrf
-                                <div class="form-group">
-                                    <label for="branch_id">Branch</label>
-                                    <select class="form-control" id="branch_id" name="branch_id" required onchange="loadCoursesAndLessons()">
-                                        <option value="">Select branch</option>
+
+                <div class="bulk-panel-body">
+                    <form action="{{ route('teacher.marks.download-template') }}" method="GET" id="bulk-template-form">
+                        <section aria-labelledby="bulk-scope-heading">
+                            <div class="bulk-step">
+                                <span class="bulk-step-number">01</span>
+                                <div>
+                                    <h3 id="bulk-scope-heading">Choose your teaching group</h3>
+                                    <p>Select a branch, term, then one or more courses.</p>
+                                </div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="branch_id">Branch</label>
+                                    <select class="form-select" id="branch_id" name="branch_id" required>
+                                        <option value="">Select a branch</option>
                                         @foreach($branches as $branch)
                                             <option value="{{ $branch->id }}">{{ $branch->name }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="form-group">
-                                    <label for="course_id">Course(s)</label>
-                                    <select class="form-control" id="course_id" name="course_id[]" multiple required onchange="loadLessons()">
-                                        <option value="">Select branch first</option>
-                                    </select>
-                                    <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple courses</small>
-                                </div>
-                                <div class="form-group" id="lessonField">
-                                    <label for="lesson_id">Lesson(s)</label>
-                                    <select class="form-control" id="lesson_id" name="lesson_id[]" multiple required>
-                                        <option value="">Select course first</option>
-                                    </select>
-                                    <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple lessons</small>
-                                </div>
-                                <div class="form-group" id="moduleField" style="display: none;">
-                                    <label for="module_id">Module(s)</label>
-                                    <select class="form-control" id="module_id" name="module_id[]" multiple required>
-                                        <option value="">Select course first</option>
-                                    </select>
-                                    <small class="form-text text-muted">Hold Ctrl/Cmd to select multiple modules</small>
-                                </div>
-                                <div class="form-group">
-                                    <label for="term_id">Term</label>
-                                    <select class="form-control" id="term_id" name="term_id" required>
-                                        <option value="">Select term</option>
+
+                                <div class="col-md-6">
+                                    <label class="form-label" for="term_id">Academic term</label>
+                                    <select class="form-select" id="term_id" name="term_id" required>
+                                        <option value="">Select a term</option>
                                         @foreach($terms as $term)
-                                            <option value="{{ $term->id }}">{{ $term->name }} - {{ $term->academicYear->year ?? '' }}</option>
+                                            <option value="{{ $term->id }}">{{ $term->name }} · {{ $term->academicYear->year ?? '' }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="form-group">
-                                    <label for="assessment_type">Assessment Type</label>
-                                    <select class="form-control" id="assessment_type" name="assessment_type" required onchange="toggleAssessmentFields()">
-                                        <option value="">Select type</option>
+
+                                <div class="col-12">
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <label class="form-label mb-0" for="course_id">Course(s)</label>
+                                        <div class="bulk-field-tools mt-0">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" data-select-all="course_id">Select all</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" data-clear-selection="course_id">Clear</button>
+                                        </div>
+                                    </div>
+                                    <select class="form-select bulk-multi-select" id="course_id" name="course_id[]" multiple
+                                            data-placeholder="Search and select one or more courses" disabled>
+                                    </select>
+                                    <small class="form-hint">Search the list and choose all courses to include. Each selected course gets its own worksheet.</small>
+                                </div>
+
+                                <div class="col-12">
+                                    <div id="selectionFeedback" class="selection-feedback" role="status" aria-live="polite">
+                                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                                        <span>Select a branch to load the courses assigned to you.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <hr class="bulk-divider">
+
+                        <section aria-labelledby="bulk-assessment-heading">
+                            <div class="bulk-step">
+                                <span class="bulk-step-number">02</span>
+                                <div>
+                                    <h3 id="bulk-assessment-heading">Choose what you are assessing</h3>
+                                    <p>Pick a lesson or RTB module, then set the assessment details.</p>
+                                </div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="assessment_type">Assessment type</label>
+                                    <select class="form-select" id="assessment_type" name="assessment_type" required>
+                                        <option value="">Select test or exam</option>
                                         <option value="test">Test</option>
                                         <option value="exam">Exam</option>
                                     </select>
                                 </div>
-                                <div class="form-group" id="testFields" style="display: none;">
-                                    <label for="marks_out_of">Marks Out Of</label>
-                                    <input type="number" class="form-control" id="marks_out_of" name="marks_out_of" min="1" placeholder="e.g. 20">
-                                </div>
-                                <div class="form-group" id="testDateField" style="display: none;">
-                                    <label for="test_date">Test Date</label>
-                                    <input type="date" class="form-control" id="test_date" name="test_date">
-                                </div>
-                                <div class="form-group" id="examNameField" style="display: none;">
-                                    <label for="exam_name">Exam Name</label>
-                                    <input type="text" class="form-control" id="exam_name" name="exam_name" placeholder="e.g. Midterm Exam, Final Exam">
-                                    <small class="form-text text-muted">Enter a name for this exam (e.g., Midterm Exam, Final Exam)</small>
-                                </div>
-                                <div class="form-group" id="examIdField" style="display: none;">
-                                    <label for="exam_id">Select Existing Exam (Optional)</label>
-                                    <select class="form-control" id="exam_id" name="exam_id">
-                                        <option value="">-- Optional: Select Existing Exam --</option>
+
+                                <div class="col-md-6" id="lessonField" hidden>
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <label class="form-label mb-0" for="lesson_id">Lesson(s)</label>
+                                        <div class="bulk-field-tools mt-0">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" data-select-all="lesson_id">Select all</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" data-clear-selection="lesson_id">Clear</button>
+                                        </div>
+                                    </div>
+                                    <select class="form-select bulk-multi-select" id="lesson_id" name="lesson_id[]" multiple
+                                            data-placeholder="Search and select one or more lessons" disabled>
                                     </select>
-                                    <small class="form-text text-muted">Or enter a new exam name above</small>
+                                    <small class="form-hint">For regular courses and tests, select one or more lessons.</small>
                                 </div>
-                                <div class="form-group" id="examDateField" style="display: none;">
-                                    <label for="exam_date">Exam Date</label>
-                                    <input type="date" class="form-control" id="exam_date" name="exam_date">
-                                </div>
-                                <button type="submit" class="btn btn-success">
-                                    <i class="fas fa-download mr-2"></i>Download Template
-                                </button>
-                            </form>
-                        </div>
 
-                        <!-- Upload Marks Section -->
-                        <div class="col-md-6">
-                            <h4>Upload Filled Template</h4>
-                            <p class="text-muted">Upload the filled Excel template to record marks for students.</p>
-                            
-                            <form action="{{ route('teacher.marks.upload-bulk-marks') }}" method="POST" enctype="multipart/form-data">
-                                @csrf
-                                <div class="form-group">
-                                    <label for="file">Excel File</label>
-                                    <input type="file" class="form-control-file" id="file" name="file" accept=".xlsx,.xls,.csv" required>
-                                    <small class="form-text text-muted">Upload the filled template file</small>
+                                <div class="col-md-6" id="moduleField" hidden>
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <label class="form-label mb-0" for="module_id">RTB module(s)</label>
+                                        <div class="bulk-field-tools mt-0">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" data-select-all="module_id">Select all</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" data-clear-selection="module_id">Clear</button>
+                                        </div>
+                                    </div>
+                                    <select class="form-select bulk-multi-select" id="module_id" name="module_id[]" multiple
+                                            data-placeholder="Search and select one or more modules" disabled>
+                                    </select>
+                                    <small class="form-hint">For RTB exams, choose the module(s) being assessed.</small>
                                 </div>
+                            </div>
+
+                            <div class="assessment-fields mt-3" id="assessmentDetails" hidden>
+                                <div class="row g-3">
+                                    <div class="col-md-6" id="testFields" hidden>
+                                        <label class="form-label" for="marks_out_of">Maximum mark</label>
+                                        <input type="number" class="form-control" id="marks_out_of" name="marks_out_of" min="1" placeholder="For example, 20">
+                                        <small class="form-hint">Enter the maximum possible mark for this test.</small>
+                                    </div>
+
+                                    <div class="col-md-6" id="testDateField" hidden>
+                                        <label class="form-label" for="test_date">Test date</label>
+                                        <input type="date" class="form-control" id="test_date" name="test_date">
+                                    </div>
+
+                                    <div class="col-md-6" id="examNameField" hidden>
+                                        <label class="form-label" for="exam_name">Exam name <span class="text-muted fw-normal">(optional)</span></label>
+                                        <input type="text" class="form-control" id="exam_name" name="exam_name" maxlength="255" placeholder="For example, Midterm Exam">
+                                    </div>
+
+                                    <div class="col-md-6" id="examIdField" hidden>
+                                        <label class="form-label" for="exam_id">Existing exam <span class="text-muted fw-normal">(optional)</span></label>
+                                        <select class="form-select" id="exam_id" name="exam_id">
+                                            <option value="">No existing exam selected</option>
+                                        </select>
+                                        <small class="form-hint">Choose an existing exam or enter a new name.</small>
+                                    </div>
+
+                                    <div class="col-md-6" id="examDateField" hidden>
+                                        <label class="form-label" for="exam_date">Exam date <span class="text-muted fw-normal">(optional)</span></label>
+                                        <input type="date" class="form-control" id="exam_date" name="exam_date">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="selection-summary" aria-live="polite">
+                                <span><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Template selection</span>
+                                <strong id="selectionSummary">Choose a branch, term, course and assessment.</strong>
+                            </div>
+
+                            <div class="bulk-submit">
+                                <span class="form-hint m-0">Your workbook will include the selected students and mark columns.</span>
                                 <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-upload mr-2"></i>Upload Marks
+                                    <i class="bi bi-download me-2" aria-hidden="true"></i>Download workbook
                                 </button>
-                            </form>
+                            </div>
+                        </section>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        <aside class="col-xl-4">
+            <div class="d-flex flex-column gap-4 h-100">
+                <section class="bulk-panel">
+                    <div class="bulk-panel-header">
+                        <div class="bulk-panel-icon" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i></div>
+                        <div>
+                            <h2>Upload completed workbook</h2>
+                            <p>Submit the template after entering marks for your students.</p>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">
-                        <i class="fas fa-info-circle mr-2"></i>
-                        Instructions
-                    </h3>
-                </div>
-                <div class="card-body">
-                    <ol>
-                        <li>Select a <strong>Branch</strong> where you have lesson assignments</li>
-                        <li>Select one or more <strong>Courses</strong> from the available courses in that branch (hold Ctrl/Cmd to select multiple)</li>
-                        <li>Select one or more <strong>Lessons</strong> from your assigned lessons (hold Ctrl/Cmd to select multiple)</li>
-                        <li>Select the <strong>Term</strong> for which you want to record marks</li>
-                        <li>Select the <strong>Assessment Type</strong> (Test or Exam)</li>
-                        <li>For tests, enter the <strong>Marks Out Of</strong> and <strong>Test Date</strong></li>
-                        <li>For exams, optionally select an <strong>Exam</strong> and enter the <strong>Exam Date</strong></li>
-                        <li>Click <strong>Download Template</strong> to get a CSV file with student list from all selected courses/lessons</li>
-                        <li>Fill in the <strong>Mark</strong> column with the student's mark for each course</li>
-                        <li>Save the CSV file and upload it using the form on the right</li>
-                        <li>The system will automatically create marks for each student in their respective course</li>
-                    </ol>
-                    <div class="alert alert-info mt-3">
-                        <strong>Note:</strong> When selecting multiple courses, the template will include students from all selected courses. The CSV includes a Course column to identify which course each student belongs to.
+                    <div class="bulk-panel-body">
+                        <form action="{{ route('teacher.marks.upload-bulk-marks') }}" method="POST" enctype="multipart/form-data">
+                            @csrf
+                            <label class="form-label" for="file">Excel or CSV file</label>
+                            <div class="upload-dropzone">
+                                <div class="upload-icon" aria-hidden="true"><i class="bi bi-file-earmark-arrow-up"></i></div>
+                                <input type="file" class="form-control" id="file" name="file" accept=".xlsx,.xls,.csv" required>
+                                <div class="upload-file-name" id="uploadFileName">Choose the filled workbook from your device.</div>
+                            </div>
+                            <small class="form-hint">Accepted formats: .xlsx, .xls and .csv</small>
+                            <button type="submit" class="btn btn-dark upload-submit">
+                                <i class="bi bi-upload me-2" aria-hidden="true"></i>Upload marks
+                            </button>
+                        </form>
                     </div>
-                </div>
+                </section>
+
+                <section class="bulk-panel">
+                    <div class="bulk-panel-header">
+                        <div class="bulk-panel-icon" aria-hidden="true"><i class="bi bi-list-check"></i></div>
+                        <div>
+                            <h2>Simple workflow</h2>
+                            <p>Keep the workbook and upload settings together.</p>
+                        </div>
+                    </div>
+                    <div class="bulk-panel-body">
+                        <ol class="workflow-list">
+                            <li><i class="bi bi-1-circle-fill" aria-hidden="true"></i><span>Choose your branch, term and one or more courses.</span></li>
+                            <li><i class="bi bi-2-circle-fill" aria-hidden="true"></i><span>Select the lessons or RTB modules and set the assessment details.</span></li>
+                            <li><i class="bi bi-3-circle-fill" aria-hidden="true"></i><span>Download the workbook, enter marks and save it without changing its headings.</span></li>
+                            <li><i class="bi bi-4-circle-fill" aria-hidden="true"></i><span>Upload the completed file. Each selected course is listed on its own worksheet.</span></li>
+                        </ol>
+                        <details class="bulk-help">
+                            <summary>Tips for multi-course templates</summary>
+                            <ol>
+                                <li>Use the course and lesson search fields to find selections quickly.</li>
+                                <li>Use “Select all” only when every listed course, lesson or module should be included.</li>
+                                <li>Do not rename the student columns or worksheet headings.</li>
+                                <li>For mixed course types, select lessons for regular courses and modules for RTB exams.</li>
+                            </ol>
+                        </details>
+                    </div>
+                </section>
             </div>
-        </div>
-    </section>
+        </aside>
+    </div>
 </div>
 
 <script>
-let isRtbCourse = false;
-
-function loadCoursesAndLessons() {
-    const branchId = document.getElementById('branch_id').value;
+(() => {
+    const branchSelect = document.getElementById('branch_id');
+    const termSelect = document.getElementById('term_id');
     const courseSelect = document.getElementById('course_id');
     const lessonSelect = document.getElementById('lesson_id');
     const moduleSelect = document.getElementById('module_id');
+    const assessmentSelect = document.getElementById('assessment_type');
+    const templateForm = document.getElementById('bulk-template-form');
+    const feedback = document.getElementById('selectionFeedback');
+    const summary = document.getElementById('selectionSummary');
+    const uploadInput = document.getElementById('file');
+    let courseRequestId = 0;
+    let lessonRequestId = 0;
+    let moduleRequestId = 0;
+    let isRtbCourse = false;
+    let hasRegularCourse = false;
 
-    courseSelect.innerHTML = '<option value="">Select course</option>';
-    lessonSelect.innerHTML = '<option value="">Select course first</option>';
-    moduleSelect.innerHTML = '<option value="">Select course first</option>';
-
-    if (!branchId) {
-        return;
+    function showFeedback(message, tone = 'info') {
+        feedback.dataset.tone = tone;
+        feedback.querySelector('span').textContent = message;
+        feedback.querySelector('i').className = tone === 'error'
+            ? 'bi bi-exclamation-circle'
+            : tone === 'success'
+                ? 'bi bi-check-circle'
+                : 'bi bi-info-circle';
     }
 
-    fetch(`/api/teacher/branch/${branchId}/courses`, {
-        headers: {
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (Array.isArray(data) && data.length > 0) {
-            data.forEach(course => {
-                const option = document.createElement('option');
-                option.value = course.id;
-                option.textContent = course.course_name + ' (' + course.course_code + ')';
-                option.dataset.courseType = course.course_type || '';
-                courseSelect.appendChild(option);
-            });
-        } else {
-            courseSelect.innerHTML = '<option value="">No courses found</option>';
-        }
-    })
-    .catch(error => {
-        console.error('Error loading courses:', error);
-        courseSelect.innerHTML = '<option value="">Error loading courses</option>';
-    });
-}
-
-function onCourseChange() {
-    const courseSelect = document.getElementById('course_id');
-    const selectedOptions = Array.from(courseSelect.selectedOptions);
-    
-    // Check if any selected course is RTB
-    isRtbCourse = selectedOptions.some(option => {
-        const courseType = option.dataset.courseType || '';
-        return courseType.toLowerCase() === 'rtb' || courseType.toLowerCase() === 'trade';
-    });
-
-    // Reset lesson and module selects
-    document.getElementById('lesson_id').innerHTML = '<option value="">Select assessment type first</option>';
-    document.getElementById('module_id').innerHTML = '<option value="">Select assessment type first</option>';
-
-    // Update field visibility based on assessment type
-    toggleAssessmentFields();
-}
-
-function loadLessons() {
-    const branchId = document.getElementById('branch_id').value;
-    const courseSelect = document.getElementById('course_id');
-    const lessonSelect = document.getElementById('lesson_id');
-    const selectedCourseIds = Array.from(courseSelect.selectedOptions).map(option => option.value);
-
-    lessonSelect.innerHTML = '<option value="">Loading...</option>';
-
-    if (!branchId || selectedCourseIds.length === 0) {
-        lessonSelect.innerHTML = '<option value="">Select course first</option>';
-        return;
-    }
-
-    // Load lessons for all selected courses
-    const lessonsPromises = selectedCourseIds.map(courseId => {
-        return fetch(`/api/teacher/branch/${branchId}/course/${courseId}/lessons`, {
+    async function fetchJson(url) {
+        const response = await fetch(url, {
             headers: {
                 'Accept': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest'
             }
-        }).then(response => response.json());
-    });
-
-    Promise.all(lessonsPromises)
-        .then(results => {
-            const allLessons = [];
-            results.forEach(data => {
-                if (Array.isArray(data)) {
-                    allLessons.push(...data);
-                }
-            });
-
-            // Remove duplicates
-            const uniqueLessons = [...new Map(allLessons.map(lesson => [lesson.id, lesson])).values()];
-
-            if (uniqueLessons.length > 0) {
-                lessonSelect.innerHTML = '<option value="">Select lesson</option>';
-                uniqueLessons.forEach(lesson => {
-                    const option = document.createElement('option');
-                    option.value = lesson.id;
-                    option.textContent = lesson.title;
-                    lessonSelect.appendChild(option);
-                });
-            } else {
-                lessonSelect.innerHTML = '<option value="">No lessons found</option>';
-            }
-        })
-        .catch(error => {
-            console.error('Error loading lessons:', error);
-            lessonSelect.innerHTML = '<option value="">Error loading lessons</option>';
         });
-}
+        const payload = await response.json().catch(() => null);
 
-function loadModules() {
-    const courseSelect = document.getElementById('course_id');
-    const moduleSelect = document.getElementById('module_id');
-    const selectedCourseIds = Array.from(courseSelect.selectedOptions).map(option => option.value);
-
-    moduleSelect.innerHTML = '<option value="">Loading...</option>';
-
-    if (selectedCourseIds.length === 0) {
-        moduleSelect.innerHTML = '<option value="">Select course first</option>';
-        return;
-    }
-
-    // Load modules for all selected courses
-    const modulesPromises = selectedCourseIds.map(courseId => {
-        return fetch(`/teacher/marks/get-modules-for-course?course_id=${courseId}`, {
-            headers: {
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-            }
-        }).then(response => response.json());
-    });
-
-    Promise.all(modulesPromises)
-        .then(results => {
-            const allModules = [];
-            results.forEach(data => {
-                if (data.success && data.modules) {
-                    allModules.push(...data.modules);
-                }
-            });
-
-            // Remove duplicates
-            const uniqueModules = [...new Map(allModules.map(module => [module.id, module])).values()];
-
-            if (uniqueModules.length > 0) {
-                moduleSelect.innerHTML = '<option value="">Select module</option>';
-                uniqueModules.forEach(module => {
-                    const option = document.createElement('option');
-                    option.value = module.id;
-                    option.textContent = module.name;
-                    moduleSelect.appendChild(option);
-                });
-            } else {
-                moduleSelect.innerHTML = '<option value="">No modules found</option>';
-            }
-        })
-        .catch(error => {
-            console.error('Error loading modules:', error);
-            moduleSelect.innerHTML = '<option value="">Error loading modules</option>';
-        });
-}
-
-function toggleAssessmentFields() {
-    const assessmentType = document.getElementById('assessment_type').value;
-    const testFields = document.getElementById('testFields');
-    const testDateField = document.getElementById('testDateField');
-    const examNameField = document.getElementById('examNameField');
-    const examIdField = document.getElementById('examIdField');
-    const examDateField = document.getElementById('examDateField');
-    const lessonField = document.getElementById('lessonField');
-    const moduleField = document.getElementById('moduleField');
-
-    if (assessmentType === 'test') {
-        testFields.style.display = 'block';
-        testDateField.style.display = 'block';
-        examNameField.style.display = 'none';
-        examIdField.style.display = 'none';
-        examDateField.style.display = 'none';
-        lessonField.style.display = 'block';
-        moduleField.style.display = 'none';
-        document.getElementById('marks_out_of').required = true;
-        document.getElementById('test_date').required = true;
-        document.getElementById('exam_name').required = false;
-        document.getElementById('exam_id').required = false;
-        document.getElementById('exam_date').required = false;
-        document.getElementById('lesson_id').required = true;
-        document.getElementById('module_id').required = false;
-        loadLessons();
-    } else if (assessmentType === 'exam') {
-        testFields.style.display = 'none';
-        testDateField.style.display = 'none';
-        examNameField.style.display = 'block';
-        examIdField.style.display = 'block';
-        examDateField.style.display = 'block';
-
-        // Show modules for RTB courses, lessons for regular courses
-        if (isRtbCourse) {
-            lessonField.style.display = 'none';
-            moduleField.style.display = 'block';
-            document.getElementById('lesson_id').required = false;
-            document.getElementById('module_id').required = true;
-            loadModules();
-        } else {
-            lessonField.style.display = 'block';
-            moduleField.style.display = 'none';
-            document.getElementById('lesson_id').required = true;
-            document.getElementById('module_id').required = false;
-            loadLessons();
+        if (!response.ok) {
+            throw new Error(payload?.message || payload?.error || 'The server could not load the requested options.');
         }
 
-        document.getElementById('marks_out_of').required = false;
-        document.getElementById('test_date').required = false;
-        document.getElementById('exam_name').required = false;
-        document.getElementById('exam_id').required = false;
-        document.getElementById('exam_date').required = false;
-    } else {
-        testFields.style.display = 'none';
-        testDateField.style.display = 'none';
-        examNameField.style.display = 'none';
-        examIdField.style.display = 'none';
-        examDateField.style.display = 'none';
-        lessonField.style.display = 'block';
-        moduleField.style.display = 'none';
-        document.getElementById('marks_out_of').required = false;
-        document.getElementById('test_date').required = false;
-        document.getElementById('exam_name').required = false;
-        document.getElementById('exam_id').required = false;
-        document.getElementById('exam_date').required = false;
-        document.getElementById('lesson_id').required = false;
-        document.getElementById('module_id').required = false;
+        return payload;
     }
-}
 
-// Add event listener for course change
-document.getElementById('course_id').addEventListener('change', onCourseChange);
+    function updateSelect2(select) {
+        if (window.jQuery && window.jQuery.fn.select2 && window.jQuery(select).hasClass('select2-hidden-accessible')) {
+            window.jQuery(select).trigger('change.select2');
+        }
+    }
+
+    function setEmptyOption(select, message) {
+        select.replaceChildren();
+        const option = new Option(message, '');
+        option.disabled = true;
+        option.selected = true;
+        select.add(option);
+        select.disabled = true;
+        updateSelect2(select);
+    }
+
+    function clearSelection(select) {
+        Array.from(select.options).forEach(option => {
+            option.selected = false;
+        });
+        updateSelect2(select);
+    }
+
+    function selectedCourses() {
+        return Array.from(courseSelect.selectedOptions);
+    }
+
+    function selectedCourseIds() {
+        return selectedCourses().map(option => option.value).filter(Boolean);
+    }
+
+    function updateSummary() {
+        const courses = selectedCourses().map(option => option.textContent.trim());
+        const term = termSelect.options[termSelect.selectedIndex]?.textContent.trim();
+        const assessment = assessmentSelect.value;
+        const targetSelect = assessment === 'exam' && isRtbCourse && !hasRegularCourse
+            ? moduleSelect
+            : lessonSelect;
+        const targetCount = targetSelect.selectedOptions
+            ? Array.from(targetSelect.selectedOptions).filter(option => option.value).length
+            : 0;
+        const parts = [];
+
+        if (courses.length) parts.push(`${courses.length} course${courses.length === 1 ? '' : 's'}`);
+        if (termSelect.value && term) parts.push(term);
+        if (assessment) parts.push(assessment === 'test' ? 'Test' : 'Exam');
+        if (targetCount) parts.push(`${targetCount} selection${targetCount === 1 ? '' : 's'}`);
+
+        summary.textContent = parts.length ? parts.join(' · ') : 'Choose a branch, term, course and assessment.';
+    }
+
+    function resetTargets() {
+        setEmptyOption(lessonSelect, 'Select courses to load lessons');
+        setEmptyOption(moduleSelect, 'Select courses to load modules');
+    }
+
+    async function loadCourses() {
+        const branchId = branchSelect.value;
+        const requestId = ++courseRequestId;
+        setEmptyOption(courseSelect, branchId ? 'Loading assigned courses…' : 'Select a branch first');
+        resetTargets();
+
+        if (!branchId) {
+            isRtbCourse = false;
+            hasRegularCourse = false;
+            updateAssessmentFields();
+            updateSummary();
+            showFeedback('Select a branch to load the courses assigned to you.');
+            return;
+        }
+
+        showFeedback('Loading your assigned courses…');
+
+        try {
+            const courses = await fetchJson(`/api/teacher/branch/${encodeURIComponent(branchId)}/courses`);
+            if (requestId !== courseRequestId) return;
+            if (!Array.isArray(courses)) {
+                throw new Error('The course list returned an unexpected response.');
+            }
+
+            courseSelect.replaceChildren();
+            courses.forEach(course => {
+                const label = course.course_code
+                    ? `${course.course_name} · ${course.course_code}`
+                    : course.course_name;
+                const option = new Option(label, course.id);
+                option.dataset.courseType = course.course_type || '';
+                courseSelect.add(option);
+            });
+
+            if (!courses.length) {
+                setEmptyOption(courseSelect, 'No assigned courses found');
+                showFeedback('No courses are assigned to you in this branch.', 'error');
+                return;
+            }
+
+            courseSelect.disabled = false;
+            updateSelect2(courseSelect);
+            showFeedback(`${courses.length} assigned course${courses.length === 1 ? '' : 's'} loaded. Select one or more to continue.`, 'success');
+        } catch (error) {
+            if (requestId !== courseRequestId) return;
+            setEmptyOption(courseSelect, 'Courses could not be loaded');
+            showFeedback(error.message, 'error');
+        }
+
+        updateAssessmentFields();
+        updateSummary();
+    }
+
+    function updateCourseTypes() {
+        const types = selectedCourses().map(option => (option.dataset.courseType || '').toLowerCase());
+        isRtbCourse = types.some(type => type.includes('rtb') || type.includes('trade'));
+        hasRegularCourse = types.some(type => !type.includes('rtb') && !type.includes('trade'));
+    }
+
+    async function loadLessons() {
+        const branchId = branchSelect.value;
+        const courseIds = selectedCourseIds();
+        const requestId = ++lessonRequestId;
+
+        if (!branchId || !courseIds.length) {
+            setEmptyOption(lessonSelect, 'Select courses to load lessons');
+            return;
+        }
+
+        setEmptyOption(lessonSelect, 'Loading lessons…');
+        const query = new URLSearchParams();
+        courseIds.forEach(courseId => query.append('course_ids[]', courseId));
+        if (termSelect.value) query.set('term_id', termSelect.value);
+
+        try {
+            const lessons = await fetchJson(`/api/teacher/branch/${encodeURIComponent(branchId)}/courses/lessons?${query.toString()}`);
+            if (requestId !== lessonRequestId) return;
+            if (!Array.isArray(lessons)) {
+                throw new Error('The lesson list returned an unexpected response.');
+            }
+
+            lessonSelect.replaceChildren();
+            const courseNames = new Map(selectedCourses().map(option => [option.value, option.textContent.trim()]));
+            lessons.forEach(lesson => {
+                const lessonCourses = (lesson.course_ids || courseIds)
+                    .map(courseId => courseNames.get(String(courseId)))
+                    .filter(Boolean);
+                const label = lessonCourses.length
+                    ? `${lesson.title} · ${lessonCourses.join(', ')}`
+                    : lesson.title;
+                lessonSelect.add(new Option(label, lesson.id));
+            });
+
+            if (!lessons.length) {
+                setEmptyOption(lessonSelect, 'No lessons found for these courses');
+                return;
+            }
+
+            lessonSelect.disabled = false;
+            updateSelect2(lessonSelect);
+        } catch (error) {
+            if (requestId !== lessonRequestId) return;
+            setEmptyOption(lessonSelect, 'Lessons could not be loaded');
+            showFeedback(error.message, 'error');
+        }
+    }
+
+    async function loadModules() {
+        const courseIds = selectedCourseIds();
+        const requestId = ++moduleRequestId;
+
+        if (!courseIds.length) {
+            setEmptyOption(moduleSelect, 'Select courses to load modules');
+            return;
+        }
+
+        setEmptyOption(moduleSelect, 'Loading modules…');
+
+        try {
+            const results = await Promise.all(courseIds.map(async courseId => {
+                const query = new URLSearchParams({ course_id: courseId });
+                const result = await fetchJson(`/teacher/marks/get-modules-for-course?${query.toString()}`);
+                if (!result.success || !Array.isArray(result.modules)) {
+                    throw new Error('The module list returned an unexpected response.');
+                }
+                return result.modules.map(module => ({
+                    ...module,
+                    courseName: selectedCourses().find(option => option.value === courseId)?.textContent.trim()
+                }));
+            }));
+
+            if (requestId !== moduleRequestId) return;
+
+            const modules = new Map();
+            results.flat().forEach(module => {
+                const existing = modules.get(String(module.id));
+                if (existing && module.courseName && !existing.courseNames.includes(module.courseName)) {
+                    existing.courseNames.push(module.courseName);
+                } else if (!existing) {
+                    modules.set(String(module.id), {
+                        ...module,
+                        courseNames: module.courseName ? [module.courseName] : []
+                    });
+                }
+            });
+
+            moduleSelect.replaceChildren();
+            modules.forEach(module => {
+                const courseLabel = module.courseNames.length ? ` · ${module.courseNames.join(', ')}` : '';
+                moduleSelect.add(new Option(`${module.name}${courseLabel}`, module.id));
+            });
+
+            if (!modules.size) {
+                setEmptyOption(moduleSelect, 'No modules found for these courses');
+                return;
+            }
+
+            moduleSelect.disabled = false;
+            updateSelect2(moduleSelect);
+        } catch (error) {
+            if (requestId !== moduleRequestId) return;
+            setEmptyOption(moduleSelect, 'Modules could not be loaded');
+            showFeedback(error.message, 'error');
+        }
+    }
+
+    async function loadExams() {
+        const courseIds = selectedCourseIds();
+        const termId = termSelect.value;
+        const examSelect = document.getElementById('exam_id');
+
+        if (!courseIds.length || !termId) {
+            examSelect.replaceChildren();
+            const option = new Option('Select courses and term first', '');
+            option.disabled = true;
+            option.selected = true;
+            examSelect.add(option);
+            return;
+        }
+
+        examSelect.replaceChildren();
+        const loadingOption = new Option('Loading exams…', '');
+        loadingOption.disabled = true;
+        loadingOption.selected = true;
+        examSelect.add(loadingOption);
+
+        try {
+            // Load exams for all selected courses
+            const results = await Promise.all(courseIds.map(async courseId => {
+                const query = new URLSearchParams({ course_id: courseId, term_id: termId });
+                const result = await fetchJson(`/api/course/${encodeURIComponent(courseId)}/exams?${query.toString()}`);
+                if (!Array.isArray(result)) {
+                    throw new Error('The exam list returned an unexpected response.');
+                }
+                return result.map(exam => ({
+                    ...exam,
+                    courseName: selectedCourses().find(option => option.value === courseId)?.textContent.trim()
+                }));
+            }));
+
+            examSelect.replaceChildren();
+            const defaultOption = new Option('No existing exam selected', '');
+            examSelect.add(defaultOption);
+
+            const examMap = new Map();
+            results.flat().forEach(exam => {
+                const existing = examMap.get(String(exam.id));
+                if (existing && exam.courseName && !existing.courseNames.includes(exam.courseName)) {
+                    existing.courseNames.push(exam.courseName);
+                } else if (!existing) {
+                    examMap.set(String(exam.id), {
+                        ...exam,
+                        courseNames: exam.courseName ? [exam.courseName] : []
+                    });
+                }
+            });
+
+            examMap.forEach(exam => {
+                const courseLabel = exam.courseNames.length ? ` · ${exam.courseNames.join(', ')}` : '';
+                examSelect.add(new Option(`${exam.title}${courseLabel}`, exam.id));
+            });
+
+            if (!examMap.size) {
+                const noExamsOption = new Option('No exams found for these courses', '');
+                noExamsOption.disabled = true;
+                examSelect.add(noExamsOption);
+            }
+        } catch (error) {
+            examSelect.replaceChildren();
+            const errorOption = new Option('Exams could not be loaded', '');
+            errorOption.disabled = true;
+            errorOption.selected = true;
+            examSelect.add(errorOption);
+            console.error('Error loading exams:', error);
+        }
+    }
+
+    function updateAssessmentFields() {
+        const type = assessmentSelect.value;
+        const hasCourses = selectedCourseIds().length > 0;
+        const showLessons = hasCourses && (type === 'test' || !isRtbCourse || hasRegularCourse);
+        const showModules = hasCourses && type === 'exam' && isRtbCourse;
+
+        document.getElementById('lessonField').hidden = !showLessons;
+        document.getElementById('moduleField').hidden = !showModules;
+        document.getElementById('assessmentDetails').hidden = !type;
+        document.getElementById('testFields').hidden = type !== 'test';
+        document.getElementById('testDateField').hidden = type !== 'test';
+        document.getElementById('examNameField').hidden = type !== 'exam';
+        document.getElementById('examIdField').hidden = type !== 'exam';
+        document.getElementById('examDateField').hidden = type !== 'exam';
+
+        document.getElementById('marks_out_of').required = type === 'test';
+        document.getElementById('test_date').required = type === 'test';
+        if (showLessons) {
+            loadLessons();
+        } else {
+            ++lessonRequestId;
+            setEmptyOption(lessonSelect, 'Select courses to load lessons');
+        }
+
+        if (showModules) {
+            loadModules();
+        } else {
+            ++moduleRequestId;
+            setEmptyOption(moduleSelect, 'Select courses to load modules');
+        }
+
+        // Load exams when exam type is selected
+        if (type === 'exam' && hasCourses) {
+            loadExams();
+        }
+
+        updateSummary();
+    }
+
+    function focusMultiSelect(select) {
+        if (window.jQuery && window.jQuery.fn.select2 && window.jQuery(select).hasClass('select2-hidden-accessible')) {
+            window.jQuery(select).select2('open');
+        } else {
+            select.focus();
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!window.jQuery || !window.jQuery.fn.select2) return;
+
+        window.jQuery('.bulk-marks-page .bulk-multi-select').each(function () {
+            window.jQuery(this).select2({
+                theme: 'bootstrap-5',
+                width: '100%',
+                placeholder: this.dataset.placeholder,
+                closeOnSelect: false
+            });
+        });
+    });
+
+    branchSelect.addEventListener('change', loadCourses);
+    courseSelect.addEventListener('change', () => {
+        updateCourseTypes();
+        clearSelection(lessonSelect);
+        clearSelection(moduleSelect);
+        updateAssessmentFields();
+    });
+    termSelect.addEventListener('change', () => {
+        clearSelection(lessonSelect);
+        clearSelection(moduleSelect);
+        updateAssessmentFields();
+    });
+    assessmentSelect.addEventListener('change', updateAssessmentFields);
+    lessonSelect.addEventListener('change', updateSummary);
+    moduleSelect.addEventListener('change', updateSummary);
+
+    document.querySelectorAll('[data-select-all], [data-clear-selection]').forEach(button => {
+        button.addEventListener('click', () => {
+            const selectId = button.dataset.selectAll || button.dataset.clearSelection;
+            const select = document.getElementById(selectId);
+            const shouldSelectAll = button.hasAttribute('data-select-all');
+
+            Array.from(select.options).forEach(option => {
+                option.selected = shouldSelectAll && !option.disabled && Boolean(option.value);
+            });
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+
+    templateForm.addEventListener('submit', event => {
+        const courseIds = selectedCourseIds();
+        const type = assessmentSelect.value;
+        const hasLesson = Array.from(lessonSelect.selectedOptions).some(option => option.value);
+        const hasModule = Array.from(moduleSelect.selectedOptions).some(option => option.value);
+
+        if (!courseIds.length) {
+            event.preventDefault();
+            showFeedback('Select at least one course before downloading the workbook.', 'error');
+            focusMultiSelect(courseSelect);
+            return;
+        }
+
+        if ((type === 'test' && !hasLesson) ||
+            (type === 'exam' && ((!isRtbCourse && !hasLesson) ||
+                (isRtbCourse && !hasRegularCourse && !hasModule) ||
+                (isRtbCourse && hasRegularCourse && (!hasLesson || !hasModule))))) {
+            event.preventDefault();
+            showFeedback('Select the lesson(s) and/or RTB module(s) required for the selected courses.', 'error');
+            focusMultiSelect(isRtbCourse && !hasRegularCourse ? moduleSelect : lessonSelect);
+        }
+    });
+
+    uploadInput.addEventListener('change', () => {
+        const fileName = uploadInput.files && uploadInput.files.length
+            ? uploadInput.files[0].name
+            : 'Choose the filled workbook from your device.';
+        document.getElementById('uploadFileName').textContent = fileName;
+    });
+
+    resetTargets();
+    updateSummary();
+})();
 </script>
 @endsection

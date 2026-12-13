@@ -1313,7 +1313,7 @@ Route::middleware('auth:teacher')->get('/api/teacher/branch/{branchId}/courses',
         }
         $courses = $coursesQuery
             ->orderBy('course_name')
-            ->get(['id', 'course_name', 'course_code']);
+            ->get(['id', 'course_name', 'course_code', 'course_type']);
         
         \Log::info('Courses retrieved', ['count' => $courses->count()]);
         
