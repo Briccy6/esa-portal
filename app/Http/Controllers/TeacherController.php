@@ -379,14 +379,45 @@ class TeacherController extends Controller
 
 public function resetPassword(\App\Models\Teacher $teacher)
 {
-    $newPassword = \Illuminate\Support\Str::random(8);
+    $newPassword = \Illuminate\Support\Str::random(10);
     $teacher->password = bcrypt($newPassword);
     $teacher->save();
 
     // Send email
     \Mail::to($teacher->email)->send(new \App\Mail\TeacherPasswordResetMail($teacher, $newPassword));
 
-    return redirect()->back()->with('success', 'Password reset and sent to teacher email.');
+    return redirect()->back()
+        ->with('success', 'Password reset successfully!')
+        ->with('new_password', $newPassword)
+        ->with('teacher_name', $teacher->teacher_name)
+        ->with('teacher_email', $teacher->email);
+}
+
+/**
+ * Show reset password form for a teacher
+ */
+public function showResetPasswordForm(\App\Models\Teacher $teacher)
+{
+    return view('admin.teachers.reset-password', compact('teacher'));
+}
+
+/**
+ * Set a custom password for a teacher
+ */
+public function setCustomPassword(Request $request, \App\Models\Teacher $teacher)
+{
+    $request->validate([
+        'password' => 'required|string|min:8',
+    ]);
+
+    $teacher->password = bcrypt($request->password);
+    $teacher->save();
+
+    return redirect()->route('admin.teachers.index')
+        ->with('success', 'Password updated successfully!')
+        ->with('new_password', $request->password)
+        ->with('teacher_name', $teacher->teacher_name)
+        ->with('teacher_email', $teacher->email);
 }
 
 }

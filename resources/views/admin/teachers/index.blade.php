@@ -40,6 +40,29 @@
             </div>
         @endif
 
+        <!-- New Password Alert -->
+        @if(session('new_password'))
+            <div class="alert-container">
+                <div class="alert alert-info">
+                    <div class="alert-icon">
+                        <i class="fas fa-key"></i>
+                    </div>
+                    <div class="alert-content">
+                        <h5 class="alert-title">New Password Generated</h5>
+                        <p>
+                            <strong>Teacher:</strong> {{ session('teacher_name') }}<br>
+                            <strong>Email:</strong> {{ session('teacher_email') }}<br>
+                            <strong>New Password:</strong> <code style="background: #fff; padding: 4px 8px; border-radius: 4px; font-size: 1.1em;">{{ session('new_password') }}</code>
+                        </p>
+                        <p class="alert-text mt-2">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Please share this password with the teacher. The password has also been sent to their email.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <!-- Temporary Password Alert -->
         @if(session('temp_password'))
             <div class="alert alert-info">
@@ -165,12 +188,20 @@
                                            data-bs-toggle="tooltip">
                                             <i class="fas fa-edit"></i>
                                         </a>
-                                        <form action="{{ route('admin.teachers.resetPassword', $teacher->id) }}" method="POST" style="display:inline-block;" onsubmit="return confirm('Reset password for this teacher?');">
+                                        <form action="{{ route('admin.teachers.resetPassword', $teacher->id) }}" method="POST" style="display:inline-block;" onsubmit="return confirm('Generate a new random password for this teacher?');">
                                             @csrf
-                                            <button type="submit" class="btn btn-sm btn-secondary" title="Reset Password" data-bs-toggle="tooltip">
-                                                <i class="fas fa-key"></i>
+                                            <button type="submit" class="btn btn-sm btn-secondary" title="Generate New Password" data-bs-toggle="tooltip">
+                                                <i class="fas fa-sync-alt"></i>
                                             </button>
                                         </form>
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#setPasswordModal{{ $teacher->id }}"
+                                                title="Set Custom Password"
+                                                data-bs-toggle="tooltip">
+                                            <i class="fas fa-user-lock"></i>
+                                        </button>
                                         <button type="button" 
                                                 class="btn btn-sm btn-danger delete-btn" 
                                                 data-teacher-id="{{ $teacher->id }}"
@@ -237,6 +268,44 @@
         </div>
     </div>
 </div>
+
+<!-- Set Custom Password Modals -->
+@foreach($teachers as $teacher)
+<div class="modal fade" id="setPasswordModal{{ $teacher->id }}" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-user-lock me-2"></i>
+                    Set Custom Password
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ route('admin.teachers.setCustomPassword', $teacher->id) }}" method="POST">
+                @csrf
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Setting a custom password for: <strong>{{ $teacher->teacher_name }}</strong> ({{ $teacher->email }})
+                    </div>
+                    <div class="form-group mb-3">
+                        <label for="password{{ $teacher->id }}" class="form-label">New Password</label>
+                        <input type="text" id="password{{ $teacher->id }}" name="password" class="form-control" required minlength="8" placeholder="Enter new password (minimum 8 characters)">
+                        <small class="form-text text-muted">Enter a simple password that the teacher can remember. This will be displayed to you after submission.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>
+                        Set Password
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endforeach
 
 <style>
     /* Page Container */

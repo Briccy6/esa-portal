@@ -747,6 +747,8 @@ Route::get('/api/teacher/branch/{branch}/course/{course}/students', function($br
 // Misc endpoints
 
 Route::post('/admin/teachers/{teacher}/reset-password', [\App\Http\Controllers\TeacherController::class, 'resetPassword'])->name('admin.teachers.resetPassword');
+Route::get('/admin/teachers/{teacher}/reset-password-form', [\App\Http\Controllers\TeacherController::class, 'showResetPasswordForm'])->name('admin.teachers.resetPasswordForm');
+Route::post('/admin/teachers/{teacher}/set-custom-password', [\App\Http\Controllers\TeacherController::class, 'setCustomPassword'])->name('admin.teachers.setCustomPassword');
 Route::get('/teachers/by-lesson', [\App\Http\Controllers\TeacherController::class, 'getByLesson'])->name('teachers.byLesson');
 Route::get('/lessons/by-courses', [\App\Http\Controllers\LessonController::class, 'getByCourses'])->name('lessons.byCourses');
 
