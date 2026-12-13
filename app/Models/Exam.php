@@ -110,6 +110,11 @@ class Exam extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    public function branchContexts()
+    {
+        return $this->hasMany(ExamBranchCourseLesson::class);
+    }
+
     public function examTokens()
     {
         return $this->hasMany(ExamToken::class);

@@ -755,16 +755,18 @@
 
     function updateSelect2(select) {
         if (window.jQuery && window.jQuery.fn.select2 && window.jQuery(select).hasClass('select2-hidden-accessible')) {
-            window.jQuery(select).trigger('change.select2');
+            window.jQuery(select).select2('destroy');
+            window.jQuery(select).select2({
+                theme: 'bootstrap-5',
+                width: '100%',
+                placeholder: select.dataset.placeholder,
+                closeOnSelect: false
+            });
         }
     }
 
     function setEmptyOption(select, message) {
-        select.replaceChildren();
-        const option = new Option(message, '');
-        option.disabled = true;
-        option.selected = true;
-        select.add(option);
+        select.innerHTML = '<option value="" disabled selected>' + message + '</option>';
         select.disabled = true;
         updateSelect2(select);
     }
@@ -830,29 +832,51 @@
                 throw new Error('The course list returned an unexpected response.');
             }
 
-            courseSelect.replaceChildren();
-            courses.forEach(course => {
-                const label = course.course_code
+            // Clear existing options and prepare new data for Select2
+            courseSelect.innerHTML = '';
+            const select2Data = courses.map(course => ({
+                id: course.id,
+                text: course.course_code
                     ? `${course.course_name} · ${course.course_code}`
-                    : course.course_name;
-                const option = new Option(label, course.id);
-                option.dataset.courseType = course.course_type || '';
-                courseSelect.add(option);
-            });
+                    : course.course_name,
+                course_type: course.course_type || ''
+            }));
 
             if (!courses.length) {
-                setEmptyOption(courseSelect, 'No assigned courses found');
+                courseSelect.innerHTML = '<option value="" disabled selected>No assigned courses found</option>';
+                courseSelect.disabled = true;
                 showFeedback('No courses are assigned to you in this branch.', 'error');
+                updateSelect2(courseSelect);
                 return;
             }
 
             courseSelect.disabled = false;
-            updateSelect2(courseSelect);
+
+            // If Select2 is initialized, update it with new data
+            if (window.jQuery && window.jQuery.fn.select2 && window.jQuery(courseSelect).hasClass('select2-hidden-accessible')) {
+                window.jQuery(courseSelect).empty().select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: courseSelect.dataset.placeholder,
+                    closeOnSelect: false,
+                    data: select2Data
+                });
+            } else {
+                // Fallback for non-Select2
+                select2Data.forEach(course => {
+                    const option = new Option(course.text, course.id);
+                    option.dataset.courseType = course.course_type;
+                    courseSelect.add(option);
+                });
+            }
+
             showFeedback(`${courses.length} assigned course${courses.length === 1 ? '' : 's'} loaded. Select one or more to continue.`, 'success');
         } catch (error) {
             if (requestId !== courseRequestId) return;
-            setEmptyOption(courseSelect, 'Courses could not be loaded');
+            courseSelect.innerHTML = '<option value="" disabled selected>Courses could not be loaded</option>';
+            courseSelect.disabled = true;
             showFeedback(error.message, 'error');
+            updateSelect2(courseSelect);
         }
 
         updateAssessmentFields();

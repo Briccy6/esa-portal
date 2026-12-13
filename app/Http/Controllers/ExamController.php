@@ -78,7 +78,15 @@ class ExamController extends Controller
                 $exams = Exam::with(['courses', 'lessons'])->latest()->paginate(10);
             }
         } elseif (auth('admin')->check()) {
-            $examQuery = Exam::with(['courses', 'lessons', 'createdBy']);
+            $examQuery = Exam::with([
+                'courses',
+                'lessons',
+                'branch',
+                'branchContexts.branch',
+                'branchContexts.course',
+                'branchContexts.lesson',
+                'createdBy',
+            ]);
 
             // Filter by creator if specified
             if (request()->has('created_by') && request()->created_by) {
@@ -93,11 +101,36 @@ class ExamController extends Controller
                 });
             }
 
+            if (request()->filled('status')) {
+                $examQuery->where('is_active', request('status') === 'active');
+            }
+
+            if (request()->filled('course')) {
+                $courseId = (int) request('course');
+                $examQuery->where(function ($query) use ($courseId) {
+                    $query->whereHas('branchContexts', function ($contextQuery) use ($courseId) {
+                        $contextQuery->where('course_id', $courseId);
+                    })->orWhereHas('courses', function ($courseQuery) use ($courseId) {
+                        $courseQuery->where('courses.id', $courseId);
+                    });
+                });
+            }
+
+            if (request()->filled('branch')) {
+                $branchId = (int) request('branch');
+                $examQuery->where(function ($query) use ($branchId) {
+                    $query->whereHas('branchContexts', function ($contextQuery) use ($branchId) {
+                        $contextQuery->where('branch_id', $branchId);
+                    })->orWhere('branch_id', $branchId);
+                });
+            }
+
             $exams = $examQuery->latest()->paginate(10);
             $courses = Course::all();
+            $branches = \App\Models\Branch::orderBy('name')->get();
             $admins = \App\Models\Admin::orderBy('first_name')->get();
 
-            return view('exams.index', compact('exams', 'courses', 'admins'));
+            return view('exams.index', compact('exams', 'courses', 'branches', 'admins'));
         } else {
             $exams = Exam::with(['courses', 'lessons'])->latest()->paginate(10);
         }
@@ -276,6 +309,11 @@ class ExamController extends Controller
         ]);
 
         $this->validateDosExamAssignments($request);
+        $assignmentPairs = $this->validatedBranchAssignmentPairs(
+            (int) $request->branch_id,
+            $request->course_ids,
+            $request->lesson_ids
+        );
         
         try {
             // Debug: Log the request data first
@@ -328,6 +366,7 @@ class ExamController extends Controller
             
             // Attach lessons to this exam
             $exam->lessons()->attach($request->lesson_ids);
+            $this->addBranchAssignmentPairs($exam, (int) $request->branch_id, $assignmentPairs);
             
             Log::info('Courses and lessons attached successfully');
             
@@ -563,6 +602,11 @@ class ExamController extends Controller
 
         $request->validate($rules);
         $this->validateDosExamAssignments($request);
+        $assignmentPairs = $this->validatedBranchAssignmentPairs(
+            (int) $request->branch_id,
+            $request->course_ids,
+            $request->lesson_ids
+        );
 
         $examData = [
             'title' => $request->title,
@@ -623,8 +667,9 @@ class ExamController extends Controller
             'exam_data_saved' => $examData
         ]);
 
-        $exam->courses()->sync($request->course_ids);
-        $exam->lessons()->sync($request->lesson_ids);
+        $exam->courses()->syncWithoutDetaching($request->course_ids);
+        $exam->lessons()->syncWithoutDetaching($request->lesson_ids);
+        $this->replaceBranchAssignmentPairs($exam, (int) $request->branch_id, $assignmentPairs);
 
         // Redirect based on authentication
         if (auth('admin')->check()) {
@@ -640,6 +685,73 @@ class ExamController extends Controller
         } else {
             return redirect()->route('exams.index')->with('success', 'Exam updated successfully.');
         }
+    }
+
+    public function assignBranch(Request $request, Exam $exam)
+    {
+        $validated = $request->validate([
+            'branch_id' => 'required|integer|exists:branches,id',
+            'course_ids' => 'required|array|min:1',
+            'course_ids.*' => 'integer|exists:courses,id',
+            'lesson_ids' => 'required|array|min:1',
+            'lesson_ids.*' => 'integer|exists:lessons,id',
+        ]);
+
+        $assignmentPairs = $this->validatedBranchAssignmentPairs(
+            (int) $validated['branch_id'],
+            $validated['course_ids'],
+            $validated['lesson_ids']
+        );
+
+        \DB::transaction(function () use ($exam, $validated, $assignmentPairs) {
+            $exam->courses()->syncWithoutDetaching($validated['course_ids']);
+            $exam->lessons()->syncWithoutDetaching($validated['lesson_ids']);
+            $this->addBranchAssignmentPairs($exam, (int) $validated['branch_id'], $assignmentPairs);
+        });
+
+        return redirect()->route('admin.exams.index')
+            ->with('success', 'Exam assigned to the selected branch without creating a duplicate.');
+    }
+
+    private function validatedBranchAssignmentPairs(int $branchId, array $courseIds, array $lessonIds): \Illuminate\Support\Collection
+    {
+        $courseIds = collect($courseIds)->map(fn ($id) => (int) $id)->unique()->values();
+        $lessonIds = collect($lessonIds)->map(fn ($id) => (int) $id)->unique()->values();
+        $assignments = LessonBranchCourse::query()
+            ->where('branch_id', $branchId)
+            ->whereIn('course_id', $courseIds)
+            ->whereIn('lesson_id', $lessonIds)
+            ->get(['course_id', 'lesson_id'])
+            ->unique(fn ($assignment) => $assignment->course_id . ':' . $assignment->lesson_id)
+            ->values();
+
+        $missingCourses = $courseIds->diff($assignments->pluck('course_id')->map(fn ($id) => (int) $id));
+        $missingLessons = $lessonIds->diff($assignments->pluck('lesson_id')->map(fn ($id) => (int) $id));
+
+        if ($missingCourses->isNotEmpty() || $missingLessons->isNotEmpty()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'lesson_ids' => 'Every selected course and lesson must be assigned together in the selected branch.',
+            ]);
+        }
+
+        return $assignments;
+    }
+
+    private function addBranchAssignmentPairs(Exam $exam, int $branchId, \Illuminate\Support\Collection $assignmentPairs): void
+    {
+        foreach ($assignmentPairs as $pair) {
+            $exam->branchContexts()->firstOrCreate([
+                'branch_id' => $branchId,
+                'course_id' => $pair->course_id,
+                'lesson_id' => $pair->lesson_id,
+            ]);
+        }
+    }
+
+    private function replaceBranchAssignmentPairs(Exam $exam, int $branchId, \Illuminate\Support\Collection $assignmentPairs): void
+    {
+        $exam->branchContexts()->where('branch_id', $branchId)->delete();
+        $this->addBranchAssignmentPairs($exam, $branchId, $assignmentPairs);
     }
 
     /**
