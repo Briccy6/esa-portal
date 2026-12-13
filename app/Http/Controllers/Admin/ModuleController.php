@@ -52,11 +52,17 @@ class ModuleController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'course_id' => 'required|exists:courses,id',
+            'course_ids' => 'required|array|min:1',
+            'course_ids.*' => 'exists:courses,id',
             'academic_year_id' => 'required|exists:academic_years,id',
         ]);
 
-        Module::create($request->all());
+        $module = Module::create([
+            'name' => $request->name,
+            'academic_year_id' => $request->academic_year_id,
+        ]);
+
+        $module->courses()->attach($request->course_ids);
 
         return redirect()->route('admin.modules.index')
             ->with('success', 'Module created successfully.');
@@ -69,10 +75,11 @@ class ModuleController extends Controller
     {
         $courses = Course::orderBy('course_name')->get();
         $academicYears = AcademicYear::orderBy('year', 'desc')->get();
-        $module->load('lessons');
+        $module->load('lessons', 'courses');
 
-        // Get available lessons for this course that are not already in this module
-        $availableLessons = Lesson::where('course_id', $module->course_id)
+        // Get available lessons for this module's courses that are not already in this module
+        $courseIds = $module->courses->pluck('id');
+        $availableLessons = Lesson::whereIn('course_id', $courseIds)
             ->where('academic_year_id', $module->academic_year_id)
             ->whereNotIn('id', $module->lessons->pluck('id'))
             ->orderBy('title')
@@ -88,11 +95,17 @@ class ModuleController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'course_id' => 'required|exists:courses,id',
+            'course_ids' => 'required|array|min:1',
+            'course_ids.*' => 'exists:courses,id',
             'academic_year_id' => 'required|exists:academic_years,id',
         ]);
 
-        $module->update($request->all());
+        $module->update([
+            'name' => $request->name,
+            'academic_year_id' => $request->academic_year_id,
+        ]);
+
+        $module->courses()->sync($request->course_ids);
 
         return redirect()->route('admin.modules.index')
             ->with('success', 'Module updated successfully.');

@@ -6,11 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class Module extends Model
 {
-    protected $fillable = ['name', 'course_id', 'academic_year_id'];
+    protected $fillable = ['name', 'academic_year_id'];
 
-    public function course()
+    public function courses()
     {
-        return $this->belongsTo(Course::class);
+        return $this->belongsToMany(Course::class, 'course_module_pivot');
     }
 
     public function academicYear()

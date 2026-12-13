@@ -34,10 +34,9 @@
                         <input type="text" class="form-control" id="name" name="name" value="{{ old('name') }}" placeholder="Enter module name" required>
                     </div>
                     <div class="module-form-group">
-                        <label for="course_id">Course</label>
-                        <select class="form-select" id="course_id" name="course_id" required>
-                            <option value="">Select course</option>
-                            @foreach($courses as $course)<option value="{{ $course->id }}" @selected(old('course_id') == $course->id)>{{ $course->course_name }}</option>@endforeach
+                        <label for="course_ids">Courses <small class="text-muted">(Hold Ctrl/Cmd to select multiple)</small></label>
+                        <select class="form-select" id="course_ids" name="course_ids[]" multiple required>
+                            @foreach($courses as $course)<option value="{{ $course->id }}" @in_array($course->id, old('course_ids', [])) selected>{{ $course->course_name }}</option>@endforeach
                         </select>
                     </div>
                     <div class="module-form-group">

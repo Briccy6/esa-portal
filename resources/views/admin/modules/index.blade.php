@@ -61,12 +61,12 @@
         </div>
         <div class="table-responsive module-table-responsive">
             <table class="table module-table">
-                <thead><tr><th>Name</th><th>Course</th><th>Academic Year</th><th>Lessons</th><th class="text-end">Actions</th></tr></thead>
+                <thead><tr><th>Name</th><th>Courses</th><th>Academic Year</th><th>Lessons</th><th class="text-end">Actions</th></tr></thead>
                 <tbody>
                     @forelse($modules as $module)
                         <tr>
                             <td><span class="module-name"><span class="module-icon"><i class="fas fa-book"></i></span>{{ $module->name }}</span></td>
-                            <td>{{ $module->course->course_name }}</td>
+                            <td>{{ $module->courses->pluck('course_name')->join(', ') }}</td>
                             <td>{{ $module->academicYear->year }}</td>
                             <td><span class="module-badge"><i class="fas fa-circle fa-2xs"></i>{{ $module->lessons->count() }} {{ $module->lessons->count() === 1 ? 'lesson' : 'lessons' }}</span></td>
                             <td>
