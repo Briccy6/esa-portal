@@ -22,10 +22,9 @@ class ModuleController extends Controller
         $courseId = $request->get('course_id');
         $academicYearId = $request->get('academic_year_id');
 
-        $modules = Module::with(['course', 'academicYear', 'lessons'])
-            ->when($courseId, fn($q) => $q->where('course_id', $courseId))
-            ->when($academicYearId, fn($q) => $q->where('academic_year_id', $academicYearId))
-            ->orderBy('course_id')
+        $modules = Module::with(['courses', 'academicYear', 'lessons'])
+            ->when($courseId, fn($q) => $q->whereHas('courses', fn($q) => $q->where('courses.id', $courseId)))
+            ->when($academicYearId, fn($q) => $q->where('academic_year_id', $academicYear_id))
             ->orderBy('name')
             ->get();
 
