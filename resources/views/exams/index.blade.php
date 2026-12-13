@@ -579,7 +579,7 @@
                                         <li><a class="dropdown-item" href="{{ route('admin.exams.show', $exam) }}">View exam</a></li>
                                         <li><a class="dropdown-item" href="{{ route('admin.exams.questions', $exam->id) }}">Manage questions</a></li>
                                         <li><a class="dropdown-item" href="{{ route('admin.exams.preview', $exam->id) }}" target="_blank">Preview</a></li>
-                                        <li><a class="dropdown-item" href="{{ route('admin.exams.results', $exam->id) }}">Results</a></li>
+                                        {{-- <li><a class="dropdown-item" href="{{ route('admin.exams.results', $exam->id) }}">Results</a></li> --}}
                                         <li><a class="dropdown-item" href="{{ route('admin.exams.edit', $exam) }}">Edit exam</a></li>
                                         @if(auth('admin')->check())
                                             <li><button class="dropdown-item" type="button" onclick="openBranchAssignment({{ $exam->id }}, {{ json_encode($exam->title) }})">Assign to another branch</button></li>
