@@ -707,11 +707,11 @@ document.addEventListener('DOMContentLoaded', function () {
         // Show/hide module dropdown based on RTB course and exam type
         if (moduleFieldContainer) {
             if (type === 'exam' && isRtb) {
-                // RTB course + exam = show modules
+                // RTB course + exam = show modules (optional)
                 moduleFieldContainer.style.display = 'block';
                 lessonField.style.display = 'none';
                 document.getElementById('lesson_id').required = false;
-                document.getElementById('module_id').required = true;
+                document.getElementById('module_id').required = false; // Make module optional
                 loadModules();
             } else if (type === 'exam') {
                 // Regular course + exam = show lessons
