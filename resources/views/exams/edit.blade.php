@@ -741,9 +741,9 @@ $(document).ready(function() {
         const courseSelect = $('select[name="course_ids[]"]');
         const lessonSelect = $('select[name="lesson_ids[]"]');
 
-        // Only clear if this is a manual change (not page load initialization)
-        // Check if courses are already populated
-        const coursesAlreadyPopulated = courseSelect.find('option').length > 1;
+        // Save currently selected values to restore after repopulation
+        const selectedCourseIds = courseSelect.val() || [];
+        const selectedLessonIds = lessonSelect.val() || [];
 
         if (branchId) {
             $.ajax({
@@ -757,23 +757,24 @@ $(document).ready(function() {
                         lessonTeacherMap = data.lessonTeachers || {};
                         coursesList = data.courses || [];
 
-                        // Only populate courses if they're not already populated (page load scenario)
-                        if (!coursesAlreadyPopulated) {
-                            courseSelect.empty().append('<option value="">-- Select Course --</option>');
-                            if (coursesList.length > 0) {
-                                coursesList.forEach(function(course) {
-                                    courseSelect.append(`<option value="${course.id}">${course.name}</option>`);
-                                });
-                            } else {
-                                courseSelect.append('<option value="">No courses available for this branch</option>');
-                            }
-                            courseSelect.trigger('change.select2');
+                        // Always repopulate courses when branch changes
+                        courseSelect.empty().append('<option value="">-- Select Course --</option>');
+                        if (coursesList.length > 0) {
+                            coursesList.forEach(function(course) {
+                                courseSelect.append(`<option value="${course.id}">${course.name}</option>`);
+                            });
+                        } else {
+                            courseSelect.append('<option value="">No courses available for this branch</option>');
                         }
 
-                        // Trigger course change event to load lessons for already-selected courses
-                        setTimeout(function() {
-                            loadLessonsForSelectedCourses();
-                        }, 200);
+                        // Re-select courses that are still available in the new branch
+                        const availableCourseIds = coursesList.map(c => String(c.id));
+                        const coursesToSelect = selectedCourseIds.filter(id => availableCourseIds.includes(String(id)));
+                        courseSelect.val(coursesToSelect).trigger('change.select2');
+
+                        // Clear lessons as they depend on courses
+                        lessonSelect.empty().append('<option value="">-- Select Lesson --</option>');
+                        lessonSelect.trigger('change.select2');
                     } else {
                         console.error('Error from API:', data.message);
                     }
