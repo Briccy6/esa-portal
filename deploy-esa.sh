@@ -8,8 +8,8 @@ echo "ESA Portal Deployment Script"
 echo "========================================="
 echo ""
 
-PROJECT_DIR="~/elearning"
-BACKUP_DIR="~/elearning.backup"
+PROJECT_DIR="$HOME/elearning"
+BACKUP_DIR="$HOME/elearning.backup"
 
 # Check if project directory exists
 if [ ! -d "$PROJECT_DIR" ]; then
@@ -27,7 +27,7 @@ if ! git fsck --quiet 2>/dev/null; then
     git clone git@github.com:Briccy6/esa-portal.git elearning
 
     # Restore .env, storage, and uploads from the latest backup
-    LATEST_BACKUP=$(ls -td ~/elearning.backup.* 2>/dev/null | head -1)
+    LATEST_BACKUP=$(ls -td $HOME/elearning.backup.* 2>/dev/null | head -1)
     if [ -n "$LATEST_BACKUP" ]; then
         echo "Restoring .env, storage, and uploads from backup..."
         cp "$LATEST_BACKUP/.env" elearning/ 2>/dev/null || true
