@@ -6,10 +6,10 @@ use App\Models\Mark;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
-use Maatwebsite\Excel\Concerns\WithMultipleSheets;
-use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Events\BeforeSheet;
 
-class BulkMarksImport implements WithMultipleSheets
+class BulkMarksImport implements WithEvents, WithHeadingRow
 {
     protected $created = 0;
     protected $skipped = 0;
@@ -21,8 +21,11 @@ class BulkMarksImport implements WithMultipleSheets
     protected $marksOutOf;
     protected $examId;
     protected $teacherId;
+    protected $testDate;
+    protected $examDate;
+    protected $previewMode = false;
 
-    public function __construct($branchId = null, $termId = null, $assessmentType = null, $marksOutOf = null, $examId = null, $teacherId = null)
+    public function __construct($branchId = null, $termId = null, $assessmentType = null, $marksOutOf = null, $examId = null, $teacherId = null, $testDate = null, $examDate = null)
     {
         $this->branchId = $branchId;
         $this->termId = $termId;
@@ -30,14 +33,31 @@ class BulkMarksImport implements WithMultipleSheets
         $this->marksOutOf = $marksOutOf;
         $this->examId = $examId;
         $this->teacherId = $teacherId;
+        $this->testDate = $testDate;
+        $this->examDate = $examDate;
     }
 
-    public function sheets(): array
+    public function setPreviewMode($mode = true)
     {
-        // Return a sheet handler for each sheet
+        $this->previewMode = $mode;
+    }
+
+    public function registerEvents(): array
+    {
         return [
-            new BulkMarksSheetHandler($this),
+            BeforeSheet::class => function (BeforeSheet $event) {
+                // Process each sheet as it's loaded
+                $sheet = $event->sheet;
+                $rows = $sheet->toCollection();
+                $this->processSheet($rows, $sheet->getTitle());
+            },
         ];
+    }
+
+    public function collection(Collection $rows)
+    {
+        // This is called for the first sheet, but we handle all sheets in BeforeSheet event
+        // So we can leave this empty or use it as a fallback
     }
 
     public function getResult()
@@ -50,71 +70,27 @@ class BulkMarksImport implements WithMultipleSheets
         ];
     }
 
-    public function incrementCreated()
-    {
-        $this->created++;
-    }
-
-    public function incrementSkipped()
-    {
-        $this->skipped++;
-    }
-
-    public function incrementFailed()
-    {
-        $this->failed++;
-    }
-
-    public function addError($error)
-    {
-        $this->errors[] = $error;
-    }
-}
-
-class BulkMarksSheetHandler implements ToCollection, WithHeadingRow, WithTitle
-{
-    protected $import;
-    protected $sheetName;
-
-    public function __construct($import)
-    {
-        $this->import = $import;
-    }
-
-    public function title(): string
-    {
-        return 'Sheet';
-    }
-
-    public function collection(Collection $rows)
-    {
-        $this->import->processSheet($rows, $this->sheetName);
-    }
-
-    public function setSheetName($name)
-    {
-        $this->sheetName = $name;
-    }
-}
-
-    protected function processSheet(Collection $rows)
+    protected function processSheet(Collection $rows, $sheetName = null)
     {
         // Get headers
         $headers = $rows->first();
+        if (!$headers) {
+            return; // Empty sheet
+        }
         $headerKeys = array_keys($headers->toArray());
 
-        // Extract lesson/module columns from headers (columns starting with "Mark - ")
+        // Extract lesson/module columns from headers (columns starting with "mark_-_")
+        // Laravel Excel slug converts "Mark - " to "mark_-_"
         $markColumns = [];
         foreach ($headerKeys as $key) {
-            if (strpos($key, 'Mark - ') === 0) {
+            if (strpos($key, 'mark_-_') === 0 || strpos($key, 'mark - ') === 0) {
                 $markColumns[] = $key;
             }
         }
 
-        // Process data rows (skip header row)
-        $dataRows = $rows->slice(1);
-
-        foreach ($dataRows as $row) {
+        // Process data rows (no longer skipping first row with slice(1))
+        // WithHeadingRow already skips the header row
+        foreach ($rows as $row) {
             $rowArray = $row->toArray();
 
             try {
@@ -127,7 +103,7 @@ class BulkMarksSheetHandler implements ToCollection, WithHeadingRow, WithTitle
 
                 $studentId = $rowArray['student_id'];
 
-                // Get course_id from student's enrollment (not from module)
+                // Get course_id from student's enrollment
                 $student = \App\Models\Student::find($studentId);
                 if (!$student) {
                     $this->failed++;
@@ -145,42 +121,103 @@ class BulkMarksSheetHandler implements ToCollection, WithHeadingRow, WithTitle
                         continue;
                     }
 
-                    // Extract lesson/module name from column header
-                    $markName = str_replace('Mark - ', '', $column);
+                    // Extract lesson/module ID from column header
+                    // Pattern: "mark_-_lesson_title_(id_xxx)" or "mark_-_module_name_(id_xxx)"
+                    $lessonId = null;
+                    $moduleId = null;
 
-                    // Try to find lesson by name (without course filter for now)
-                    $lesson = \App\Models\Lesson::where('title', $markName)->first();
+                    // Try to extract ID from pattern like "(id: 123)" or "(id:123)"
+                    if (preg_match('/\(id:\s*(\d+)\)/i', $column, $matches)) {
+                        $id = (int) $matches[1];
 
-                    // Try to find module by name if not a lesson
-                    $module = null;
-                    if (!$lesson) {
-                        $module = \App\Models\Module::where('name', $markName)->first();
+                        // Determine if it's a lesson or module by checking if the name exists
+                        $lesson = \App\Models\Lesson::find($id);
+                        if ($lesson) {
+                            $lessonId = $id;
+                        } else {
+                            $module = \App\Models\Module::find($id);
+                            if ($module) {
+                                $moduleId = $id;
+                            }
+                        }
                     }
 
-                    $lessonId = $lesson ? $lesson->id : null;
-                    $moduleId = $module ? $module->id : null;
+                    // Fallback: try to find by name if ID extraction failed
+                    if (!$lessonId && !$moduleId) {
+                        $markName = preg_replace('/^mark_-_|^mark - /i', '', $column);
+                        $markName = preg_replace('/\s*\(id:\s*\d+\)/i', '', $markName);
+                        $markName = trim($markName);
 
-                    // Get course from lesson or module
-                    if ($lesson) {
-                        $courseId = $lesson->course_id;
-                    } elseif ($module && $module->courses->count() > 0) {
-                        $courseId = $module->courses->first()->id;
+                        $lesson = \App\Models\Lesson::where('title', $markName)->first();
+                        if ($lesson) {
+                            $lessonId = $lesson->id;
+                        } else {
+                            $module = \App\Models\Module::where('name', $markName)->first();
+                            if ($module) {
+                                $moduleId = $module->id;
+                            }
+                        }
                     }
 
                     // Skip if neither lesson nor module found
                     if (!$lessonId && !$moduleId) {
                         $this->failed++;
-                        $this->errors[] = "Student ID {$studentId}: Could not find lesson or module '{$markName}'";
+                        $this->errors[] = "Student ID {$studentId}: Could not find lesson or module from column '{$column}'";
                         continue;
                     }
 
-                    if (!$courseId) {
+                    // Validate teacher assignment to this lesson/module
+                    $isAssigned = false;
+                    if ($lessonId) {
+                        $isAssigned = \App\Models\LessonBranchCourse::where('teacher_id', $this->teacherId)
+                            ->where('lesson_id', $lessonId)
+                            ->where('branch_id', $this->branchId)
+                            ->where('course_id', $courseId)
+                            ->exists();
+                    } elseif ($moduleId) {
+                        // For modules, check if teacher is assigned to any lesson in this module
+                        $module = \App\Models\Module::find($moduleId);
+                        if ($module) {
+                            $lessonIds = $module->lessons()->pluck('lessons.id');
+                            $isAssigned = \App\Models\LessonBranchCourse::where('teacher_id', $this->teacherId)
+                                ->whereIn('lesson_id', $lessonIds)
+                                ->where('branch_id', $this->branchId)
+                                ->where('course_id', $courseId)
+                                ->exists();
+                        }
+                    }
+
+                    if (!$isAssigned) {
                         $this->failed++;
-                        $this->errors[] = "Student ID {$studentId}: Could not determine course for '{$markName}'";
+                        $this->errors[] = "Student ID {$studentId}: You are not assigned to " . ($lessonId ? "lesson {$lessonId}" : "module {$moduleId}") . " in this course and branch";
                         continue;
                     }
 
-                    // Check if mark already exists (include module_id in duplicate check)
+                    // Validate mark value is numeric and within range
+                    if (!is_numeric($markValue)) {
+                        $this->failed++;
+                        $this->errors[] = "Student ID {$studentId}: Invalid mark value '{$markValue}' for column '{$column}'";
+                        continue;
+                    }
+
+                    $markValue = (float) $markValue;
+
+                    // Validate mark is not negative
+                    if ($markValue < 0) {
+                        $this->failed++;
+                        $this->errors[] = "Student ID {$studentId}: Mark cannot be negative (value: {$markValue})";
+                        continue;
+                    }
+
+                    // Validate mark does not exceed maximum
+                    $maximum = $this->assessmentType === 'exam' ? 100 : ($this->marksOutOf ?? 100);
+                    if ($markValue > $maximum) {
+                        $this->failed++;
+                        $this->errors[] = "Student ID {$studentId}: Mark {$markValue} exceeds maximum of {$maximum}";
+                        continue;
+                    }
+
+                    // Check if mark already exists
                     $duplicateCheck = Mark::where('student_id', $studentId)
                         ->where('course_id', $courseId)
                         ->where('branch_id', $this->branchId)
@@ -215,18 +252,22 @@ class BulkMarksSheetHandler implements ToCollection, WithHeadingRow, WithTitle
                     // Add test-specific fields
                     if ($this->assessmentType === 'test') {
                         $markData['marks_out_of'] = $this->marksOutOf;
-                        $markData['test_date'] = now();
+                        $markData['test_date'] = $this->testDate ?: now();
                     }
 
                     // Add exam-specific fields
                     if ($this->assessmentType === 'exam') {
-                        $markData['exam_date'] = now();
+                        $markData['marks_out_of'] = 100; // Exams are always out of 100
+                        $markData['exam_date'] = $this->examDate ?: now();
                         if ($this->examId) {
                             $markData['exam_id'] = $this->examId;
                         }
                     }
 
-                    Mark::create($markData);
+                    // Only create marks if not in preview mode
+                    if (!$this->previewMode) {
+                        Mark::create($markData);
+                    }
                     $this->created++;
 
                 }
@@ -237,15 +278,5 @@ class BulkMarksSheetHandler implements ToCollection, WithHeadingRow, WithTitle
                 $this->errors[] = "Student ID {$studentId}: " . $e->getMessage();
             }
         }
-    }
-
-    public function getResult()
-    {
-        return [
-            'created' => $this->created,
-            'skipped' => $this->skipped,
-            'failed' => $this->failed,
-            'errors' => $this->errors,
-        ];
     }
 }

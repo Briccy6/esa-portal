@@ -707,6 +707,8 @@
                             <input type="hidden" name="assessment_type" id="upload_assessment_type">
                             <input type="hidden" name="marks_out_of" id="upload_marks_out_of">
                             <input type="hidden" name="exam_id" id="upload_exam_id">
+                            <input type="hidden" name="test_date" id="upload_test_date">
+                            <input type="hidden" name="exam_date" id="upload_exam_date">
                             <label class="form-label" for="file">Excel or CSV file</label>
                             <div class="upload-dropzone">
                                 <div class="upload-icon" aria-hidden="true"><i class="bi bi-file-earmark-arrow-up"></i></div>
@@ -770,8 +772,47 @@
                         </details>
                     </div>
                 </section>
+
+                <section class="bulk-panel">
+                    <div class="bulk-panel-header">
+                        <div class="bulk-panel-icon" aria-hidden="true"><i class="bi bi-eye"></i></div>
+                        <div>
+                            <h2>View existing marks</h2>
+                            <p>Review marks you've already recorded for this teaching context.</p>
+                        </div>
+                    </div>
+                    <div class="bulk-panel-body">
+                        <button type="button" class="btn btn-primary w-100" id="viewMarksBtn">
+                            <i class="bi bi-table me-2" aria-hidden="true"></i>View marks
+                        </button>
+                    </div>
+                </section>
             </div>
         </aside>
+    </div>
+</div>
+
+<!-- View Marks Modal -->
+<div class="modal fade" id="viewMarksModal" tabindex="-1" aria-labelledby="viewMarksModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewMarksModalLabel">View Marks</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="viewMarksContent">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -794,8 +835,6 @@
     let hasRegularCourse = false;
 
     // Initialize Select2 for multi-selects if available
-    // Temporarily disabled to use native selects for debugging
-    /*
     if (window.jQuery && window.jQuery.fn.select2) {
         window.jQuery('.bulk-multi-select').select2({
             placeholder: 'Search and select options',
@@ -804,7 +843,6 @@
             dropdownParent: window.jQuery('.bulk-panel-body')
         });
     }
-    */
 
     // Function to copy context from template form to upload form
     function copyContextToUploadForm() {
@@ -813,6 +851,8 @@
         document.getElementById('upload_assessment_type').value = assessmentSelect.value;
         document.getElementById('upload_marks_out_of').value = document.getElementById('marks_out_of')?.value || '';
         document.getElementById('upload_exam_id').value = document.getElementById('exam_id')?.value || '';
+        document.getElementById('upload_test_date').value = document.getElementById('test_date')?.value || '';
+        document.getElementById('upload_exam_date').value = document.getElementById('exam_date')?.value || '';
     }
 
     function showFeedback(message, tone = 'info') {
@@ -1274,27 +1314,53 @@
         });
     });
 
-    branchSelect.addEventListener('change', loadCourses);
-    courseSelect.addEventListener('change', () => {
-        updateCourseTypes();
-        clearSelection(lessonSelect);
-        clearSelection(moduleSelect);
-        updateAssessmentFields();
-    });
-    termSelect.addEventListener('change', () => {
-        clearSelection(lessonSelect);
-        clearSelection(moduleSelect);
-        updateAssessmentFields();
-    });
-    assessmentSelect.addEventListener('change', updateAssessmentFields);
-    lessonSelect.addEventListener('change', () => {
-        updateSummary();
-        // Reload exams when lessons change if exam type is selected
-        if (assessmentSelect.value === 'exam') {
-            loadExams();
-        }
-    });
-    moduleSelect.addEventListener('change', updateSummary);
+    // Use jQuery for Select2 elements, native for regular selects
+    if (window.jQuery && window.jQuery.fn.select2) {
+        window.jQuery(branchSelect).on('change', loadCourses);
+        window.jQuery(courseSelect).on('change', () => {
+            updateCourseTypes();
+            clearSelection(lessonSelect);
+            clearSelection(moduleSelect);
+            updateAssessmentFields();
+        });
+        window.jQuery(termSelect).on('change', () => {
+            clearSelection(lessonSelect);
+            clearSelection(moduleSelect);
+            updateAssessmentFields();
+        });
+        window.jQuery(assessmentSelect).on('change', updateAssessmentFields);
+        window.jQuery(lessonSelect).on('change', () => {
+            updateSummary();
+            // Reload exams when lessons change if exam type is selected
+            if (assessmentSelect.value === 'exam') {
+                loadExams();
+            }
+        });
+        window.jQuery(moduleSelect).on('change', updateSummary);
+    } else {
+        // Fallback to native event listeners if Select2 is not available
+        branchSelect.addEventListener('change', loadCourses);
+        courseSelect.addEventListener('change', () => {
+            updateCourseTypes();
+            clearSelection(lessonSelect);
+            clearSelection(moduleSelect);
+            updateAssessmentFields();
+        });
+        termSelect.addEventListener('change', () => {
+            clearSelection(lessonSelect);
+            clearSelection(moduleSelect);
+            updateAssessmentFields();
+        });
+        assessmentSelect.addEventListener('change', updateAssessmentFields);
+        lessonSelect.addEventListener('change', () => {
+            updateSummary();
+            // Reload exams when lessons change if exam type is selected
+            if (assessmentSelect.value === 'exam') {
+                loadExams();
+            }
+        });
+        moduleSelect.addEventListener('change', updateSummary);
+    }
 
     // Auto-fill exam date and auto-select lessons when exam is selected
     const examSelect = document.getElementById('exam_id');
@@ -1410,6 +1476,8 @@
             formData.append('assessment_type', document.getElementById('upload_assessment_type').value);
             formData.append('marks_out_of', document.getElementById('upload_marks_out_of').value);
             formData.append('exam_id', document.getElementById('upload_exam_id').value);
+            formData.append('test_date', document.getElementById('upload_test_date').value);
+            formData.append('exam_date', document.getElementById('upload_exam_date').value);
 
             previewBtn.disabled = true;
             previewBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Loading...';
@@ -1480,6 +1548,158 @@
     uploadForm.addEventListener('submit', (e) => {
         copyContextToUploadForm();
     });
+
+    // View marks functionality
+    const viewMarksBtn = document.getElementById('viewMarksBtn');
+    const viewMarksModal = document.getElementById('viewMarksModal');
+    const viewMarksContent = document.getElementById('viewMarksContent');
+
+    if (viewMarksBtn && viewMarksModal) {
+        viewMarksBtn.addEventListener('click', async () => {
+            const courseIds = selectedCourseIds();
+            const branchId = branchSelect.value;
+            const termId = termSelect.value;
+            const assessmentType = assessmentSelect.value;
+
+            if (!courseIds.length) {
+                showFeedback('Select at least one course to view marks.', 'error');
+                return;
+            }
+            if (!branchId || !termId || !assessmentType) {
+                showFeedback('Select branch, term, and assessment type to view marks.', 'error');
+                return;
+            }
+
+            // Show modal with loading state
+            if (window.bootstrap && window.bootstrap.Modal) {
+                const modal = new window.bootstrap.Modal(viewMarksModal);
+                modal.show();
+            }
+
+            viewMarksContent.innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Loading marks...</p>
+                </div>
+            `;
+
+            try {
+                const response = await fetch('/teacher/marks/get-marks-for-view', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify({
+                        branch_id: branchId,
+                        term_id: termId,
+                        assessment_type: assessmentType,
+                        course_ids: courseIds
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success && result.marks && result.marks.length > 0) {
+                    renderViewMarks(result.marks);
+                } else {
+                    viewMarksContent.innerHTML = `
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle me-2"></i>
+                            No marks found for the selected criteria.
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                viewMarksContent.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        Failed to load marks: ${error.message}
+                    </div>
+                `;
+            }
+        });
+    }
+
+    function renderViewMarks(marksData) {
+        let html = '<ul class="nav nav-tabs" id="viewMarksTabs" role="tablist">';
+
+        // Create tabs for each course
+        marksData.forEach((courseData, index) => {
+            const isActive = index === 0 ? 'active' : '';
+            const isShow = index === 0 ? 'show active' : '';
+            html += `
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link ${isActive}" id="course-${index}-tab" data-bs-toggle="tab" data-bs-target="#course-${index}" type="button" role="tab">${courseData.course.course_name}</button>
+                </li>
+            `;
+        });
+
+        html += '</ul>';
+        html += '<div class="tab-content mt-3" id="viewMarksTabContent">';
+
+        // Create tab content for each course
+        marksData.forEach((courseData, index) => {
+            const isShow = index === 0 ? 'show active' : '';
+            html += `
+                <div class="tab-pane fade ${isShow}" id="course-${index}" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Reg Number</th>
+                                    <th>Student Name</th>
+            `;
+
+            // Add assessment columns
+            courseData.assessments.forEach(assessment => {
+                html += `<th>${assessment.name}<br><small class="text-muted">/ ${assessment.marks_out_of}</small></th>`;
+            });
+
+            html += `
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+
+            // Add student rows
+            courseData.students.forEach(studentData => {
+                html += `
+                    <tr>
+                        <td>${studentData.student.reg_number}</td>
+                        <td>${studentData.student.full_name}</td>
+                `;
+
+                // Add mark cells
+                courseData.assessments.forEach(assessment => {
+                    const mark = studentData.marks[`lesson_${assessment.id}`] || studentData.marks[`module_${assessment.id}`];
+                    if (mark) {
+                        html += `<td>${mark.value}/${mark.marks_out_of}</td>`;
+                    } else {
+                        html += `<td class="text-muted">—</td>`;
+                    }
+                });
+
+                html += `
+                    </tr>
+                `;
+            });
+
+            html += `
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        });
+
+        html += '</div>';
+        viewMarksContent.innerHTML = html;
+    }
 
     resetTargets();
     updateSummary();

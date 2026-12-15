@@ -363,10 +363,15 @@ public function index()
         $assessmentType = $request->input('assessment_type');
         $marksOutOf = $request->input('marks_out_of');
         $examId = $request->input('exam_id');
-        $courseId = $request->input('course_id');
+        $testDate = $request->input('test_date');
+        $examDate = $request->input('exam_date');
+        $teacherId = auth('teacher')->id();
 
         try {
-            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId, $courseId);
+            // For preview, we need to validate without saving
+            // Create a preview-only import that doesn't write to database
+            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId, $teacherId, $testDate, $examDate);
+            $import->setPreviewMode(true);
             Excel::import($import, $request->file('file'));
 
             $result = $import->getResult();
@@ -397,11 +402,13 @@ public function index()
         $assessmentType = $request->input('assessment_type');
         $marksOutOf = $request->input('marks_out_of');
         $examId = $request->input('exam_id');
-        $courseId = $request->input('course_id');
+        $testDate = $request->input('test_date');
+        $examDate = $request->input('exam_date');
+        $teacherId = auth('teacher')->id();
 
         DB::beginTransaction();
         try {
-            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId, $courseId);
+            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId, $teacherId, $testDate, $examDate);
             Excel::import($import, $request->file('file'));
 
             $result = $import->getResult();
@@ -1472,6 +1479,110 @@ public function index()
             'success' => true,
             'is_rtb' => $isRtb,
             'course_type' => $course->course_type,
+        ]);
+    }
+
+    /**
+     * Get marks for view popup (filtered by branch, term, assessment type)
+     */
+    public function getMarksForView(Request $request)
+    {
+        $request->validate([
+            'branch_id' => 'required|exists:branches,id',
+            'term_id' => 'required|exists:terms,id',
+            'assessment_type' => 'required|in:test,exam',
+            'course_ids' => 'required|array',
+            'course_ids.*' => 'exists:courses,id',
+        ]);
+
+        $teacher = auth('teacher')->user();
+        $branchId = $request->branch_id;
+        $termId = $request->term_id;
+        $assessmentType = $request->assessment_type;
+        $courseIds = $request->course_ids;
+
+        // Get marks for the selected courses, filtered by teacher assignments
+        $marks = Mark::whereIn('course_id', $courseIds)
+            ->where('branch_id', $branchId)
+            ->where('term_id', $termId)
+            ->where('assessment_type', $assessmentType)
+            ->whereExists(function ($query) use ($teacher) {
+                $query->selectRaw(1)
+                    ->from('lesson_branch_course as lbc')
+                    ->whereColumn('lbc.lesson_id', 'marks.lesson_id')
+                    ->whereColumn('lbc.branch_id', 'marks.branch_id')
+                    ->whereColumn('lbc.course_id', 'marks.course_id')
+                    ->where('lbc.teacher_id', $teacher->id);
+            })
+            ->with(['student', 'lesson', 'module', 'course'])
+            ->orderBy('student_id')
+            ->get();
+
+        // Group by course
+        $groupedMarks = [];
+        foreach ($marks as $mark) {
+            $courseId = $mark->course_id;
+            if (!isset($groupedMarks[$courseId])) {
+                $groupedMarks[$courseId] = [
+                    'course' => $mark->course,
+                    'students' => [],
+                    'assessments' => [],
+                ];
+            }
+
+            // Group by student
+            $studentId = $mark->student_id;
+            if (!isset($groupedMarks[$courseId]['students'][$studentId])) {
+                $groupedMarks[$courseId]['students'][$studentId] = [
+                    'student' => $mark->student,
+                    'marks' => [],
+                ];
+            }
+
+            // Determine assessment key (lesson or module)
+            if ($mark->module_id) {
+                $assessmentKey = 'module_' . $mark->module_id;
+                $assessmentName = $mark->module ? $mark->module->name : 'Unknown Module';
+            } else {
+                $assessmentKey = 'lesson_' . $mark->lesson_id;
+                $assessmentName = $mark->lesson ? $mark->lesson->title : 'Unknown Lesson';
+            }
+
+            // Track unique assessments
+            if (!isset($groupedMarks[$courseId]['assessments'][$assessmentKey])) {
+                $groupedMarks[$courseId]['assessments'][$assessmentKey] = [
+                    'id' => $mark->module_id ?: $mark->lesson_id,
+                    'type' => $mark->module_id ? 'module' : 'lesson',
+                    'name' => $assessmentName,
+                    'marks_out_of' => $mark->marks_out_of ?: 100,
+                ];
+            }
+
+            // Add mark to student
+            $groupedMarks[$courseId]['students'][$studentId]['marks'][$assessmentKey] = [
+                'value' => $mark->value,
+                'marks_out_of' => $mark->marks_out_of ?: 100,
+            ];
+        }
+
+        // Convert to indexed arrays for JSON response
+        $result = [];
+        foreach ($groupedMarks as $courseId => $data) {
+            $result[] = [
+                'course' => $data['course'],
+                'assessments' => array_values($data['assessments']),
+                'students' => array_values(array_map(function ($studentData) {
+                    return [
+                        'student' => $studentData['student'],
+                        'marks' => $studentData['marks'],
+                    ];
+                }, $data['students'])),
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'marks' => $result,
         ]);
     }
 }

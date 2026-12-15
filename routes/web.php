@@ -1170,6 +1170,7 @@ Route::middleware('auth:teacher')->prefix('teacher')->name('teacher.')->group(fu
     Route::post('marks/preview-bulk-marks', [\App\Http\Controllers\Teacher\MarksController::class, 'previewBulkMarks'])->name('marks.preview-bulk-marks');
     Route::get('marks/get-modules-for-course', [\App\Http\Controllers\Teacher\MarksController::class, 'getModulesForCourse'])->name('marks.get-modules-for-course');
     Route::get('marks/is-rtb-course', [\App\Http\Controllers\Teacher\MarksController::class, 'isRtbCourse'])->name('marks.is-rtb-course');
+    Route::post('marks/get-marks-for-view', [\App\Http\Controllers\Teacher\MarksController::class, 'getMarksForView'])->name('marks.get-marks-for-view');
 });
 
 // Lesson Units
