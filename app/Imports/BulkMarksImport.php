@@ -50,8 +50,11 @@ class BulkMarksImport implements WithEvents
                 $sheet = $event->sheet->getDelegate();
                 $rows = collect($sheet->toArray());
 
-                // Pass all rows including header - processSheet will handle header extraction
-                $this->processSheet($rows, $event->sheet->getTitle());
+                // Skip first row (header) and pass the rest
+                if ($rows->count() > 1) {
+                    $dataRows = $rows->slice(1);
+                    $this->processSheet($dataRows, $event->sheet->getTitle(), $rows->first());
+                }
             },
         ];
     }
@@ -73,7 +76,7 @@ class BulkMarksImport implements WithEvents
         ];
     }
 
-    protected function processSheet(Collection $rows, $sheetName = null)
+    protected function processSheet(Collection $rows, $sheetName = null, $headerRow = null)
     {
         if ($rows->isEmpty()) {
             return; // Empty sheet
@@ -84,14 +87,22 @@ class BulkMarksImport implements WithEvents
             $this->previewData[$sheetName] = [
                 'sheet_name' => $sheetName,
                 'marks' => [],
+                'debug' => [
+                    'headers' => $headerKeys,
+                    'mark_columns' => $markColumns,
+                    'data_rows_count' => $rows->count(),
+                ],
             ];
         }
 
-        // Extract header row (first row)
-        $headers = $rows->first();
+        // Use provided header row or extract from first row
+        $headers = $headerRow ?? $rows->first();
         if (!$headers) {
             return;
         }
+
+        // Debug: log headers
+        \Log::info("Sheet: {$sheetName}, Raw Headers: " . json_encode($headers));
 
         // Slugify headers to match Laravel Excel's heading row behavior
         $headerKeys = [];
@@ -105,6 +116,8 @@ class BulkMarksImport implements WithEvents
             $headerKeys[] = $slug;
         }
 
+        \Log::info("Sheet: {$sheetName}, Slugified Headers: " . json_encode($headerKeys));
+
         // Extract lesson/module columns from headers (columns starting with "mark_-_")
         $markColumns = [];
         foreach ($headerKeys as $index => $key) {
@@ -113,9 +126,15 @@ class BulkMarksImport implements WithEvents
             }
         }
 
-        // Process data rows (skip header row)
-        $dataRows = $rows->slice(1);
-        foreach ($dataRows as $row) {
+        \Log::info("Sheet: {$sheetName}, Mark Columns: " . json_encode($markColumns));
+        \Log::info("Sheet: {$sheetName}, Data rows count: " . $rows->count());
+
+        if ($rows->isEmpty()) {
+            \Log::info("Sheet: {$sheetName}, No data rows");
+            return;
+        }
+
+        foreach ($rows as $rowIndex => $row) {
             $rowArray = [];
 
             // Create associative array from row using headers
