@@ -739,9 +739,16 @@ Route::get('/api/course/{course}/exams', function($courseId) {
             $courseQuery->where('courses.id', $courseId);
         });
 
-    // Filter by branch if provided
+    // Filter by branch if provided - check both branch_id and branchContexts
     if ($branchId) {
-        $query->where('branch_id', $branchId);
+        $query->where(function($q) use ($branchId) {
+            // Check if exam's branch_id matches
+            $q->where('branch_id', $branchId);
+            // OR check if exam is assigned to branch via branchContexts
+            $q->orWhereHas('branchContexts', function($branchQuery) use ($branchId) {
+                $branchQuery->where('branch_id', $branchId);
+            });
+        });
     }
 
     // Filter by lesson if provided
@@ -762,7 +769,7 @@ Route::get('/api/course/{course}/exams', function($courseId) {
 
     $exams = $query->orderBy('title')
         ->get(['id', 'title', 'term_id', 'class_date']);
-    
+
     return response()->json($exams);
 });
 
