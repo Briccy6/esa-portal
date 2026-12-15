@@ -1506,13 +1506,29 @@ public function index()
             ->where('branch_id', $branchId)
             ->where('term_id', $termId)
             ->where('assessment_type', $assessmentType)
-            ->whereExists(function ($query) use ($teacher) {
-                $query->selectRaw(1)
-                    ->from('lesson_branch_course as lbc')
-                    ->whereColumn('lbc.lesson_id', 'marks.lesson_id')
-                    ->whereColumn('lbc.branch_id', 'marks.branch_id')
-                    ->whereColumn('lbc.course_id', 'marks.course_id')
-                    ->where('lbc.teacher_id', $teacher->id);
+            ->where(function ($query) use ($teacher) {
+                // For lesson marks: check if teacher is assigned to the lesson
+                $query->whereExists(function ($subQuery) use ($teacher) {
+                    $subQuery->selectRaw(1)
+                        ->from('lesson_branch_course as lbc')
+                        ->whereColumn('lbc.lesson_id', 'marks.lesson_id')
+                        ->whereColumn('lbc.branch_id', 'marks.branch_id')
+                        ->whereColumn('lbc.course_id', 'marks.course_id')
+                        ->where('lbc.teacher_id', $teacher->id);
+                });
+                // For module marks: check if teacher is assigned to any lesson in the module
+                $query->orWhere(function ($subQuery) use ($teacher) {
+                    $subQuery->whereNotNull('marks.module_id')
+                        ->whereExists(function ($existsQuery) use ($teacher) {
+                            $existsQuery->selectRaw(1)
+                                ->from('lesson_module as lm')
+                                ->join('lesson_branch_course as lbc', 'lbc.lesson_id', 'lm.lesson_id')
+                                ->whereColumn('lm.module_id', 'marks.module_id')
+                                ->whereColumn('lbc.branch_id', 'marks.branch_id')
+                                ->whereColumn('lbc.course_id', 'marks.course_id')
+                                ->where('lbc.teacher_id', $teacher->id);
+                        });
+                });
             })
             ->with(['student', 'lesson', 'module', 'course'])
             ->orderBy('student_id')
