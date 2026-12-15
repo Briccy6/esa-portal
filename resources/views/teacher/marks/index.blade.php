@@ -1341,12 +1341,17 @@ document.addEventListener('DOMContentLoaded', function () {
         var courseType = (window.currentCourseType || '').toLowerCase();
         var isRtb = courseType.includes('rtb') || courseType.includes('trade');
 
-        // Use module_id for RTB courses with exam, lesson_id otherwise
-        var contextId = (isRtb && assessmentType === 'exam') ? moduleId : lessonId;
+        // Use module_id for RTB courses with exam if available, otherwise fall back to lesson_id
+        var contextId;
+        if (isRtb && assessmentType === 'exam' && moduleId) {
+            contextId = moduleId;
+        } else {
+            contextId = lessonId;
+        }
 
         // Exam date is auto-populated, so we don't check for it
+        // Also, exam_id is now optional
         var ready = branchId && courseId && contextId && termId && assessmentType
-            && !(assessmentType === 'exam' && !examId)
             && !(assessmentType === 'test' && (!marksOutOf || !testDate));
 
         document.getElementById('showStudentsBtn').disabled = !ready;
@@ -1377,7 +1382,7 @@ document.addEventListener('DOMContentLoaded', function () {
         params.append('term_id', termId);
         params.append('assessment_type', assessmentType);
 
-        // Use module_id for RTB courses with exam, lesson_id otherwise
+        // Use module_id for RTB courses with exam if available, otherwise use lesson_id
         if (isRtb && assessmentType === 'exam' && moduleId) {
             params.append('module_id[]', moduleId);
         } else {
