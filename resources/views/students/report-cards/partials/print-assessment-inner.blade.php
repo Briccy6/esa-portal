@@ -116,7 +116,6 @@
                         $subjectAvg = 0;
                     }
                     $status = $subjectAvg >= 50 ? 'PASS' : 'FAIL';
-                    $hasModule = $subject->module_id && !empty($subject->included_lessons);
                 @endphp
                 <tr>
                     <td colspan="4" class="text-left">
