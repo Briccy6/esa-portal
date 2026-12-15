@@ -102,15 +102,19 @@ class CourseMarksSheet implements \Maatwebsite\Excel\Concerns\FromArray, \Maatwe
             ->orderBy('full_name')
             ->get(['id', 'full_name', 'reg_number']);
 
-        // Get lessons for this course (only those that are selected)
+        // Get lessons for this course through lesson_branch_course (only those that are selected)
         $lessons = \App\Models\Lesson::whereIn('id', $this->lessonIds)
-            ->where('course_id', $this->course->id)
+            ->whereHas('branchCourses', function($query) {
+                $query->where('course_id', $this->course->id)
+                      ->where('branch_id', $this->branchId);
+            })
             ->get(['id', 'title']);
 
-        // Get modules for this course (only those that are selected)
-        $modules = \App\Models\Module::whereIn('id', $this->moduleIds)
-            ->where('course_id', $this->course->id)
-            ->get(['id', 'name']);
+        // Get modules for this course through course_module_pivot (only those that are selected)
+        $modules = \App\Models\Module::whereHas('courses', function($query) {
+            $query->where('courses.id', $this->course->id);
+        })->whereIn('id', $this->moduleIds)
+          ->get(['id', 'name']);
 
         $data = [];
 
