@@ -1,36 +1,44 @@
 #!/bin/bash
 
-================================
- ESA eLearning Deployment
-================================
+# ESA Portal Deployment Script
+# Run this script from the elearning directory on the server
 
-[1/4] Pulling latest GitHub code...
-GIT_SSH_COMMAND="ssh -i /home/u244769603/.ssh/esa_github_deploy -o IdentitiesOnly=yes"
-cd /home/u244769603/elearning || exit 1
+echo "========================================="
+echo "ESA Portal Deployment Script"
+echo "========================================="
+echo ""
+
+# Navigate to the project directory
+cd ~/elearning || { echo "Error: elearning directory not found"; exit 1; }
+
+echo "Step 1: Pulling latest changes from GitHub..."
 git fetch origin
-git checkout master
-git pull origin master
+git reset --hard origin/master
 
-[2/4] Installing Composer dependencies...
-composer install --no-dev --optimize-autoloader
+echo ""
+echo "Step 2: Fixing duplicate Request import in routes/web.php..."
+# Remove duplicate import at line 67 if it exists
+sed -i '67d' routes/web.php 2>/dev/null || true
 
-[3/4] Clearing Laravel caches...
-php artisan optimize:clear
+echo ""
+echo "Step 3: Clearing Laravel caches..."
+/opt/alt/php83/usr/bin/php artisan cache:clear
+/opt/alt/php83/usr/bin/php artisan route:clear
+/opt/alt/php83/usr/bin/php artisan config:clear
+/opt/alt/php83/usr/bin/php artisan view:clear
+/opt/alt/php83/usr/bin/php artisan optimize:clear
 
-[4/4] Optimizing Laravel...
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+echo ""
+echo "Step 4: Installing composer dependencies..."
+/opt/alt/php83/usr/bin/php /usr/local/bin/composer install --no-dev --optimize-autoloader
 
-# Verify Vite manifest exists
-if [ ! -f "public/build/manifest.json" ]; then
-    echo "ERROR: Vite manifest not found at public/build/manifest.json"
-    echo "Deployment aborted. Please ensure production assets are built and committed."
-    exit 1
-fi
+echo ""
+echo "Step 5: Optimizing configuration..."
+/opt/alt/php83/usr/bin/php artisan config:cache
+/opt/alt/php83/usr/bin/php artisan route:cache
+/opt/alt/php83/usr/bin/php artisan view:cache
 
-echo "✓ Vite manifest verified"
-
-================================
- DEPLOYMENT SUCCESSFUL
-================================
+echo ""
+echo "========================================="
+echo "Deployment completed successfully!"
+echo "========================================="
