@@ -105,10 +105,10 @@ class BulkMarksImport implements WithEvents
 
         \Log::info("Sheet: {$sheetName}, Slugified Headers: " . json_encode($headerKeys));
 
-        // Extract lesson/module columns from headers (columns starting with "mark_-_")
+        // Extract lesson/module columns from headers (columns starting with "mark_")
         $markColumns = [];
         foreach ($headerKeys as $index => $key) {
-            if (strpos($key, 'mark_-_') === 0 || strpos($key, 'mark_-_') === 0) {
+            if (strpos($key, 'mark_') === 0) {
                 $markColumns[] = ['index' => $index, 'key' => $key];
             }
         }
