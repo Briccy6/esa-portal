@@ -971,8 +971,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!branchId) missingFields.push('Branch');
         if (!courseId) missingFields.push('Course');
-        if (!(isRtb && assessmentType === 'exam' && moduleId) && !lessonId) missingFields.push('Lesson');
-        if (isRtb && assessmentType === 'exam' && !moduleId) missingFields.push('Module');
+        // Require lesson_id, or module_id if it's selected for RTB exam
+        if (!lessonId && !moduleId) missingFields.push('Lesson or Module');
         if (!termId) missingFields.push('Term');
         if (!assessmentType) missingFields.push('Assessment Type (Test/Exam)');
 
