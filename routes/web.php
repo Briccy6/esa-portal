@@ -5,7 +5,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Http\Request;
+// use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Route;
 use App\Models\Student;
 use App\Http\Controllers\ProfileController;
@@ -1012,7 +1012,7 @@ Route::prefix('staff')->name('staff.')->group(function () {
         Route::post('/lessons/get-courses-for-branches', [LessonController::class, 'getCoursesForBranches'])->name('lessons.get-courses-for-branches');
         
         // Debug route for testing POST endpoint
-        Route::post('/lessons/debug-courses', function(Request $request) {
+        Route::post('/lessons/debug-courses', function(\Illuminate\Http\Request $request) {
             try {
                 return response()->json([
                     'request_data' => $request->all(),
@@ -1893,7 +1893,7 @@ Route::get('/api/courses/all', function() {
 })->name('api.courses.all');
 
 // API Route to get courses by branch
-Route::get('/api/courses', function(Request $request) {
+Route::get('/api/courses', function(\Illuminate\Http\Request $request) {
     $branchId = $request->query('branch_id');
     $query = \App\Models\Course::query();
 
@@ -2488,7 +2488,7 @@ Route::post('/no-middleware-test', function() {
 })->withoutMiddleware(['web']);
 
 // Simple test signaling route
-Route::post('/test-signaling/{liveClassId}', function(Request $request, $liveClassId) {
+Route::post('/test-signaling/{liveClassId}', function(\Illuminate\Http\Request $request, $liveClassId) {
     \Log::info('Test signaling route called', [
         'liveClassId' => $liveClassId,
         'request_data' => $request->all(),
@@ -2536,7 +2536,7 @@ Route::prefix('exam')->name('exam.')->group(function () {
         return view('exam.payment', compact('exam'));
     })->name('payment');
     
-    Route::post('/{exam}/payment', function(Request $request, Exam $exam) {
+    Route::post('/{exam}/payment', function(\Illuminate\Http\Request $request, Exam $exam) {
         // Process payment logic here
         return redirect()->route('exam.take', $exam)->with('success', 'Payment processed successfully');
     })->name('payment.process');
