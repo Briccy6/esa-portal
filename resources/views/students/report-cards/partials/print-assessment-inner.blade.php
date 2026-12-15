@@ -121,11 +121,6 @@
                 <tr>
                     <td colspan="4" class="text-left">
                         {{ $subject->subject_name }}
-                        @if($hasModule)
-                            <br><small style="color: #666; font-size: 0.85em;">
-                                Lessons: {{ collect($subject->included_lessons)->pluck('title')->join(', ') }}
-                            </small>
-                        @endif
                     </td>
                     <td>{{ $subject->credits ?? 3 }}</td>
                     <td>{{ number_format($subjectTest, 2) }}</td>
