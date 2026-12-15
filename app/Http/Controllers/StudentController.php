@@ -2368,6 +2368,25 @@ class StudentController extends Controller
         $subscriptions = \App\Models\Subscription::active()->orderBy('price')->get();
         $activeSubscription = $student->activeSubscription;
 
+        // Get modules and lessons for the student's course
+        $courseModules = collect();
+        if ($student->course_id) {
+            $courseModules = \App\Models\Module::whereHas('courses', function($query) use ($student) {
+                $query->where('courses.id', $student->course_id);
+            })->with(['lessons' => function($query) use ($student) {
+                $query->where('course_id', $student->course_id)
+                      ->orderBy('title');
+            }])->get();
+
+            // For each module, also load lessons through lesson_module if needed
+            foreach ($courseModules as $module) {
+                $moduleLessons = $module->lessons->filter(function($lesson) use ($student) {
+                    return $lesson->course_id == $student->course_id;
+                });
+                $module->lessons = $moduleLessons;
+            }
+        }
+
         $scheduledTests = collect();
         if ($student->branch_id && $student->course_id && $student->academic_year_id) {
             $testTimetables = Timetable::published()
@@ -2428,7 +2447,8 @@ class StudentController extends Controller
             'profileDeadline',
             'showProfileReminder',
             'profileAccessRestricted',
-            'activeStudentCardActionNotice'
+            'activeStudentCardActionNotice',
+            'courseModules'
         ));
     }
 

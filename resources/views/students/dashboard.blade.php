@@ -1917,6 +1917,61 @@
         </div>
     </div>
 
+    <!-- Course Modules and Lessons -->
+    @if(isset($courseModules) && $courseModules->isNotEmpty())
+    <div class="row mb-4">
+        <div class="col-12">
+            <h3 class="section-title">
+                <i class="bi bi-journal-text"></i>Course Modules & Lessons
+            </h3>
+        </div>
+        <div class="col-12">
+            <div class="info-card">
+                <div class="info-card-body">
+                    <div class="accordion" id="modulesAccordion">
+                        @foreach($courseModules as $module)
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="module-{{ $module->id }}">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-module-{{ $module->id }}" aria-expanded="false" aria-controls="collapse-module-{{ $module->id }}">
+                                        <i class="bi bi-folder me-2"></i>
+                                        {{ $module->name }}
+                                        <span class="badge bg-primary rounded-pill ms-auto">{{ $module->lessons->count() }} lessons</span>
+                                    </button>
+                                </h2>
+                                <div id="collapse-module-{{ $module->id }}" class="accordion-collapse collapse" data-bs-parent="#modulesAccordion">
+                                    <div class="accordion-body">
+                                        @if($module->lessons->isNotEmpty())
+                                            <div class="list-group">
+                                                @foreach($module->lessons as $lesson)
+                                                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                                                        <div>
+                                                            <strong>{{ $lesson->title }}</strong>
+                                                            @if($lesson->teacher)
+                                                                <div class="small text-muted">
+                                                                    Teacher: {{ $lesson->teacher->teacher_name ?? 'N/A' }}
+                                                                </div>
+                                                            @endif
+                                                        </div>
+                                                        <a href="{{ route('lesson.show', $lesson->id) }}" class="btn btn-sm btn-outline-primary">
+                                                            <i class="bi bi-eye"></i> View
+                                                        </a>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @else
+                                            <p class="text-muted mb-0">No lessons assigned to this module yet.</p>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
+
     <!-- Timetable Quick Access -->
     <div class="row mb-4">
         <div class="col-12">
