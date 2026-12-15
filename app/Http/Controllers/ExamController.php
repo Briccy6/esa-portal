@@ -26,10 +26,24 @@ class ExamController extends Controller
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
 
-            // Filter exams: Teacher can ONLY see exams where they are the assigned teacher
-            $examQuery = Exam::where('teacher_id', $teacher->id)
-                ->with(['courses', 'lessons', 'teacher'])
-                ->latest();
+            // Filter exams: Teacher can see exams where:
+            // 1. They are the assigned teacher (teacher_id matches)
+            // 2. OR the exam is assigned to a branch where they teach those lessons (via lesson_branch_course)
+            $examQuery = Exam::where(function($query) use ($teacher) {
+                // Condition 1: Teacher is the assigned teacher
+                $query->where('teacher_id', $teacher->id);
+
+                // Condition 2: Exam is assigned to a branch where teacher teaches the lessons
+                $query->orWhereHas('branchContexts', function($branchQuery) use ($teacher) {
+                    $branchQuery->whereHas('lesson', function($lessonQuery) use ($teacher) {
+                        $lessonQuery->whereHas('branchCourses', function($lbcQuery) use ($teacher) {
+                            $lbcQuery->where('teacher_id', $teacher->id);
+                        });
+                    });
+                });
+            })
+            ->with(['courses', 'lessons', 'teacher', 'branchContexts'])
+            ->latest();
 
             // $exams kept for any legacy blade usage; $allExams powers live search
             $exams    = $examQuery->paginate(10);
