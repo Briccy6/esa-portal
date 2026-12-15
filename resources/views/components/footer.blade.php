@@ -49,6 +49,7 @@
             <a href="https://wa.me/250784571544?text={{ $developerMessage }}" target="_blank" rel="noopener noreferrer">
                 Nexora Rwanda <i class="fab fa-whatsapp" aria-hidden="true"></i>
             </a>
+            | Developed by Alain Brian
         </p>
     </div>
 </footer>
