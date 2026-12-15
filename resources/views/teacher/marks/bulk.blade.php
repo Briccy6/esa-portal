@@ -1497,6 +1497,74 @@
 
                 if (result.success) {
                     const preview = result.preview;
+                    const previewData = preview.preview_data || {};
+                    const sheetNames = Object.keys(previewData);
+
+                    let tabsHtml = '';
+                    let contentHtml = '';
+
+                    if (sheetNames.length > 0) {
+                        // Create tabs for each sheet
+                        tabsHtml = '<ul class="nav nav-tabs mb-3" role="tablist">';
+                        sheetNames.forEach((sheetName, index) => {
+                            const isActive = index === 0 ? 'active' : '';
+                            tabsHtml += `
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link ${isActive}" data-bs-toggle="tab" data-bs-target="#sheet-${index}" type="button" role="tab">
+                                        ${sheetName}
+                                    </button>
+                                </li>
+                            `;
+                        });
+                        tabsHtml += '</ul>';
+
+                        // Create tab content for each sheet
+                        contentHtml = '<div class="tab-content">';
+                        sheetNames.forEach((sheetName, index) => {
+                            const isActive = index === 0 ? 'show active' : '';
+                            const sheetMarks = previewData[sheetName].marks || [];
+
+                            let tableHtml = '';
+                            if (sheetMarks.length > 0) {
+                                tableHtml = `
+                                    <div class="table-responsive">
+                                        <table class="table table-striped table-hover">
+                                            <thead>
+                                                <tr>
+                                                    <th>Student</th>
+                                                    <th>Reg Number</th>
+                                                    <th>Assessment</th>
+                                                    <th>Mark</th>
+                                                    <th>Out Of</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                ${sheetMarks.map(mark => `
+                                                    <tr>
+                                                        <td>${mark.student_name}</td>
+                                                        <td>${mark.student_reg_number}</td>
+                                                        <td>${mark.column}</td>
+                                                        <td>${mark.value}</td>
+                                                        <td>${mark.marks_out_of || '—'}</td>
+                                                    </tr>
+                                                `).join('')}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                `;
+                            } else {
+                                tableHtml = '<p class="text-muted">No marks to preview in this sheet.</p>';
+                            }
+
+                            contentHtml += `
+                                <div class="tab-pane fade ${isActive}" id="sheet-${index}" role="tabpanel">
+                                    ${tableHtml}
+                                </div>
+                            `;
+                        });
+                        contentHtml += '</div>';
+                    }
+
                     previewContent.innerHTML = `
                         <div class="alert alert-info">
                             <strong>Preview Summary:</strong><br>
@@ -1510,6 +1578,12 @@
                             <ul class="mb-0 mt-2">
                                 ${preview.errors.map(err => `<li>${err}</li>`).join('')}
                             </ul>
+                        </div>
+                        ` : ''}
+                        ${sheetNames.length > 0 ? `
+                        <div class="mt-3">
+                            ${tabsHtml}
+                            ${contentHtml}
                         </div>
                         ` : ''}
                         ${preview.created > 0 ? `

@@ -5,11 +5,10 @@ namespace App\Imports;
 use App\Models\Mark;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
-use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Events\BeforeSheet;
 
-class BulkMarksImport implements WithEvents, WithHeadingRow
+class BulkMarksImport implements WithEvents
 {
     protected $created = 0;
     protected $skipped = 0;
@@ -24,6 +23,7 @@ class BulkMarksImport implements WithEvents, WithHeadingRow
     protected $testDate;
     protected $examDate;
     protected $previewMode = false;
+    protected $previewData = []; // Store preview data by sheet
 
     public function __construct($branchId = null, $termId = null, $assessmentType = null, $marksOutOf = null, $examId = null, $teacherId = null, $testDate = null, $examDate = null)
     {
@@ -47,9 +47,19 @@ class BulkMarksImport implements WithEvents, WithHeadingRow
         return [
             BeforeSheet::class => function (BeforeSheet $event) {
                 // Process each sheet as it's loaded
-                $sheet = $event->sheet;
-                $rows = $sheet->toCollection();
-                $this->processSheet($rows, $sheet->getTitle());
+                $sheet = $event->sheet->getDelegate();
+                $rows = collect($sheet->toArray());
+
+                // Remove header row if it exists (first row)
+                if ($rows->count() > 0) {
+                    $headerRow = $rows->first();
+                    // Check if first row looks like a header (contains "student_id" or "Student ID")
+                    if (in_array('student_id', $headerRow) || in_array('Student ID', $headerRow)) {
+                        $rows = $rows->slice(1);
+                    }
+                }
+
+                $this->processSheet($rows, $event->sheet->getTitle());
             },
         ];
     }
@@ -67,31 +77,54 @@ class BulkMarksImport implements WithEvents, WithHeadingRow
             'skipped' => $this->skipped,
             'failed' => $this->failed,
             'errors' => $this->errors,
+            'preview_data' => $this->previewData,
         ];
     }
 
     protected function processSheet(Collection $rows, $sheetName = null)
     {
-        // Get headers
-        $headers = $rows->first();
-        if (!$headers) {
+        if ($rows->isEmpty()) {
             return; // Empty sheet
         }
-        $headerKeys = array_keys($headers->toArray());
+
+        // Initialize preview data for this sheet
+        if ($this->previewMode) {
+            $this->previewData[$sheetName] = [
+                'sheet_name' => $sheetName,
+                'marks' => [],
+            ];
+        }
+
+        // Convert rows to associative array using first row as headers
+        $headers = $rows->first();
+        if (!$headers) {
+            return;
+        }
+
+        // Slugify headers to match Laravel Excel's heading row behavior
+        $headerKeys = [];
+        foreach ($headers as $header) {
+            // Convert header to slug format
+            $slug = strtolower(str_replace([' ', '-', '/', '\\'], '_', trim($header)));
+            $headerKeys[] = $slug;
+        }
 
         // Extract lesson/module columns from headers (columns starting with "mark_-_")
-        // Laravel Excel slug converts "Mark - " to "mark_-_"
         $markColumns = [];
-        foreach ($headerKeys as $key) {
-            if (strpos($key, 'mark_-_') === 0 || strpos($key, 'mark - ') === 0) {
-                $markColumns[] = $key;
+        foreach ($headerKeys as $index => $key) {
+            if (strpos($key, 'mark_-_') === 0 || strpos($key, 'mark_-_') === 0) {
+                $markColumns[] = ['index' => $index, 'key' => $key];
             }
         }
 
-        // Process data rows (no longer skipping first row with slice(1))
-        // WithHeadingRow already skips the header row
+        // Process data rows (skip header row which is already removed)
         foreach ($rows as $row) {
-            $rowArray = $row->toArray();
+            $rowArray = [];
+
+            // Create associative array from row using headers
+            foreach ($headerKeys as $index => $key) {
+                $rowArray[$key] = $row[$index] ?? null;
+            }
 
             try {
                 // Validate required fields
@@ -113,7 +146,8 @@ class BulkMarksImport implements WithEvents, WithHeadingRow
                 $courseId = $student->course_id;
 
                 // Process each mark column (lesson/module)
-                foreach ($markColumns as $column) {
+                foreach ($markColumns as $columnInfo) {
+                    $column = $columnInfo['key'];
                     $markValue = $rowArray[$column] ?? null;
 
                     // Skip if no mark value
@@ -267,6 +301,18 @@ class BulkMarksImport implements WithEvents, WithHeadingRow
                     // Only create marks if not in preview mode
                     if (!$this->previewMode) {
                         Mark::create($markData);
+                    } else {
+                        // Store in preview data
+                        $this->previewData[$sheetName]['marks'][] = [
+                            'student_id' => $studentId,
+                            'student_name' => $student->full_name ?? 'Unknown',
+                            'student_reg_number' => $student->reg_number ?? 'N/A',
+                            'lesson_id' => $lessonId,
+                            'module_id' => $moduleId,
+                            'column' => $column,
+                            'value' => $markValue,
+                            'marks_out_of' => $markData['marks_out_of'] ?? null,
+                        ];
                     }
                     $this->created++;
 
