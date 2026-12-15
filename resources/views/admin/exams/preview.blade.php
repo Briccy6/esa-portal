@@ -104,7 +104,7 @@
                             <i class="bi bi-exclamation-triangle text-warning" style="font-size: 3rem;"></i>
                             <h5 class="mt-3">No Questions Available</h5>
                             <p class="text-muted">This exam doesn't have any questions yet.</p>
-                            <a href="{{ route('exams.questions.index', $exam->id) }}" class="btn btn-primary">
+                            <a href="{{ route('admin.exams.questions', $exam->id) }}" class="btn btn-primary">
                                 <i class="bi bi-plus-circle"></i> Add Questions
                             </a>
                         </div>
