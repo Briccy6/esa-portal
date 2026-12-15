@@ -82,19 +82,6 @@ class BulkMarksImport implements WithEvents
             return; // Empty sheet
         }
 
-        // Initialize preview data for this sheet
-        if ($this->previewMode) {
-            $this->previewData[$sheetName] = [
-                'sheet_name' => $sheetName,
-                'marks' => [],
-                'debug' => [
-                    'headers' => $headerKeys,
-                    'mark_columns' => $markColumns,
-                    'data_rows_count' => $rows->count(),
-                ],
-            ];
-        }
-
         // Use provided header row or extract from first row
         $headers = $headerRow ?? $rows->first();
         if (!$headers) {
@@ -128,6 +115,19 @@ class BulkMarksImport implements WithEvents
 
         \Log::info("Sheet: {$sheetName}, Mark Columns: " . json_encode($markColumns));
         \Log::info("Sheet: {$sheetName}, Data rows count: " . $rows->count());
+
+        // Initialize preview data for this sheet
+        if ($this->previewMode) {
+            $this->previewData[$sheetName] = [
+                'sheet_name' => $sheetName,
+                'marks' => [],
+                'debug' => [
+                    'headers' => $headerKeys,
+                    'mark_columns' => $markColumns,
+                    'data_rows_count' => $rows->count(),
+                ],
+            ];
+        }
 
         if ($rows->isEmpty()) {
             \Log::info("Sheet: {$sheetName}, No data rows");
