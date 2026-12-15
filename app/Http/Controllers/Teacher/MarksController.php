@@ -1369,9 +1369,11 @@ public function index()
 
         $courseId = $request->course_id;
 
-        $modules = \App\Models\Module::where('course_id', $courseId)
-            ->orderBy('name')
-            ->get();
+        // Get modules through course_module_pivot relationship
+        $modules = \App\Models\Module::whereHas('courses', function($query) use ($courseId) {
+            $query->where('courses.id', $courseId);
+        })->orderBy('name')
+          ->get();
 
         return response()->json([
             'success' => true,
