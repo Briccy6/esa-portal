@@ -26,11 +26,22 @@ class ExamController extends Controller
         if (auth('teacher')->check()) {
             $teacher = auth('teacher')->user();
 
-            // Filter exams: Teacher can ONLY see exams where they are the assigned teacher
-            // This is the simplest and most secure approach
-            $examQuery = Exam::where('teacher_id', $teacher->id)
-                ->with(['courses', 'lessons', 'teacher'])
-                ->latest();
+            // Filter exams: Teacher can see exams where:
+            // 1. They are the assigned teacher (teacher_id matches)
+            // 2. OR they teach any of the exam's lessons in their assigned branches (via lesson_branch_course)
+            $examQuery = Exam::where(function($query) use ($teacher) {
+                // Condition 1: Teacher is the assigned teacher
+                $query->where('teacher_id', $teacher->id);
+
+                // Condition 2: Teacher teaches any of the exam's lessons in their branches
+                $query->orWhereHas('lessons', function($lessonQuery) use ($teacher) {
+                    $lessonQuery->whereHas('branchCourses', function($lbcQuery) use ($teacher) {
+                        $lbcQuery->where('teacher_id', $teacher->id);
+                    });
+                });
+            })
+            ->with(['courses', 'lessons', 'teacher'])
+            ->latest();
 
             // $exams kept for any legacy blade usage; $allExams powers live search
             $exams    = $examQuery->paginate(10);
@@ -38,10 +49,10 @@ class ExamController extends Controller
 
             // Get courses for filter dropdown
             $courses = Course::all();
-            
+
             // Get announcements for teacher layout
             $announcements = app(\App\Services\AnnouncementService::class)->announcementsForCurrentUser(5)->get();
-            
+
             return view('teacher.exams.index', compact('exams', 'allExams', 'courses', 'announcements'));
         } elseif (auth('staff')->check()) {
             $staff = auth('staff')->user();
@@ -728,6 +739,22 @@ class ExamController extends Controller
             $exam->courses()->syncWithoutDetaching($validated['course_ids']);
             $exam->lessons()->syncWithoutDetaching($validated['lesson_ids']);
             $this->addBranchAssignmentPairs($exam, (int) $validated['branch_id'], $assignmentPairs);
+
+            // Update the exam's teacher_id to match the teacher from lesson_branch_course
+            // This ensures the teacher can see the exam
+            $branchId = (int) $validated['branch_id'];
+            $lessonIds = collect($validated['lesson_ids'])->map(fn ($id) => (int) $id)->unique()->values();
+
+            // Get the teacher_id from lesson_branch_course for the first lesson
+            $lessonBranchCourse = LessonBranchCourse::where('branch_id', $branchId)
+                ->whereIn('lesson_id', $lessonIds)
+                ->whereNotNull('teacher_id')
+                ->first();
+
+            if ($lessonBranchCourse && $lessonBranchCourse->teacher_id) {
+                $exam->teacher_id = $lessonBranchCourse->teacher_id;
+                $exam->save();
+            }
         });
 
         return redirect()->route('admin.exams.index')
