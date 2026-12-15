@@ -179,12 +179,12 @@ class BulkMarksImport implements WithEvents
                     }
 
                     // Extract lesson/module ID from column header
-                    // Pattern: "mark_-_lesson_title_(id_xxx)" or "mark_-_module_name_(id_xxx)"
+                    // Pattern: "mark_lesson_title_(id:_xxx)" or "mark_module_name_(id:_xxx)"
                     $lessonId = null;
                     $moduleId = null;
 
-                    // Try to extract ID from pattern like "(id: 123)" or "(id:123)"
-                    if (preg_match('/\(id:\s*(\d+)\)/i', $column, $matches)) {
+                    // Try to extract ID from pattern like "(id: 123)", "(id:123)", or "(id:_123)"
+                    if (preg_match('/\(id:?\s*_?(\d+)\)/i', $column, $matches)) {
                         $id = (int) $matches[1];
 
                         // Determine if it's a lesson or module by checking if the name exists
