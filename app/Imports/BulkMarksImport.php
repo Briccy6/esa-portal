@@ -50,15 +50,7 @@ class BulkMarksImport implements WithEvents
                 $sheet = $event->sheet->getDelegate();
                 $rows = collect($sheet->toArray());
 
-                // Remove header row if it exists (first row)
-                if ($rows->count() > 0) {
-                    $headerRow = $rows->first();
-                    // Check if first row looks like a header (contains "student_id" or "Student ID")
-                    if (in_array('student_id', $headerRow) || in_array('Student ID', $headerRow)) {
-                        $rows = $rows->slice(1);
-                    }
-                }
-
+                // Pass all rows including header - processSheet will handle header extraction
                 $this->processSheet($rows, $event->sheet->getTitle());
             },
         ];
@@ -95,7 +87,7 @@ class BulkMarksImport implements WithEvents
             ];
         }
 
-        // Convert rows to associative array using first row as headers
+        // Extract header row (first row)
         $headers = $rows->first();
         if (!$headers) {
             return;
@@ -104,8 +96,12 @@ class BulkMarksImport implements WithEvents
         // Slugify headers to match Laravel Excel's heading row behavior
         $headerKeys = [];
         foreach ($headers as $header) {
-            // Convert header to slug format
-            $slug = strtolower(str_replace([' ', '-', '/', '\\'], '_', trim($header)));
+            // Convert header to slug format - more robust matching
+            $slug = strtolower(str_replace([' ', '-', '/', '\\', '.', ','], '_', trim($header)));
+            // Remove multiple underscores
+            $slug = preg_replace('/_+/', '_', $slug);
+            // Remove trailing underscores
+            $slug = rtrim($slug, '_');
             $headerKeys[] = $slug;
         }
 
@@ -117,8 +113,9 @@ class BulkMarksImport implements WithEvents
             }
         }
 
-        // Process data rows (skip header row which is already removed)
-        foreach ($rows as $row) {
+        // Process data rows (skip header row)
+        $dataRows = $rows->slice(1);
+        foreach ($dataRows as $row) {
             $rowArray = [];
 
             // Create associative array from row using headers
@@ -127,14 +124,21 @@ class BulkMarksImport implements WithEvents
             }
 
             try {
-                // Validate required fields
-                if (empty($rowArray['student_id'])) {
-                    $this->failed++;
-                    $this->errors[] = "Row skipped: Missing student_id";
-                    continue;
+                // Validate required fields - try multiple variations of student_id
+                $studentId = null;
+                $studentIdKeys = ['student_id', 'studentid', 'student id', 'id'];
+                foreach ($studentIdKeys as $key) {
+                    if (!empty($rowArray[$key])) {
+                        $studentId = $rowArray[$key];
+                        break;
+                    }
                 }
 
-                $studentId = $rowArray['student_id'];
+                if (empty($studentId)) {
+                    $this->failed++;
+                    $this->errors[] = "Row skipped: Missing student_id. Available keys: " . implode(', ', array_keys($rowArray));
+                    continue;
+                }
 
                 // Get course_id from student's enrollment
                 $student = \App\Models\Student::find($studentId);
