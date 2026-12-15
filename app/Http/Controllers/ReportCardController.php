@@ -372,7 +372,13 @@ class ReportCardController extends Controller
                 'subject_list' => $rc->subjects->pluck('subject_name')->all(),
             ]);
             foreach ($rc->subjects as $sub) {
-                $key = $sub->lesson_id ? 'l'.$sub->lesson_id : 'n'.md5((string) $sub->subject_name);
+                // For RTB courses, key by module_id; for others, key by lesson_id
+                $isRtbTrade = $rc->course->isRtbTrade();
+                if ($isRtbTrade && $sub->module_id) {
+                    $key = 'm'.$sub->module_id;
+                } else {
+                    $key = $sub->lesson_id ? 'l'.$sub->lesson_id : 'n'.md5((string) $sub->subject_name);
+                }
                 if (! isset($rowMap[$key])) {
                     $rowMap[$key] = [
                         'module_code' => $sub->subject_code ?? $sub->subject_name,
@@ -1812,9 +1818,8 @@ class ReportCardController extends Controller
         ]);
 
         $termId = $reportCard->term_id;
-        $courseType = Str::lower((string) $reportCard->course->course_type);
-        $isRtbOrReb = Str::contains($courseType, ['rtb', 'reb']);
-        $groupsLessonsIntoModules = Str::contains($courseType, 'rtb');
+        $isRtbTrade = $reportCard->course->isRtbTrade();
+        $groupsLessonsIntoModules = $isRtbTrade;
         $branchId = $reportCard->student->branch_id;
 
         $lessons = \App\Models\Lesson::query()
@@ -1842,7 +1847,7 @@ class ReportCardController extends Controller
 
         // Get all exam marks for this student in this term to detect multi-lesson exams
         // Only look at lesson-level marks (exclude course-level marks)
-        $allExamMarks = $isRtbOrReb
+        $allExamMarks = $isRtbTrade
             ? collect()
             : Mark::where('student_id', $reportCard->student_id)
                 ->where('course_id', $reportCard->course_id)
@@ -1913,11 +1918,13 @@ class ReportCardController extends Controller
         $processedModuleIds = []; // Track modules already processed
 
         // Get course-level assessments (project exams, practice) - not tied to specific lessons
+        // Exclude module exam marks (they have module_id set)
         $courseLevelMarks = Mark::where('student_id', $reportCard->student_id)
             ->where('course_id', $reportCard->course_id)
             ->where('branch_id', $branchId)
             ->where('term_id', $reportCard->term_id)
             ->whereNull('lesson_id') // Course-level assessments have no lesson
+            ->whereNull('module_id') // Exclude module exam marks
             ->with(['exam', 'assignment'])
             ->get();
 
@@ -1956,6 +1963,8 @@ class ReportCardController extends Controller
                 'lesson_id' => null, // No lesson for course-level
                 'subject_name' => "{$courseName} - Course Projects/Practice",
                 'exam_mark' => $courseExamMark,
+                'module_id' => null,
+                'included_lessons' => null,
             ]);
 
             \Log::info('Created report card subject for course-level assessments: ' . json_encode([
@@ -2080,6 +2089,8 @@ class ReportCardController extends Controller
                 'lesson_id' => $lessonIds[0], // Use first lesson as reference
                 'subject_name' => $exam->title ?? 'Combined Exam',
                 'exam_mark' => $examMark,
+                'module_id' => null,
+                'included_lessons' => null,
             ]);
 
             \Log::info('Created report card subject for multi-lesson exam: ' . json_encode([
@@ -2171,7 +2182,8 @@ class ReportCardController extends Controller
 
             $module = $groupsLessonsIntoModules
                 ? $lesson->modules->first(function ($candidateModule) use ($reportCard) {
-                    return (int) $candidateModule->course_id === (int) $reportCard->course_id
+                    // Check if module is linked to this course via the pivot table
+                    return $candidateModule->courses()->wherePivot('course_id', $reportCard->course_id)->exists()
                         && (int) $candidateModule->academic_year_id === (int) $reportCard->academic_year_id;
                 })
                 : null;
@@ -2296,6 +2308,12 @@ class ReportCardController extends Controller
                     'lesson_id' => $lesson->id,
                     'subject_name' => $subjectName,
                     'exam_mark' => $examMark,
+                    'module_id' => $module ? $module->id : null,
+                    'included_lessons' => $module ? $moduleLessons->map(fn ($l) => [
+                        'lesson_id' => $l->id,
+                        'title' => $l->title,
+                        'test_percentage' => null, // Can be populated from test_marks if needed
+                    ])->toArray() : null,
                 ]);
 
                 // Process test marks

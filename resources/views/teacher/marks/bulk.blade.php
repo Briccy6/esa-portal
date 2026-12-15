@@ -841,26 +841,30 @@
         return payload;
     }
 
-    function updateSelect2(select) {
-        if (!window.jQuery || !window.jQuery.fn.select2) return;
-
-        const $select = window.jQuery(select);
-        if ($select.hasClass('select2-hidden-accessible')) {
-            $select.trigger('change.select2');
-        }
-    }
-
     function setEmptyOption(select, message) {
         select.innerHTML = '<option value="" disabled selected>' + message + '</option>';
         select.disabled = true;
-        updateSelect2(select);
+        // Update Select2 if it's initialized
+        if (window.jQuery && window.jQuery.fn.select2) {
+            const $select = window.jQuery(select);
+            $select.select2('destroy');
+            $select.select2({
+                theme: 'bootstrap-5',
+                width: '100%',
+                placeholder: select.dataset.placeholder || 'Search and select options',
+                closeOnSelect: false
+            });
+        }
     }
 
     function clearSelection(select) {
         Array.from(select.options).forEach(option => {
             option.selected = false;
         });
-        updateSelect2(select);
+        // Update Select2 if it's initialized
+        if (window.jQuery && window.jQuery.fn.select2) {
+            window.jQuery(select).trigger('change');
+        }
     }
 
     function selectedCourses() {
@@ -924,7 +928,17 @@
                 courseSelect.innerHTML = '<option value="" disabled selected>No assigned courses found</option>';
                 courseSelect.disabled = true;
                 showFeedback('No courses are assigned to you in this branch.', 'error');
-                updateSelect2(courseSelect);
+                // Update Select2 if it's initialized
+                if (window.jQuery && window.jQuery.fn.select2) {
+                    const $courseSelect = window.jQuery(courseSelect);
+                    $courseSelect.select2('destroy');
+                    $courseSelect.select2({
+                        theme: 'bootstrap-5',
+                        width: '100%',
+                        placeholder: courseSelect.dataset.placeholder || 'Search and select one or more courses',
+                        closeOnSelect: false
+                    });
+                }
                 return;
             }
 
@@ -940,9 +954,17 @@
                 courseSelect.add(option);
             });
 
-            // Update Select2 if it's initialized
+            // Update Select2 if it's initialized - properly sync the new options
             if (window.jQuery && window.jQuery.fn.select2) {
-                window.jQuery(courseSelect).trigger('change.select2');
+                const $courseSelect = window.jQuery(courseSelect);
+                // Destroy and reinitialize Select2 to properly load the new options
+                $courseSelect.select2('destroy');
+                $courseSelect.select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: courseSelect.dataset.placeholder || 'Search and select one or more courses',
+                    closeOnSelect: false
+                });
             }
 
             showFeedback(`${courses.length} assigned course${courses.length === 1 ? '' : 's'} loaded. Select one or more to continue.`, 'success');
@@ -951,7 +973,17 @@
             courseSelect.innerHTML = '<option value="" disabled selected>Courses could not be loaded</option>';
             courseSelect.disabled = true;
             showFeedback(error.message, 'error');
-            updateSelect2(courseSelect);
+            // Update Select2 if it's initialized
+            if (window.jQuery && window.jQuery.fn.select2) {
+                const $courseSelect = window.jQuery(courseSelect);
+                $courseSelect.select2('destroy');
+                $courseSelect.select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: courseSelect.dataset.placeholder || 'Search and select one or more courses',
+                    closeOnSelect: false
+                });
+            }
         }
 
         updateAssessmentFields();
@@ -1005,12 +1037,34 @@
             }
 
             lessonSelect.disabled = false;
-            updateSelect2(lessonSelect);
+            // Update Select2 if it's initialized - properly sync the new options
+            if (window.jQuery && window.jQuery.fn.select2) {
+                const $lessonSelect = window.jQuery(lessonSelect);
+                $lessonSelect.select2('destroy');
+                $lessonSelect.select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: lessonSelect.dataset.placeholder || 'Search and select one or more lessons',
+                    closeOnSelect: false
+                });
+            }
             showFeedback(`${lessons.length} lesson${lessons.length === 1 ? '' : 's'} available for this selection.`, 'success');
         } catch (error) {
             if (requestId !== lessonRequestId) return;
-            setEmptyOption(lessonSelect, 'Lessons could not be loaded');
+            lessonSelect.innerHTML = '<option value="" disabled selected>Lessons could not be loaded</option>';
+            lessonSelect.disabled = true;
             showFeedback(error.message, 'error');
+            // Update Select2 if it's initialized
+            if (window.jQuery && window.jQuery.fn.select2) {
+                const $lessonSelect = window.jQuery(lessonSelect);
+                $lessonSelect.select2('destroy');
+                $lessonSelect.select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: lessonSelect.dataset.placeholder || 'Search and select one or more lessons',
+                    closeOnSelect: false
+                });
+            }
         }
     }
 
@@ -1066,12 +1120,34 @@
             }
 
             moduleSelect.disabled = false;
-            updateSelect2(moduleSelect);
+            // Update Select2 if it's initialized - properly sync the new options
+            if (window.jQuery && window.jQuery.fn.select2) {
+                const $moduleSelect = window.jQuery(moduleSelect);
+                $moduleSelect.select2('destroy');
+                $moduleSelect.select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: moduleSelect.dataset.placeholder || 'Search and select one or more modules',
+                    closeOnSelect: false
+                });
+            }
             showFeedback(`${modules.size} module${modules.size === 1 ? '' : 's'} available for this selection.`, 'success');
         } catch (error) {
             if (requestId !== moduleRequestId) return;
-            setEmptyOption(moduleSelect, 'Modules could not be loaded');
+            moduleSelect.innerHTML = '<option value="" disabled selected>Modules could not be loaded</option>';
+            moduleSelect.disabled = true;
             showFeedback(error.message, 'error');
+            // Update Select2 if it's initialized
+            if (window.jQuery && window.jQuery.fn.select2) {
+                const $moduleSelect = window.jQuery(moduleSelect);
+                $moduleSelect.select2('destroy');
+                $moduleSelect.select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: moduleSelect.dataset.placeholder || 'Search and select one or more modules',
+                    closeOnSelect: false
+                });
+            }
         }
     }
 

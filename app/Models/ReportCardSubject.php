@@ -20,6 +20,8 @@ class ReportCardSubject extends Model
         'total_mark',
         'grade',
         'remarks',
+        'module_id',
+        'included_lessons',
     ];
 
     protected $casts = [
@@ -27,6 +29,7 @@ class ReportCardSubject extends Model
         'test_total' => 'decimal:2',
         'test_average' => 'decimal:2',
         'total_mark' => 'decimal:2',
+        'included_lessons' => 'array',
     ];
 
     public function reportCard()
@@ -37,6 +40,11 @@ class ReportCardSubject extends Model
     public function lesson()
     {
         return $this->belongsTo(Lesson::class);
+    }
+
+    public function module()
+    {
+        return $this->belongsTo(Module::class);
     }
 
     public function testMarks()

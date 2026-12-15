@@ -6,8 +6,10 @@ use App\Models\Mark;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use Maatwebsite\Excel\Concerns\WithTitle;
 
-class BulkMarksImport implements ToCollection, WithHeadingRow
+class BulkMarksImport implements WithMultipleSheets
 {
     protected $created = 0;
     protected $skipped = 0;
@@ -18,22 +20,82 @@ class BulkMarksImport implements ToCollection, WithHeadingRow
     protected $assessmentType;
     protected $marksOutOf;
     protected $examId;
+    protected $teacherId;
 
-    public function __construct($branchId = null, $termId = null, $assessmentType = null, $marksOutOf = null, $examId = null)
+    public function __construct($branchId = null, $termId = null, $assessmentType = null, $marksOutOf = null, $examId = null, $teacherId = null)
     {
         $this->branchId = $branchId;
         $this->termId = $termId;
         $this->assessmentType = $assessmentType;
         $this->marksOutOf = $marksOutOf;
         $this->examId = $examId;
+        $this->teacherId = $teacherId;
+    }
+
+    public function sheets(): array
+    {
+        // Return a sheet handler for each sheet
+        return [
+            new BulkMarksSheetHandler($this),
+        ];
+    }
+
+    public function getResult()
+    {
+        return [
+            'created' => $this->created,
+            'skipped' => $this->skipped,
+            'failed' => $this->failed,
+            'errors' => $this->errors,
+        ];
+    }
+
+    public function incrementCreated()
+    {
+        $this->created++;
+    }
+
+    public function incrementSkipped()
+    {
+        $this->skipped++;
+    }
+
+    public function incrementFailed()
+    {
+        $this->failed++;
+    }
+
+    public function addError($error)
+    {
+        $this->errors[] = $error;
+    }
+}
+
+class BulkMarksSheetHandler implements ToCollection, WithHeadingRow, WithTitle
+{
+    protected $import;
+    protected $sheetName;
+
+    public function __construct($import)
+    {
+        $this->import = $import;
+    }
+
+    public function title(): string
+    {
+        return 'Sheet';
     }
 
     public function collection(Collection $rows)
     {
-        // For now, process only the first sheet
-        // TODO: Handle multiple sheets properly
-        $this->processSheet($rows);
+        $this->import->processSheet($rows, $this->sheetName);
     }
+
+    public function setSheetName($name)
+    {
+        $this->sheetName = $name;
+    }
+}
 
     protected function processSheet(Collection $rows)
     {
@@ -65,10 +127,14 @@ class BulkMarksImport implements ToCollection, WithHeadingRow
 
                 $studentId = $rowArray['student_id'];
 
-                // Get course_id from the first row (or use a default)
-                // For now, we'll use the course_id from the form context
-                // This is a limitation - we need to handle multi-sheet properly
-                $courseId = null;
+                // Get course_id from student's enrollment (not from module)
+                $student = \App\Models\Student::find($studentId);
+                if (!$student) {
+                    $this->failed++;
+                    $this->errors[] = "Student ID {$studentId}: Student not found";
+                    continue;
+                }
+                $courseId = $student->course_id;
 
                 // Process each mark column (lesson/module)
                 foreach ($markColumns as $column) {
@@ -114,14 +180,20 @@ class BulkMarksImport implements ToCollection, WithHeadingRow
                         continue;
                     }
 
-                    // Check if mark already exists
-                    $existingMark = Mark::where('student_id', $studentId)
-                        ->where('lesson_id', $lessonId)
+                    // Check if mark already exists (include module_id in duplicate check)
+                    $duplicateCheck = Mark::where('student_id', $studentId)
                         ->where('course_id', $courseId)
                         ->where('branch_id', $this->branchId)
                         ->where('term_id', $this->termId)
-                        ->where('assessment_type', $this->assessmentType)
-                        ->first();
+                        ->where('assessment_type', $this->assessmentType);
+
+                    if ($moduleId) {
+                        $duplicateCheck->where('module_id', $moduleId);
+                    } else {
+                        $duplicateCheck->where('lesson_id', $lessonId);
+                    }
+
+                    $existingMark = $duplicateCheck->first();
 
                     if ($existingMark) {
                         $this->skipped++;
@@ -137,6 +209,7 @@ class BulkMarksImport implements ToCollection, WithHeadingRow
                         'term_id' => $this->termId,
                         'assessment_type' => $this->assessmentType,
                         'value' => $markValue,
+                        'module_id' => $moduleId,
                     ];
 
                     // Add test-specific fields

@@ -149,6 +149,13 @@ it('groups current-term RTB lessons under their module and includes their marks'
     expect((float) $subjects['Module One']->test_average)->toBe(70.0)
         ->and((float) $subjects['Module One']->exam_mark)->toBe(70.0)
         ->and((float) $subjects['Standalone Lesson']->test_average)->toBe(50.0);
+    
+    // Verify module_id is stored for module subjects
+    expect($subjects['Module One']->module_id)->toBe($this->module->id);
+    expect($subjects['Module One']->included_lessons)->not->toBeNull();
+    expect(collect($subjects['Module One']->included_lessons)->pluck('lesson_id')->toArray())
+        ->toContain($this->moduleLessonOne->id, $this->moduleLessonTwo->id)
+        ->not->toContain($this->outOfTermLesson->id);
 });
 
 it('keeps REB combination lessons separate even when they belong to a module', function () {
@@ -165,4 +172,16 @@ it('keeps REB combination lessons separate even when they belong to a module', f
     expect((float) $subjects['Module Lesson One']->test_average)->toBe(60.0)
         ->and((float) $subjects['Module Lesson One']->exam_mark)->toBe(70.0)
         ->and((float) $subjects['Module Lesson Two']->test_average)->toBe(80.0);
+});
+
+it('lesson not in any module appears as its own row for RTB', function () {
+    // This test is already covered by the first test which includes Standalone Lesson
+    // Standalone Lesson is not in any module but appears as its own row
+    app(ReportCardController::class)->generateReportCardData($this->reportCard);
+
+    $subjects = $this->reportCard->subjects()->get()->keyBy('subject_name');
+    
+    expect($subjects->has('Standalone Lesson'))->toBeTrue();
+    expect($subjects['Standalone Lesson']->module_id)->toBeNull();
+    expect($subjects['Standalone Lesson']->included_lessons)->toBeNull();
 });

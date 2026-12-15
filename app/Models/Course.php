@@ -297,4 +297,15 @@ class Course extends Model
     {
         return $this->hasMany(LessonBranchCourse::class);
     }
+
+    /**
+     * Check if this course is an RTB (Rwanda TVET Board) trade course.
+     * RTB courses group lessons into modules on report cards.
+     * 
+     * @return bool
+     */
+    public function isRtbTrade(): bool
+    {
+        return str_contains(strtolower($this->course_type ?? ''), 'rtb');
+    }
 }

@@ -24,7 +24,7 @@ class ModuleController extends Controller
 
         $modules = Module::with(['courses', 'academicYear', 'lessons'])
             ->when($courseId, fn($q) => $q->whereHas('courses', fn($q) => $q->where('courses.id', $courseId)))
-            ->when($academicYearId, fn($q) => $q->where('academic_year_id', $academicYear_id))
+            ->when($academicYearId, fn($q) => $q->where('academic_year_id', $academicYearId))
             ->orderBy('name')
             ->get();
 
@@ -56,6 +56,15 @@ class ModuleController extends Controller
             'academic_year_id' => 'required|exists:academic_years,id',
         ]);
 
+        // Validate that all selected courses are RTB trade courses
+        foreach ($request->course_ids as $courseId) {
+            $course = Course::find($courseId);
+            if (!$course || !$course->isRtbTrade()) {
+                return back()->withInput()
+                    ->with('error', 'Modules can only be assigned to RTB trade courses. Course "' . ($course->course_name ?? $courseId) . '" is not an RTB trade course.');
+            }
+        }
+
         $module = Module::create([
             'name' => $request->name,
             'academic_year_id' => $request->academic_year_id,
@@ -77,8 +86,14 @@ class ModuleController extends Controller
         $module->load('lessons', 'courses');
 
         // Get available lessons for this module's courses that are not already in this module
+        // Include lessons linked through lesson_branch_course pivot table
         $courseIds = $module->courses->pluck('id');
-        $availableLessons = Lesson::whereIn('course_id', $courseIds)
+        $availableLessons = Lesson::where(function($query) use ($courseIds) {
+                $query->whereIn('course_id', $courseIds)
+                    ->orWhereHas('branchCourses', function($q) use ($courseIds) {
+                        $q->whereIn('course_id', $courseIds);
+                    });
+            })
             ->where('academic_year_id', $module->academic_year_id)
             ->whereNotIn('id', $module->lessons->pluck('id'))
             ->orderBy('title')
@@ -98,6 +113,15 @@ class ModuleController extends Controller
             'course_ids.*' => 'exists:courses,id',
             'academic_year_id' => 'required|exists:academic_years,id',
         ]);
+
+        // Validate that all selected courses are RTB trade courses
+        foreach ($request->course_ids as $courseId) {
+            $course = Course::find($courseId);
+            if (!$course || !$course->isRtbTrade()) {
+                return back()->withInput()
+                    ->with('error', 'Modules can only be assigned to RTB trade courses. Course "' . ($course->course_name ?? $courseId) . '" is not an RTB trade course.');
+            }
+        }
 
         $module->update([
             'name' => $request->name,

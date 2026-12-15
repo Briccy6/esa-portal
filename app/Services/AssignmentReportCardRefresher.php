@@ -14,6 +14,7 @@ class AssignmentReportCardRefresher
         $reportCards = ReportCard::where('student_id', $student->id)
             ->where('course_id', $student->course_id)
             ->where('term_id', $assignment->term_id)
+            ->where('status', 'pending') // Only refresh pending cards
             ->get();
 
         foreach ($reportCards as $reportCard) {

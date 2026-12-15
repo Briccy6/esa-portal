@@ -196,8 +196,16 @@
                     </thead>
                     <tbody>
                         @forelse($reportCard->subjects as $subject)
+                            @php $hasModule = $subject->module_id && !empty($subject->included_lessons); @endphp
                             <tr class="rc-table__row">
-                                <td><strong>{{ $subject->subject_name }}</strong></td>
+                                <td>
+                                    <strong>{{ $subject->subject_name }}</strong>
+                                    @if($hasModule)
+                                        <br><small class="text-muted" style="font-size: 0.8em;">
+                                            Lessons: {{ collect($subject->included_lessons)->pluck('title')->join(', ') }}
+                                        </small>
+                                    @endif
+                                </td>
                                 <td class="text-center">{{ number_format($subject->exam_mark, 2) }}</td>
                                 <td class="text-center">{{ number_format($subject->test_average, 2) }}</td>
                                 <td class="text-center"><strong>{{ number_format($subject->total_mark, 2) }}</strong></td>
@@ -233,9 +241,17 @@
             </div>
             <div class="rc-card__body">
                 @foreach($reportCard->subjects as $subject)
+                    @php $hasModule = $subject->module_id && !empty($subject->included_lessons); @endphp
                     @if($subject->testMarks->isNotEmpty())
                         <div class="rc-test-block mb-4">
-                            <h6 class="rc-test-block__title">{{ $subject->subject_name }}</h6>
+                            <h6 class="rc-test-block__title">
+                                {{ $subject->subject_name }}
+                                @if($hasModule)
+                                    <br><small class="text-muted" style="font-size: 0.8em;">
+                                        Lessons: {{ collect($subject->included_lessons)->pluck('title')->join(', ') }}
+                                    </small>
+                                @endif
+                            </h6>
                             <div class="rc-table-wrap">
                                 <table class="rc-table rc-table--compact">
                                     <thead>

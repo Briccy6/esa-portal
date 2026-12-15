@@ -86,9 +86,11 @@ class CourseMarksSheet implements \Maatwebsite\Excel\Concerns\FromArray, \Maatwe
 
     public function title(): string
     {
-        // Sanitize sheet name (Excel has restrictions)
+        // Sanitize sheet name (Excel has restrictions: max 31 chars, no special chars)
         $sheetName = substr($this->course->course_name, 0, 31);
         $sheetName = preg_replace('/[\\/*\[\]:?]/', '', $sheetName);
+        // Trim any trailing spaces
+        $sheetName = trim($sheetName);
         return $sheetName;
     }
 
@@ -143,24 +145,28 @@ class CourseMarksSheet implements \Maatwebsite\Excel\Concerns\FromArray, \Maatwe
             'Student Name',
         ];
 
-        // Get lessons for this course
+        // Get lessons for this course through lesson_branch_course
         $lessons = \App\Models\Lesson::whereIn('id', $this->lessonIds)
-            ->where('course_id', $this->course->id)
+            ->whereHas('branchCourses', function($query) {
+                $query->where('course_id', $this->course->id)
+                      ->where('branch_id', $this->branchId);
+            })
             ->get(['id', 'title']);
 
-        // Add lesson headings
+        // Add lesson headings with ID for reliable matching
         foreach ($lessons as $lesson) {
-            $headings[] = 'Mark - ' . $lesson->title;
+            $headings[] = 'Mark - ' . $lesson->title . ' (ID: ' . $lesson->id . ')';
         }
 
-        // Get modules for this course
-        $modules = \App\Models\Module::whereIn('id', $this->moduleIds)
-            ->where('course_id', $this->course->id)
-            ->get(['id', 'name']);
+        // Get modules for this course through course_module_pivot
+        $modules = \App\Models\Module::whereHas('courses', function($query) {
+            $query->where('courses.id', $this->course->id);
+        })->whereIn('id', $this->moduleIds)
+          ->get(['id', 'name']);
 
-        // Add module headings
+        // Add module headings with ID for reliable matching
         foreach ($modules as $module) {
-            $headings[] = 'Mark - ' . $module->name;
+            $headings[] = 'Mark - ' . $module->name . ' (ID: ' . $module->id . ')';
         }
 
         return $headings;

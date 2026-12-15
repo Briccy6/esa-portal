@@ -363,9 +363,10 @@ public function index()
         $assessmentType = $request->input('assessment_type');
         $marksOutOf = $request->input('marks_out_of');
         $examId = $request->input('exam_id');
+        $courseId = $request->input('course_id');
 
         try {
-            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId);
+            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId, $courseId);
             Excel::import($import, $request->file('file'));
 
             $result = $import->getResult();
@@ -396,10 +397,11 @@ public function index()
         $assessmentType = $request->input('assessment_type');
         $marksOutOf = $request->input('marks_out_of');
         $examId = $request->input('exam_id');
+        $courseId = $request->input('course_id');
 
         DB::beginTransaction();
         try {
-            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId);
+            $import = new \App\Imports\BulkMarksImport($branchId, $termId, $assessmentType, $marksOutOf, $examId, $courseId);
             Excel::import($import, $request->file('file'));
 
             $result = $import->getResult();
