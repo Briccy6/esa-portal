@@ -10,6 +10,8 @@ use App\Models\Student;
 use App\Models\StudentTransaction;
 use App\Models\StudentTermTransfer;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\StudentListExport;
 
 class AccountantDashboardController extends Controller
 {
@@ -247,6 +249,40 @@ class AccountantDashboardController extends Controller
         ];
         
         return $labels[$type] ?? ucfirst(str_replace('_', ' ', $type));
+    }
+
+    /**
+     * Export student list by course
+     */
+    public function exportStudentList(Request $request)
+    {
+        $staff = auth()->guard('staff')->user();
+        $staffBranches = $staff->branches;
+
+        $request->validate([
+            'branch_id' => 'required|exists:branches,id',
+            'course_ids' => 'required|array',
+            'course_ids.*' => 'exists:courses,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
+        ]);
+
+        $branchId = $request->branch_id;
+        $courseIds = $request->course_ids;
+        $academicYearId = $request->academic_year_id;
+
+        // Verify the accountant has access to this branch
+        if (!$staffBranches->contains('id', $branchId)) {
+            return back()->with('error', 'You do not have access to this branch.');
+        }
+
+        $courses = \App\Models\Course::whereIn('id', $courseIds)->get();
+
+        $fileName = 'student_list_' . now()->format('Y-m-d_His') . '.xlsx';
+
+        return Excel::download(
+            new StudentListExport($courses, $branchId, $academicYearId),
+            $fileName
+        );
     }
 
     /**

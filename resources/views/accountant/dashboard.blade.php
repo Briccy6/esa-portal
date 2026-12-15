@@ -166,6 +166,9 @@
             </a>
             <a href="{{ route('staff.accounting.cashbook') }}" class="btn btn-outline-secondary">Cashbook</a>
             <a href="{{ route('staff.accounting.balance-sheet') }}" class="btn btn-outline-secondary">Balance Sheet</a>
+            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#exportStudentListModal">
+                <i class="fas fa-file-export me-2" aria-hidden="true"></i>Export Student List
+            </button>
         </div>
     </div>
 
@@ -1878,4 +1881,105 @@ function exportScholarshipStudents() {
 }
 
 </script>
+
+<!-- Export Student List Modal -->
+<div class="modal fade" id="exportStudentListModal" tabindex="-1" aria-labelledby="exportStudentListModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="exportStudentListModalLabel">
+                    <i class="fas fa-file-export me-2" aria-hidden="true"></i>Export Student List
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ route('staff.accountant.export-student-list') }}">
+                @csrf
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label for="export_branch_id" class="form-label">Branch *</label>
+                            <select id="export_branch_id" name="branch_id" class="form-select" required>
+                                <option value="">Select Branch</option>
+                                @foreach($branches as $branch)
+                                    <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label for="export_academic_year_id" class="form-label">Academic Year (Optional)</label>
+                            <select id="export_academic_year_id" name="academic_year_id" class="form-select">
+                                <option value="">All Years</option>
+                                @foreach($academicYears as $year)
+                                    <option value="{{ $year->id }}">{{ $year->year }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label for="export_course_ids" class="form-label">Courses *</label>
+                            <select id="export_course_ids" name="course_ids[]" class="form-select" multiple required>
+                                <option value="">Select courses to export</option>
+                            </select>
+                            <small class="text-muted">Hold Ctrl/Cmd to select multiple courses</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-download me-2" aria-hidden="true"></i>Export Excel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Load courses for selected branch when modal opens
+document.getElementById('exportStudentListModal').addEventListener('show.bs.modal', function() {
+    // Initialize with currently selected branch from dashboard filters
+    const dashboardBranchId = document.getElementById('branch_id').value;
+    if (dashboardBranchId) {
+        document.getElementById('export_branch_id').value = dashboardBranchId;
+        loadCoursesForExport(dashboardBranchId);
+    }
+});
+
+// Load courses when branch changes
+document.getElementById('export_branch_id').addEventListener('change', function() {
+    const branchId = this.value;
+    loadCoursesForExport(branchId);
+});
+
+function loadCoursesForExport(branchId) {
+    const courseSelect = document.getElementById('export_course_ids');
+    courseSelect.innerHTML = '<option value="">Loading courses...</option>';
+
+    if (!branchId) {
+        courseSelect.innerHTML = '<option value="">Select branch first</option>';
+        return;
+    }
+
+    fetch('/api/courses?branch_id=' + branchId)
+        .then(response => response.json())
+        .then(data => {
+            courseSelect.innerHTML = '';
+            if (data.courses && data.courses.length > 0) {
+                data.courses.forEach(course => {
+                    const option = document.createElement('option');
+                    option.value = course.id;
+                    option.textContent = course.course_name;
+                    courseSelect.appendChild(option);
+                });
+            } else {
+                courseSelect.innerHTML = '<option value="">No courses found for this branch</option>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading courses:', error);
+            courseSelect.innerHTML = '<option value="">Error loading courses</option>';
+        });
+}
+</script>
+
 @endpush

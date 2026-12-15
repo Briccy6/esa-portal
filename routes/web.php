@@ -5,6 +5,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Route;
 use App\Models\Student;
 use App\Http\Controllers\ProfileController;
@@ -63,7 +64,6 @@ use App\Http\Controllers\PaymentScheduleController;
 use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\SupportChatController;
 use App\Http\Controllers\SupportDashboardController;
-use Illuminate\Http\Request;
 
 Route::domain('elearning.excellentservantacademy.com')
     ->get('/verify-card/{studentCard}', [StudentController::class, 'verifyStudentCard'])
@@ -922,6 +922,7 @@ Route::prefix('staff')->name('staff.')->group(function () {
             Route::get('/scholarship-students/export', [AccountantDashboardController::class, 'exportScholarshipStudents'])->name('scholarship-students.export');
             Route::get('/chart-data', [AccountantDashboardController::class, 'chartData'])->name('chart-data');
             Route::get('/optional-fee-response-data', [AccountantDashboardController::class, 'optionalFeeResponseData'])->name('optional-fee-response-data');
+            Route::post('/export-student-list', [AccountantDashboardController::class, 'exportStudentList'])->name('export-student-list');
             Route::get('/kpi-data', [AccountantDashboardController::class, 'kpiData'])->name('kpi-data');
             Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
             Route::get('/expenses/create', [ExpenseController::class, 'create'])->name('expenses.create');
@@ -1883,6 +1884,21 @@ Route::get('/api/courses/all', function() {
     $courses = \App\Models\Course::all(['id', 'course_name']);
     return response()->json($courses);
 })->name('api.courses.all');
+
+// API Route to get courses by branch
+Route::get('/api/courses', function(Request $request) {
+    $branchId = $request->query('branch_id');
+    $query = \App\Models\Course::query();
+
+    if ($branchId) {
+        $query->whereHas('branches', function($q) use ($branchId) {
+            $q->where('branches.id', $branchId);
+        });
+    }
+
+    $courses = $query->orderBy('course_name')->get(['id', 'course_name']);
+    return response()->json(['courses' => $courses]);
+})->name('api.courses.index');
 
 // Live Class Homepage API
 Route::get('/api/live-classes/homepage', [LiveClassController::class, 'homepageLiveClasses'])->name('api.live-classes.homepage');
