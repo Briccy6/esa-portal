@@ -395,7 +395,6 @@
     }
 
     .bulk-marks-page .upload-submit {
-        width: 100%;
         min-height: 46px;
         margin-top: 1rem;
         border-radius: 10px;
@@ -405,6 +404,18 @@
 
     .bulk-marks-page .upload-submit:hover {
         background: #204751;
+    }
+
+    .bulk-marks-page .upload-actions {
+        display: flex !important;
+        gap: 0.5rem !important;
+        margin-top: 1rem !important;
+        flex-wrap: wrap;
+    }
+
+    .bulk-marks-page .upload-actions .btn {
+        flex: 1;
+        min-width: 120px;
     }
 
     .bulk-marks-page .workflow-list {
@@ -716,7 +727,7 @@
                                 <div class="upload-file-name" id="uploadFileName">Choose the filled workbook from your device.</div>
                             </div>
                             <small class="form-hint">Accepted formats: .xlsx, .xls and .csv</small>
-                            <div class="d-flex gap-2 mt-3">
+                            <div class="upload-actions">
                                 <button type="button" class="btn btn-outline-primary" id="previewBtn">
                                     <i class="bi bi-eye me-2" aria-hidden="true"></i>Preview marks
                                 </button>
@@ -1466,6 +1477,12 @@
                 return;
             }
 
+            // Check if required context is selected
+            if (!branchSelect.value || !termSelect.value || !assessmentSelect.value || selectedCourseIds().length === 0) {
+                showFeedback('Please select a branch, term, course(s), and assessment type before previewing.', 'error');
+                return;
+            }
+
             // Copy context from template form to upload form
             copyContextToUploadForm();
 
@@ -1604,6 +1621,12 @@
 
     // Also copy context when uploading directly without preview
     uploadForm.addEventListener('submit', (e) => {
+        // Check if required context is selected
+        if (!branchSelect.value || !termSelect.value || !assessmentSelect.value || selectedCourseIds().length === 0) {
+            e.preventDefault();
+            showFeedback('Please select a branch, term, course(s), and assessment type before uploading.', 'error');
+            return;
+        }
         copyContextToUploadForm();
     });
 
