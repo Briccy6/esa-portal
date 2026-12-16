@@ -230,7 +230,7 @@ class AssignmentController extends Controller
                 ->delete();
         }
 
-        foreach (Student::whereIn('id', $studentIds)->get() as $student) {
+        foreach (Student::whereIn('id', $studentIds)->notDismissed()->get() as $student) {
             app(AssignmentReportCardRefresher::class)->refresh($assignment, $student);
         }
 
@@ -381,6 +381,7 @@ class AssignmentController extends Controller
         return Student::with('course')
             ->where('branch_id', $assignment->branch_id)
             ->whereIn('course_id', $courseIds)
+            ->notDismissed()
             ->orderBy('full_name');
     }
 

@@ -562,4 +562,21 @@ class Student extends Authenticatable
     {
         return $this->morphMany(\App\Models\SupportInternalNote::class, 'author');
     }
+
+    /**
+     * Scope to exclude dismissed students
+     */
+    public function scopeNotDismissed($query)
+    {
+        $dismissedStudentIds = \App\Models\DismissedStudent::pluck('original_student_id')->toArray();
+        return $query->whereNotIn('id', $dismissedStudentIds);
+    }
+
+    /**
+     * Check if student is dismissed
+     */
+    public function isDismissed(): bool
+    {
+        return \App\Models\DismissedStudent::where('original_student_id', $this->id)->exists();
+    }
 }

@@ -1804,6 +1804,11 @@ class StudentController extends Controller
                 return back()->withInput()->with('error', 'Invalid or expired code.');
             }
 
+            // Check if student is dismissed
+            if (DismissedStudent::isRegNumberDismissed($student->reg_number)) {
+                return back()->withInput()->with('error', 'Your account has been dismissed. You can no longer access the student portal. Please check your email for the reason and further information.');
+            }
+
             // Check if account is locked
             $lockingService = new \App\Services\AccountLockingService();
             if ($lockingService->isUserLocked('student', $student->id)) {
@@ -1863,6 +1868,11 @@ class StudentController extends Controller
 
         if (!Hash::check($request->password, $student->password)) {
             return back()->withInput()->with('error', 'Invalid credentials.');
+        }
+
+        // Check if student is dismissed
+        if (DismissedStudent::isRegNumberDismissed($student->reg_number)) {
+            return back()->withInput()->with('error', 'Your account has been dismissed. You can no longer access the student portal. Please check your email for the reason and further information.');
         }
 
         // Check if account is locked
@@ -4527,7 +4537,8 @@ class StudentController extends Controller
                 ]);
             }
 
-            $student->delete();
+            // Keep the student record in the students table for historical records
+            // The dismissed_students table serves as the archive
 
             DB::commit();
 

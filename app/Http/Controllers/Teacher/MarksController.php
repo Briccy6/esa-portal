@@ -805,9 +805,10 @@ public function index()
             return back()->with('error', 'You are not assigned to any of these courses in this branch.');
         }
 
-        // Get students for all selected courses and branch
+        // Get students for all selected courses and branch (excluding dismissed students)
         $students = \App\Models\Student::whereIn('course_id', $courseIds)
             ->where('branch_id', $request->branch_id)
+            ->notDismissed()
             ->orderBy('full_name')
             ->get(['id', 'full_name', 'reg_number', 'course_id']);
 
@@ -999,10 +1000,11 @@ public function index()
                     continue;
                 }
 
-                // Check if student exists and is enrolled in this course/branch
+                // Check if student exists and is enrolled in this course/branch (excluding dismissed students)
                 $student = \App\Models\Student::where('id', $studentId)
                     ->where('course_id', $request->course_id)
                     ->where('branch_id', $request->branch_id)
+                    ->notDismissed()
                     ->first();
 
                 if (!$student) {
@@ -1135,10 +1137,11 @@ public function index()
                 $studentId = $markData['student_id'];
                 $markValue = (float) $markData['mark'];
 
-                // Verify student is enrolled in this course/branch
+                // Verify student is enrolled in this course/branch (excluding dismissed students)
                 $student = \App\Models\Student::where('id', $studentId)
                     ->where('course_id', $request->course_id)
                     ->where('branch_id', $request->branch_id)
+                    ->notDismissed()
                     ->first();
 
                 if (!$student) {
